@@ -2299,7 +2299,7 @@ function buildDog(scene) {
 
 // Biscuit's day: naps by the porch by day, trots to greet riders who come near,
 // wags hard for anyone who stops, wanders back at night.
-function updateDog(dog, dt, riderPos, nightFactor) {
+function updateDog(dog, dt, riderPos, nightFactor, hold) {
   const t = performance.now() * 0.001;
   const g = dog.group;
   const dHome = Math.hypot(g.position.x - dog.home.x, g.position.z - dog.home.z);
@@ -2309,6 +2309,13 @@ function updateDog(dog, dt, riderPos, nightFactor) {
   // tail: always somewhat happy, full wag when the rider is close and stopped
   const wagRate = dRider < 12 && riderSlow ? 14 : (dRider < 25 ? 8 : 3);
   dog.tailPivot.rotation.y = Math.sin(t * wagRate) * (dRider < 25 ? 0.5 : 0.25);
+
+  if (hold) {
+    // digging: stay put, nose to the dirt in quick strokes
+    g.position.y = terrainHeight(g.position.x, g.position.z);
+    dog.headPivot.rotation.x = 0.55 + Math.sin(performance.now() * 0.03) * 0.18;
+    return;
+  }
 
   // a dog on commission stays with you — even past dark
   if (dog.following && dRider > 60) {

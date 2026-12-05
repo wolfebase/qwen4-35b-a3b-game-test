@@ -252,6 +252,7 @@
       ['Top speed', Math.round(stats.topSpeed * 3.6) + ' km/h'],
       ['Time in the saddle', fmtTime(stats.time)],
       ['Days on the road', rideDays],
+      ['Small treasures', foundTreasures.size + ' / ' + TREASURES.length],
       ['Landmarks discovered', discovered.size + ' / ' + LANDMARKS.length],
       ['Journal pages', notesFound.size + ' / ' + LORE_NOTES.length],
       ['Achievements', achUnlocked.size + ' / ' + ACHIEVEMENTS.length],
@@ -968,6 +969,50 @@
     { x: riverCenterX(420) - 10, z: 420 }
   ]);
   const biscuit = buildDog(scene);
+
+  // ----- Biscuit digs: the valley keeps a pocket full of small stories -----
+  const TREASURES = [
+    { id: 'arrowhead', name: 'a polished arrowhead', line: 'A polished arrowhead — someone held this, long ago, and threw it true.', color: 0x8a9a9a, geo: 'flat' },
+    { id: 'glass', name: 'a shard of sea glass', line: 'A shard of sea glass, rounded soft as a worry.', color: 0x66c8b8, geo: 'flat' },
+    { id: 'button', name: 'a brass button', line: 'A brass button off somebody’s good coat.', color: 0xc8a24a, geo: 'disc' },
+    { id: 'agate', name: 'a banded agate', line: 'A banded agate, from the river, if rivers ever had a sea.', color: 0x9a7ab0, geo: 'ball' },
+    { id: 'whistle', name: 'a tin whistle', line: 'A tin whistle, still sweet in the key of nothing.', color: 0xb8c0c8, geo: 'stick' },
+    { id: 'antler', name: 'a shed antler tip', line: 'A shed antler tip, worn smooth by many winters.', color: 0xd8cbb0, geo: 'spike' }
+  ];
+  let foundTreasures = new Set();
+  try { for (const id of JSON.parse(localStorage.getItem('longRideHome.treasures') || '[]')) foundTreasures.add(id); } catch (e) {}
+  let buried = null;
+  let digT = 0;
+  const digPrev = new THREE.Vector3();
+  function spawnTreasure(x, z) {
+    const pool = TREASURES.filter(d => !foundTreasures.has(d.id));
+    if (!pool.length) return null;
+    const def = pool[Math.floor(Math.random() * pool.length)];
+    let geo;
+    if (def.geo === 'flat') geo = new THREE.CylinderGeometry(0.22, 0.22, 0.06, 6);
+    else if (def.geo === 'disc') geo = new THREE.CylinderGeometry(0.16, 0.16, 0.05, 10);
+    else if (def.geo === 'ball') geo = new THREE.SphereGeometry(0.14, 8, 6);
+    else if (def.geo === 'stick') geo = new THREE.BoxGeometry(0.08, 0.08, 0.5);
+    else geo = new THREE.ConeGeometry(0.09, 0.4, 5);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 0.25 }));
+    mesh.position.set(x, terrainHeight(x, z) + 0.12, z);
+    mesh.rotation.y = Math.random() * Math.PI;
+    scene.add(mesh);
+    buried = { def, mesh };
+    unlockAch('digsites');
+    return buried;
+  }
+  function collectTreasure() {
+    foundTreasures.add(buried.def.id);
+    try { localStorage.setItem('longRideHome.treasures', JSON.stringify([...foundTreasures])); } catch (e) {}
+    showToast('Biscuit drops it at your boot — ' + buried.def.line, 5200, true);
+    if (foundTreasures.size === TREASURES.length) {
+      unlockAch('treasurehunter');
+      showToast('Six small treasures, all of them — the valley has been keeping a pocket full of stories.', 6000, true);
+    }
+    scene.remove(buried.mesh);
+    buried = null;
+  }
   // Biscuit on commission: once asked, he walks with you (persists between rides)
   let dogFollowing = false;
   try { dogFollowing = localStorage.getItem('longRideHome.dog') === '1'; } catch (e) {}
@@ -4458,7 +4503,22 @@
       horse._matCoat.shininess = undefined;   // Lambert has no shininess; use emissive sheen instead
       horse._matCoat.emissive.setScalar(wetLevel * 0.06);
     }
-    updateDog(biscuit, dt, active().pos, nightFactor);
+    updateDog(biscuit, dt, active().pos, nightFactor, digT > 0);
+    // Biscuit digs: walking with you, he stops now and then to dig
+    {
+      const moved = biscuit.group.position.distanceTo(digPrev);
+      digPrev.copy(biscuit.group.position);
+      if (digT > 0) {
+        digT -= dt;
+        if (digT <= 0 && !buried) spawnTreasure(biscuit.group.position.x + 0.8, biscuit.group.position.z + 0.8);
+      } else if (dogFollowing && moved > 0.02 && !buried && foundTreasures.size < TREASURES.length && Math.random() < dt / 26) {
+        digT = 2.4;
+      }
+      if (buried) {
+        buried.mesh.rotation.y += dt * 0.8;
+        if (active().distanceTo(buried.mesh.position.x, buried.mesh.position.z) < 2.2) collectTreasure();
+      }
+    }
     particles.update(dt);
     audio.updateHooves(dt, active().speed, input_gallop_flag);
     audio.setWind(active().speed, input_gallop_flag);
@@ -4805,7 +4865,10 @@
     forceMoonbow: () => { rainbow.appearMoon(); return true; },
     scorch: (x, z) => scorchNearest(x, z),
     struck: () => struckKeys.length,
-    moonbow: () => (rainbow.moon ? +rainbow.alpha.toFixed(2) : -1), days: () => rideDays, grandpa: () => !!grandpaNpc, grandpaPos: () => grandpaNpc ? [grandpaNpc.x, grandpaNpc.z] : null, pondLight: () => ({ win: +pondShimmer.win.toFixed(2), mood: pondShimmer.mood }), dog: () => ({ following: dogFollowing, x: +biscuit.group.position.x.toFixed(1), z: +biscuit.group.position.z.toFixed(1) }), puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    moonbow: () => (rainbow.moon ? +rainbow.alpha.toFixed(2) : -1), days: () => rideDays, grandpa: () => !!grandpaNpc, grandpaPos: () => grandpaNpc ? [grandpaNpc.x, grandpaNpc.z] : null, pondLight: () => ({ win: +pondShimmer.win.toFixed(2), mood: pondShimmer.mood }), dog: () => ({ following: dogFollowing, x: +biscuit.group.position.x.toFixed(1), z: +biscuit.group.position.z.toFixed(1) }),
+    treasures: () => [...foundTreasures],
+    buried: () => (buried ? buried.def.id : null),
+    dig: () => { digT = 2.4; return true; }, puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();

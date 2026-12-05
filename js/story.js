@@ -274,7 +274,9 @@ const ACHIEVEMENTS = [
   { id: 'moonbow', name: "Moonlight's Bow", desc: 'Watch a moonbow rise over the valley on a rainy full-moon night.' },
   { id: 'aurorahowl', name: 'Answered in Light', desc: 'Howl beneath the aurora and wait for the reply.' },
   { id: 'showerhowl', name: 'Under the Falling Stars', desc: 'Howl while a meteor shower crosses the midnight sky.' },
-  { id: 'strucktree', name: 'The Struck Tree', desc: 'Watch lightning take a tree in a storm — the black bare trunk stands in the valley all year.' }
+  { id: 'strucktree', name: 'The Struck Tree', desc: 'Watch lightning take a tree in a storm — the black bare trunk stands in the valley all year.' },
+  { id: 'digsites', name: 'The Digger', desc: 'Let Biscuit stop and dig while he walks with you.' },
+  { id: 'treasurehunter', name: 'Six Small Treasures', desc: 'Gather everything Biscuit has ever dug up for you.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
