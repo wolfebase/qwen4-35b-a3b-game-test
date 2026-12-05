@@ -870,6 +870,11 @@
   const storm = new Storm(scene);
   const bolt = new LightningBolt(scene);
   const ducks = buildDucks(scene, 6);
+  const kingfisher = new Kingfisher(scene, ripplePool, [
+    { x: riverCenterX(-80) - 10, z: -80 },
+    { x: riverCenterX(120) + 10, z: 120 },
+    { x: riverCenterX(420) - 10, z: 420 }
+  ]);
   const biscuit = buildDog(scene);
   const campsys = buildCampfires(scene);
   const rainbow = new Rainbow(scene);
@@ -2938,6 +2943,9 @@
   if (loadSave()) $('btn-continue').classList.remove('hidden');
 
   // ---------- ambient life ----------
+  let prevDayTime = null;
+  let bellRungDawn = false;
+  let bellRungDusk = false;
   function updateAmbient(dt) {
     state.ambientTimer -= dt;
     if (state.ambientTimer <= 0) {
@@ -3214,6 +3222,29 @@
     const dn = dayNight.update(dt);
     nightFactor = dn.nightFactor;
     lastDayLight = dn.dayLight;
+
+    // the village bell rings itself at first light and last — nobody rings it
+    // first frame only seeds the clock: a stale prevDayTime would read as a
+    // false dawn crossing and ring the bell at spawn
+    if (prevDayTime === null) { prevDayTime = dayNight.time; return; }
+    const pt = prevDayTime;
+    if (dayNight.time < pt) { bellRungDawn = false; bellRungDusk = false; }
+    if (pt < 0.252 && dayNight.time >= 0.252) {
+      bellRungDawn = true;
+      bellTower.ringT = 2.5;
+      if (active().distanceTo(bellTower.x, bellTower.z) < 220) {
+        audio.bell();
+        if (!achUnlocked.has('bellring')) {
+          unlockAch('bellring');
+          showToast('The village bell rings itself at first light. Nobody rings it — it has kept the hours longer than anyone remembers.', 4500);
+        }
+      }
+    } else if (pt < 0.748 && dayNight.time >= 0.748) {
+      bellRungDusk = true;
+      bellTower.ringT = 2.5;
+      if (active().distanceTo(bellTower.x, bellTower.z) < 220) audio.bell();
+    }
+    prevDayTime = dayNight.time;
     cloudShadows.update(dt, dn.dayLight, weather.type === 'rain' ? weather.intensity : 0);
     shafts.update(dt, dayNight.time, dn.dayLight, weather.type, active().pos);
     if (shafts.level > 0.45 && !achUnlocked.has('shaftwood')) {
@@ -3248,6 +3279,11 @@
       if (active().distanceTo(rooster.x, rooster.z) < 90) audio.roosterCrow();
     });
     washline.update(dt, windStrength, t);
+    kingfisher.update(dt, active(), t);
+    if (kingfisher.state === 'carry' && !achUnlocked.has('kingfisher') && active().distanceTo(kingfisher.perch.x, kingfisher.perch.z) < 60) {
+      unlockAch('kingfisher');
+      showToast('A blue flash leaves the bank, takes the water, and comes up with a fish — the river keeping one bright secret.', 4500);
+    }
     if (windStrength > 0.65 && !achUnlocked.has('washday')) {
       const dwx = active().distanceTo(washline.x, washline.z);
       if (dwx < 14) {
@@ -3910,5 +3946,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, snowRoofMats, puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, snowRoofMats, puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, forceComet: () => comet.launch() };
 })();

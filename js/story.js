@@ -235,7 +235,9 @@ const ACHIEVEMENTS = [
   { id: 'wellwater', name: 'Down to the Water', desc: 'Draw a bucket from the village well.' },
   { id: 'eveningstar', name: 'The Light Goes Before the Sun', desc: 'See the morning star come out at dusk or dawn.' },
   { id: 'firstcrow', name: 'The Farm Wakes', desc: 'Hear the rooster call the farmstead awake at first light.' },
-  { id: 'washday', name: 'Washing Day', desc: 'Galloping past the village washing line when the wind is up.' }
+  { id: 'washday', name: 'Washing Day', desc: 'Galloping past the village washing line when the wind is up.' },
+  { id: 'kingfisher', name: "The River's Jewel", desc: 'Watch a kingfisher dive and come up with a fish.' },
+  { id: 'bellring', name: 'The Bell Keeps the Hours', desc: 'Hear the village bell ring itself at first light or last.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

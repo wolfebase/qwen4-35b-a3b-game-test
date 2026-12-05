@@ -4653,4 +4653,124 @@ class WashLine {
       c.m.rotation.y = Math.sin(t * 2.1 + c.ph * 1.3) * a * 0.5;
     }
   }
+}// ============================================================
+//  Kingfisher — a blue flash on the bank that dives and wins
+// ============================================================
+class Kingfisher {
+  constructor(scene, ripples, spots) {
+    this.ripples = ripples;
+    this.spots = spots;
+    this.i = 0;
+    this.state = 'perch';
+    this.t = 0;
+    this.cool = 8 + Math.random() * 10;
+    this.onDone = null;
+    const g = new THREE.Group();
+    const blueMat = new THREE.MeshLambertMaterial({ color: 0x2a7ab8 });
+    blueMat.side = THREE.DoubleSide;
+    const rustMat = new THREE.MeshLambertMaterial({ color: 0xd86a3a });
+    const darkMat = new THREE.MeshLambertMaterial({ color: 0x1a2a3a });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), blueMat);
+    body.scale.set(0.9, 0.9, 1.3);
+    g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), blueMat);
+    head.position.set(0, 0.09, 0.1);
+    g.add(head);
+    const breast = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), rustMat);
+    breast.position.set(0, -0.02, 0.09);
+    g.add(breast);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.12, 6), darkMat);
+    beak.rotation.x = Math.PI / 2;
+    beak.position.set(0, 0.08, 0.22);
+    g.add(beak);
+    const wingL = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.09), blueMat);
+    wingL.position.set(-0.1, 0.02, -0.02);
+    g.add(wingL);
+    const wingR = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.09), blueMat);
+    wingR.position.set(0.1, 0.02, -0.02);
+    g.add(wingR);
+    const fish = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 5),
+      new THREE.MeshLambertMaterial({ color: 0x9ab8c8 }));
+    fish.scale.set(0.5, 0.5, 1.4);
+    fish.position.set(0, 0.06, 0.26);
+    fish.visible = false;
+    g.add(fish);
+    scene.add(g);
+    this.group = g;
+    this.wingL = wingL;
+    this.wingR = wingR;
+    this.fish = fish;
+    this.perch = new THREE.Vector3();
+    this.setPerch();
+  }
+  setPerch() {
+    const s = this.spots[this.i % this.spots.length];
+    // march outward until the bank is dry — the river channel is wide and
+    // a perch standing in the water would read as a bug
+    let bx = s.x;
+    const rc = riverCenterX(s.z);
+    const away = s.x < rc ? -1 : 1;
+    for (let i = 0; i < 40 && terrainHeight(bx, s.z) < WORLD.WATER_LEVEL + 0.3; i++) bx += away;
+    this.perch.set(bx, terrainHeight(bx, s.z) + 1.1, s.z);
+    this.yaw = Math.atan2(rc - bx, 20);
+    this.group.position.copy(this.perch);
+    this.group.rotation.set(0, this.yaw, 0);
+    this.state = 'perch';
+    this.t = 0;
+    this.cool = 8 + Math.random() * 14;
+    this.fish.visible = false;
+    this.wingL.rotation.z = 0;
+    this.wingR.rotation.z = 0;
+  }
+  update(dt, rider, t) {
+    this.t += dt;
+    const g = this.group;
+    if (this.state === 'perch') {
+      g.position.copy(this.perch);
+      g.position.y += Math.sin(t * 2.2) * 0.01;
+      g.rotation.y = this.yaw;
+      const d = Math.hypot(rider.pos.x - this.perch.x, rider.pos.z - this.perch.z);
+      this.cool -= dt;
+      if (this.cool <= 0 && d < 9 && Math.abs(rider.speed) < 3.5) {
+        this.state = 'dive';
+        this.t = 0;
+        this.from = this.perch.clone();
+        const rcx = riverCenterX(this.perch.z);
+        this.diveTo = new THREE.Vector3((this.perch.x + rcx) / 2, WORLD.WATER_LEVEL + 0.05, this.perch.z + 2 + Math.random() * 3);
+      }
+    } else if (this.state === 'dive') {
+      const k = Math.min(1, this.t / 0.45);
+      g.position.lerpVectors(this.from, this.diveTo, k * k);
+      g.rotation.x = k * 0.9;
+      if (k >= 1) {
+        this.state = 'carry';
+        this.t = 0;
+        this.fish.visible = true;
+        if (this.ripples) this.ripples.spawn(this.diveTo.x, this.diveTo.y + 0.05, this.diveTo.z, 0.5, 0.5);
+      }
+    } else if (this.state === 'carry') {
+      g.position.copy(this.diveTo);
+      g.position.y += Math.sin(this.t * 10) * 0.02;
+      g.rotation.x = 0;
+      if (this.t > 0.7) {
+        this.state = 'fly';
+        this.t = 0;
+        this.flyFrom = g.position.clone();
+        this.flyTo = new THREE.Vector3(this.perch.x + 40, this.perch.y + 6, this.perch.z + 26);
+      }
+    } else if (this.state === 'fly') {
+      const k = Math.min(1, this.t / 1.6);
+      g.position.lerpVectors(this.flyFrom, this.flyTo, k);
+      g.position.y += Math.sin(k * Math.PI) * 2.5;
+      const flap = Math.sin(t * 30) * 0.9;
+      this.wingL.rotation.z = flap;
+      this.wingR.rotation.z = -flap;
+      g.rotation.x = -0.2;
+      if (k >= 1) {
+        this.i++;
+        this.setPerch();
+        if (this.onDone) this.onDone();
+      }
+    }
+  }
 }
