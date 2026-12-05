@@ -2732,11 +2732,12 @@ class PetalDrift {
     scene.add(this.points);
     this.geo = geo;
     this.t = 0;
+    this.seasonAllow = true;   // main.js gates this to spring
   }
 
   // petals ride the warm hours of clear days; gusts thicken them
   update(dt, dayLight, weatherType, windStrength) {
-    const vis = dayLight > 0.35 && weatherType !== 'rain' && weatherType !== 'snow';
+    const vis = dayLight > 0.35 && weatherType !== 'rain' && weatherType !== 'snow' && this.seasonAllow;
     this.mat.opacity += ((vis ? 0.75 : 0) - this.mat.opacity) * Math.min(1, dt * 0.8);
     if (this.mat.opacity <= 0.02) { this.points.visible = false; return; }
     this.points.visible = true;
@@ -3685,6 +3686,7 @@ class LeafFall {
   constructor(scene, cx, cz, radius = 110, count = 70) {
     this.cx = cx; this.cz = cz; this.radius = radius;
     this.count = count;
+    this.seasonAllow = true;   // main.js gates this to autumn
     this.center = new THREE.Vector2(1e9, 1e9);
     this.pts = [];
     const pos = new Float32Array(count * 3);
@@ -3727,7 +3729,7 @@ class LeafFall {
 
   update(dt, riderPos, wind, t) {
     const inWood = Math.hypot(riderPos.x - this.cx, riderPos.z - this.cz) < this.radius;
-    this.points.visible = inWood;
+    this.points.visible = inWood && this.seasonAllow;
     if (!inWood) return;
     const pa = this.geo.attributes.position.array;
     for (let i = 0; i < this.count; i++) {

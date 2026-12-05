@@ -238,7 +238,7 @@ function buildTrees(scene) {
     });
   }
   scene.add(group);
-  return { group, swayList };
+  return { group, swayList, leafMats: [leafMat, leafMat2] };
 }
 
 // ---------- Rocks & grass tufts ----------

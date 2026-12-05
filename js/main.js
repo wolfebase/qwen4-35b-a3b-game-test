@@ -80,7 +80,8 @@
 
   // ---------- deer & meadow ----------
   const deerList = buildDeer(scene, 9);
-  buildMeadow(scene);
+  const meadow = buildMeadow(scene);
+  const meadowBase = meadow.instanceColor ? meadow.instanceColor.array.slice() : null;
   const bridge = buildBridge(scene);
   const sheepList = buildSheep(scene, 7);
   // three herons wading the river shallows: the mill ford, below the bridge, the south bend
@@ -2914,6 +2915,36 @@
     mmCtx.restore();
   }
 
+  // ---------- seasons ----------
+  const SEASON_TREES = {
+    spring: [0x4a8a44, 0x5a9a4e],
+    summer: [0x2e5a2e, 0x3a6a38],
+    autumn: [0xb06a28, 0xc08030],
+    winter: [0xdde8ee, 0xcddce6]
+  };
+  const SEASON_MEADOW = { autumn: { c: 0xc09a48, amt: 0.55 }, winter: { c: 0x9a9484, amt: 0.85 } };
+  let season = 'summer';
+  let seasonSnowMix = 0;      // eases toward 1 in winter; feeds the existing snow pipeline
+  let meadowAmt = 0;          // 0 = base flower palette, eases toward the season tint
+  let lastMeadowAmt = -1;
+  const _seasonCol = new THREE.Color();
+  function setSeason(s, silent) {
+    if (!SEASON_TREES[s]) return;
+    const prev = season;
+    season = s;
+    try { localStorage.setItem('longRideHome.season', s); } catch (e) {}
+    const sel = $('set-season');
+    if (sel && sel.value !== s) sel.value = s;
+    petals.seasonAllow = s === 'spring';
+    leafFall.seasonAllow = s === 'autumn';
+    if (!silent && prev !== s) {
+      showToast('The season turns to ' + s + '.');
+      if (s === 'winter') unlockAch('winterfall');
+    }
+  }
+  try { const sv = localStorage.getItem('longRideHome.season'); if (sv && SEASON_TREES[sv]) season = sv; } catch (e) {}
+  setSeason(season, true);
+
   // ---------- settings panel ----------
   const settingsEl = $('settings');
   $('settings-btn').addEventListener('click', () => {
@@ -2926,6 +2957,7 @@
     else { dayNight.auto = false; dayNight.setTime(parseFloat(e.target.value)); }
   });
   $('set-weather').addEventListener('change', e => weather.setType(e.target.value));
+  $('set-season').addEventListener('change', e => setSeason(e.target.value));
   $('set-vol').addEventListener('input', e => { if (!audio.ctx) audio.init(); audio.setVolume(parseFloat(e.target.value)); });
 
   // ---------- stamina bar: only while riding, never on the title screen or in photo mode ----------
@@ -3696,14 +3728,34 @@
     }
 
     // snow caps fade with snow weather; coat gets a wet sheen in rain
-    const snowMix = weather.type === 'snow' ? weather.intensity : 0;
+    // seasons ease in frame by frame: canopies, meadow tint, and winter snow
+    const treeCols = SEASON_TREES[season];
+    for (let i = 0; i < trees.leafMats.length; i++) {
+      trees.leafMats[i].color.lerp(_seasonCol.setHex(treeCols[i]), Math.min(1, dt * 1.5));
+    }
+    const mSpec = SEASON_MEADOW[season];
+    meadowAmt += ((mSpec ? mSpec.amt : 0) - meadowAmt) * Math.min(1, dt * 0.9);
+    if (meadowBase && Math.abs(meadowAmt - lastMeadowAmt) > 0.015) {
+      lastMeadowAmt = meadowAmt;
+      const marr = meadow.instanceColor.array;
+      if (mSpec) _seasonCol.setHex(mSpec.c);
+      for (let i = 0; i < marr.length; i += 3) {
+        marr[i]     = meadowBase[i]     + (_seasonCol.r - meadowBase[i])     * meadowAmt;
+        marr[i + 1] = meadowBase[i + 1] + (_seasonCol.g - meadowBase[i + 1]) * meadowAmt;
+        marr[i + 2] = meadowBase[i + 2] + (_seasonCol.b - meadowBase[i + 2]) * meadowAmt;
+      }
+      meadow.instanceColor.needsUpdate = true;
+    }
+    seasonSnowMix += ((season === 'winter' ? 1 : 0) - seasonSnowMix) * Math.min(1, dt * 0.35);
+    if (season !== 'winter' && seasonSnowMix < 0.005) seasonSnowMix = 0;
+    const snowMix = Math.max(weather.type === 'snow' ? weather.intensity : 0, seasonSnowMix);
     if (Math.abs(snowMix - lastSnowMix) > 0.04) {
       lastSnowMix = snowMix;
       updateTerrainSnow(terrainMesh, snowMix);
       for (const m of snowRoofMats) m.color.copy(m.userData.baseCol).lerp(SNOW_WHITE, snowMix * 0.85);
       reeds.setFrost(snowMix);
     }
-    const snowTarget = weather.type === 'snow' ? weather.intensity * 0.95 : 0;
+    const snowTarget = Math.max(weather.type === 'snow' ? weather.intensity * 0.95 : 0, seasonSnowMix * 0.75);
     snowMat.opacity += (snowTarget - snowMat.opacity) * Math.min(1, dt * 0.6);
     const wetTarget = weather.type === 'rain' ? weather.intensity : 0;
     wetLevel += (wetTarget - wetLevel) * Math.min(1, dt * 0.4);
@@ -4050,5 +4102,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, snowRoofMats, puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, snowRoofMats, puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), forceComet: () => comet.launch() };
 })();
