@@ -983,13 +983,60 @@
   }
 
   // ---------- photo captures: F in photo mode snaps the canvas into a gallery ----------
-  const photos = [];   // { url, when } newest first
+  const photos = [];   // { url, when, caption } newest first
+  const PHOTO_KEY = 'longRideHome.photos.v1';
   let pendingCapture = false;
+  function timeWord(t) {
+    if (t >= 0.2 && t < 0.3) return 'dawn';
+    if (t >= 0.3 && t < 0.45) return 'morning';
+    if (t >= 0.45 && t < 0.62) return 'midday';
+    if (t >= 0.62 && t < 0.78) return 'dusk';
+    return 'night';
+  }
+  // where in the valley a photo was taken, so a saved one still remembers
+  function placeCaption() {
+    let best = null, bestD = 1e9;
+    for (const L of LANDMARKS) {
+      const d = active().distanceTo(L.x, L.z);
+      if (d < L.r && d < bestD) { bestD = d; best = L.name; }
+    }
+    return (best || 'the open valley') + ' · ' + season + ' · ' + timeWord(dayNight.time);
+  }
+  function persistPhotos() {
+    const slim = photos.map(p => ({ url: p.url, when: p.whenMs, caption: p.caption }));
+    try {
+      localStorage.setItem(PHOTO_KEY, JSON.stringify(slim));
+    } catch (e) {
+      // quota: the oldest postcards are the cheapest to lose
+      if (photos.length > 1) {
+        photos.pop();
+        try { localStorage.setItem(PHOTO_KEY, JSON.stringify(photos.map(p => ({ url: p.url, when: p.whenMs, caption: p.caption })))); } catch (e2) {}
+      }
+    }
+  }
+  try {
+    const saved = JSON.parse(localStorage.getItem(PHOTO_KEY) || '[]');
+    if (Array.isArray(saved)) {
+      for (const p of saved) {
+        if (p && typeof p.url === 'string' && p.url.indexOf('data:image') === 0) {
+          photos.push({ url: p.url, when: new Date(p.when || Date.now()), whenMs: p.when || Date.now(), caption: p.caption || '' });
+        }
+      }
+    }
+  } catch (e) {}
   function capturePhoto() {
     renderer.render(scene, camera);   // ensure the buffer is fresh before reading it
-    const url = renderer.domElement.toDataURL('image/png');
-    photos.unshift({ url, when: new Date() });
-    if (photos.length > 12) photos.pop();
+    const src = renderer.domElement;
+    // persist a downscaled copy: full-res PNGs blow the storage quota after a
+    // couple of captures, and a gallery that empties on reload feels broken
+    const c = document.createElement('canvas');
+    const w = 960;
+    c.width = w;
+    c.height = Math.max(1, Math.round(src.height * (w / src.width)));
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    photos.unshift({ url: c.toDataURL('image/jpeg', 0.8), when: new Date(), whenMs: Date.now(), caption: placeCaption() });
+    if (photos.length > 8) photos.pop();
+    persistPhotos();
     const fl = $('flash');
     if (fl) {
       fl.style.transition = 'none'; fl.style.opacity = '0.85';
@@ -997,7 +1044,7 @@
     }
     if (photoPose) unlockAch('portrait');
     audio.chime();
-    showToast('📷 Captured — press G to open your gallery.', 2600);
+    showToast('📷 Captured — press Y to open your gallery.', 2600);
   }
   function toggleGallery() {
     const el = document.getElementById('photo-gallery');
@@ -1008,16 +1055,22 @@
       grid.innerHTML = '<div class="empty">No photos yet. Enter photo mode (P) and press F to capture the valley.</div>';
     } else {
       photos.forEach((p, i) => {
+        const fig = document.createElement('figure');
+        fig.className = 'shot';
         const img = document.createElement('img');
         img.src = p.url;
-        img.title = p.when.toLocaleTimeString();
+        img.title = p.when.toLocaleString();
         img.addEventListener('click', () => {
           const a = document.createElement('a');
           a.href = p.url;
-          a.download = 'long-ride-home-' + (photos.length - i) + '.png';
+          a.download = 'long-ride-home-' + (photos.length - i) + '.jpg';
           a.click();
         });
-        grid.appendChild(img);
+        const cap = document.createElement('figcaption');
+        cap.textContent = (p.caption ? p.caption + ' · ' : '') + p.when.toLocaleTimeString();
+        fig.appendChild(img);
+        fig.appendChild(cap);
+        grid.appendChild(fig);
       });
     }
     el.classList.remove('hidden');
@@ -2591,6 +2644,9 @@
     // dialogue advance takes priority
     if (!dialogueEl.classList.contains('hidden')) { advanceDialogue(); return; }
     if (state.mode === 'title') return;
+    // E means nothing under a full-screen panel — pressing it there used to
+    // trigger interactions hidden behind the gallery or the map
+    if (anyPanelOpen()) return;
     // fishing strike input
     if (fish.active) { fishingPress(); return; }
     if (hs.active) { if (hs.phase === 'aim') hsPress(); return; }
@@ -2882,6 +2938,12 @@
   }
 
   const NPC_NAMES = { mara: 'Mara', silas: 'Silas', thomas: 'Old Thomas', robin: 'Robin the Cartographer', trapper: 'Fen the Trapper' };
+  // full-screen panels swallow input and hide the prompt; side panels do not
+  function anyPanelOpen() {
+    return !document.getElementById('photo-gallery').classList.contains('hidden')
+      || !document.getElementById('worldmap').classList.contains('hidden')
+      || !settingsEl.classList.contains('hidden');
+  }
   function updateInteraction() {
     state.interactTarget = null;
     let best = null, bestD = 7;
@@ -2987,7 +3049,7 @@
     }
 
     state.interactTarget = best;
-    if (fish.active) {
+    if (fish.active || anyPanelOpen()) {
       promptEl.classList.add('hidden');
     } else if (best && dialogueEl.classList.contains('hidden')) {
       promptEl.classList.remove('hidden');
