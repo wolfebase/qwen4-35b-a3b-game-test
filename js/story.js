@@ -216,7 +216,8 @@ const ACHIEVEMENTS = [
   { id: 'wispfinder', name: 'Led by Moonfire', desc: "Follow a will-o'-the-wisp through three leaps to its hidden hoard." },
   { id: 'eldest', name: 'Older Than Roads', desc: 'Find the Eldest Tree keeping its light in the deep Wolfwood.' },
   { id: 'geode', name: 'The Heart of the Hill', desc: 'Find the Crystal Hollow singing beneath the cliffs.' },
-  { id: 'dashwin', name: 'Speed of the South Wind', desc: 'Win the Village Dash — beat Rowan home down the long road.' }
+  { id: 'dashwin', name: 'Speed of the South Wind', desc: 'Win the Village Dash — beat Rowan home down the long road.' },
+  { id: 'stagroad', name: 'Where the Light Went', desc: 'Witness the spectral stag reach the starlit glade — ride slow enough to be allowed.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

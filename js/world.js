@@ -2265,3 +2265,92 @@ function buildDashBoard(scene) {
   scene.add(group);
   return { group, x, z, y: h };
 }
+
+// ---------- The Starlit Glade: a hidden ring of stones and pale flowers ----------
+function buildStarlitGlade(scene, x, z) {
+  const h = terrainHeight(x, z);
+  const group = new THREE.Group();
+  group.position.set(x, h, z);
+  // soft floor
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(7.5, 18), new THREE.MeshLambertMaterial({ color: 0x4a6a3a }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.05;
+  group.add(floor);
+  // ring of low stones
+  const stoneMat = new THREE.MeshLambertMaterial({ color: 0x7a766e });
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45 + (i % 3) * 0.12, 0), stoneMat);
+    st.position.set(Math.cos(a) * 6.4, 0.2, Math.sin(a) * 6.4);
+    st.rotation.set(i, i * 2, 0);
+    group.add(st);
+  }
+  // the flower ring: pink and gold heads that catch light when the glade is lit
+  const flowerMats = [];
+  const stemMat = new THREE.MeshLambertMaterial({ color: 0x3a5a2a });
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + 0.2;
+    const r = 2.5 + (i % 3) * 1.4;
+    const fx = Math.cos(a) * r, fz = Math.sin(a) * r;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.9, 4), stemMat);
+    stem.position.set(fx, 0.45, fz);
+    group.add(stem);
+    const fm = new THREE.MeshLambertMaterial({ color: i % 2 ? 0xffb0d0 : 0xffe0a0, emissive: i % 2 ? 0xff8ab8 : 0xffc860, emissiveIntensity: 0.1 });
+    const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 0), fm);
+    head.position.set(fx, 0.95, fz);
+    group.add(head);
+    flowerMats.push(fm);
+  }
+  // the hearth-light at the heart of the ring
+  const light = new THREE.PointLight(0xffe8b0, 0, 26);
+  light.position.set(0, 2.2, 0);
+  group.add(light);
+  scene.add(group);
+  return { group, x, z, y: h, light, flowerMats };
+}
+
+// ---------- The Spectral Stag: a deer made of moonlight, walking one road ----------
+function buildSpectralStag(scene) {
+  const g = new THREE.Group();
+  const coat = new THREE.MeshLambertMaterial({ color: 0xcdd4e0, emissive: 0x2a3a55, emissiveIntensity: 0.4, transparent: true, opacity: 0.94 });
+  const antlerMat = new THREE.MeshBasicMaterial({ color: 0xffeec8, fog: false });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.9, 1.8), coat);
+  body.position.y = 1.4;
+  g.add(body);
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.85, 0.34), coat);
+  neck.position.set(0, 2.1, 0.78);
+  neck.rotation.x = 0.4;
+  g.add(neck);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.34, 0.6), coat);
+  head.position.set(0, 2.55, 1.15);
+  g.add(head);
+  // branching antlers, lit from inside
+  for (const s of [-1, 1]) {
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(0.06, 1.2, 5), antlerMat);
+    beam.position.set(s * 0.22, 3.25, 0.95);
+    beam.rotation.z = s * -0.35;
+    beam.rotation.x = -0.15;
+    g.add(beam);
+    const tine1 = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.55, 4), antlerMat);
+    tine1.position.set(s * 0.4, 3.45, 1.02);
+    tine1.rotation.z = s * -0.9;
+    g.add(tine1);
+    const tine2 = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.5, 4), antlerMat);
+    tine2.position.set(s * 0.3, 3.7, 0.78);
+    tine2.rotation.z = s * -0.5;
+    g.add(tine2);
+  }
+  const legs = [];
+  for (const [lx, lz] of [[-0.26, 0.66], [0.26, 0.66], [-0.26, -0.66], [0.26, -0.66]]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.05, 0.16), coat);
+    leg.position.set(lx, 0.52, lz);
+    g.add(leg);
+    legs.push(leg);
+  }
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.3, 0.12), coat);
+  tail.position.set(0, 1.6, -0.95);
+  g.add(tail);
+  g.visible = false;
+  scene.add(g);
+  return { group: g, legs };
+}

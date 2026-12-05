@@ -654,6 +654,8 @@
   const peaks = buildDistantPeaks(scene);
   const hollow = buildCrystalHollow(scene, 100, -260);
   const dashBoard = buildDashBoard(scene);
+  const glade = buildStarlitGlade(scene, -255, 60);
+  const stag = buildSpectralStag(scene);
   // horizon-haze palette for the distant peaks (tinted per-frame behind the fog line)
   const PEAK_DAY = new THREE.Color(0xc8d8e4), PEAK_DUSK = new THREE.Color(0xe8935a), PEAK_NIGHT = new THREE.Color(0x151d33);
   const PEAK_ROCK = new THREE.Color(0x5a6472), PEAK_SNOW = new THREE.Color(0xeef2f8);
@@ -737,7 +739,8 @@
     { name: 'The Sky Mirror', x: skyMirror.x, z: skyMirror.z, r: 16 },
     { name: 'The Fallen Star', x: fallenStar.x, z: fallenStar.z, r: 16 },
     { name: 'The Eldest Tree', x: eldest.x, z: eldest.z, r: 24 },
-    { name: 'The Crystal Hollow', x: hollow.x, z: hollow.z, r: 20 }
+    { name: 'The Crystal Hollow', x: hollow.x, z: hollow.z, r: 20 },
+    { name: 'The Starlit Glade', x: glade.x, z: glade.z, r: 16 }
   ];
   const discovered = new Set();
   let discoveryTimer = null;
@@ -761,6 +764,7 @@
         if (lm.name === 'The Fallen Star') discoverFallenStar();
         if (lm.name === 'The Eldest Tree') discoverEldest();
         if (lm.name === 'The Crystal Hollow') discoverCrystalHollow();
+        if (lm.name === 'The Starlit Glade') discoverStarlitGlade();
       }
     }
   }
@@ -1846,6 +1850,69 @@
     }
   }
 
+  // ---------- The Spectral Stag: one road, walked once a night, for riders slow enough ----------
+  const STAG_PATH = [
+    { x: -140, z: 140 }, { x: -190, z: 110 }, { x: -230, z: 80 }, { x: glade.x, z: glade.z }
+  ];
+  const stagSegs = [];
+  let stagPathLen = 0;
+  for (let i = 1; i < STAG_PATH.length; i++) {
+    const a = STAG_PATH[i - 1], b = STAG_PATH[i];
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    stagSegs.push({ ax: a.x, az: a.z, dx: (b.x - a.x) / len, dz: (b.z - a.z) / len, len, start: stagPathLen });
+    stagPathLen += len;
+  }
+  let stagState = null;         // { dist, trailAcc } while the stag walks
+  let stagNight = false;        // spawned or spooked already this night
+  let stagPrevNF = 0;
+  let gladeBloomed = false;
+  try { gladeBloomed = localStorage.getItem('longRideHome.gladeBloomed') === '1'; } catch (e) {}
+  let gladeGlow = gladeBloomed ? 0.5 : 0.12;
+  let bloomBoost = 0;
+
+  function discoverStarlitGlade() {
+    audio.chime();
+    showToast('The Starlit Glade — a ring of stones and pale flowers, dark and waiting.', 5000);
+  }
+  function spawnStag() {
+    if (stagState || stagNight) return;
+    stagNight = true;
+    stagState = { dist: 0, trailAcc: 0 };
+    const p = STAG_PATH[0];
+    stag.group.position.set(p.x, terrainHeight(p.x, p.z), p.z);
+    stag.group.visible = true;
+    particles.burst(new THREE.Vector3(p.x, terrainHeight(p.x, p.z) + 1.5, p.z), new THREE.Color(0xcfe0ff), 18, 3, 1.4, 0.6);
+    audio.chime();
+    showToast('Something pale moves between the trees — a stag, and it is made of moonlight.', 5000);
+  }
+  function dismissStag(spooked) {
+    const p = stag.group.position;
+    particles.burst(new THREE.Vector3(p.x, terrainHeight(p.x, p.z) + 1.4, p.z), new THREE.Color(0xcfe0ff), 26, 4, 1.3, 0.5);
+    stag.group.visible = false;
+    stagState = null;
+    if (spooked) showToast('The stag dissolves into moonlight. It noticed the speed of you — come back slower.', 5000);
+  }
+  function stagArrive() {
+    particles.burst(new THREE.Vector3(glade.x, glade.y + 1.6, glade.z), new THREE.Color(0xffeec8), 44, 5, 2.0, 0.4);
+    audio.chime();
+    setTimeout(() => audio.chime(), 300);
+    stag.group.visible = false;
+    stagState = null;
+    bloomBoost = 1;
+    if (!gladeBloomed) {
+      gladeBloomed = true;
+      gladeGlow = 0.5;
+      try { localStorage.setItem('longRideHome.gladeBloomed', '1'); } catch (e) {}
+      unlockAch('stagroad');
+      showDialogue([
+        'The stag stops among the stones, turns to face you across the flowers — and comes apart, quietly, like frost giving up in the morning. The light settles into the roots.',
+        'The glade is lit now. Not loudly — the way a hearth is lit in a house you are allowed to visit. Whatever walked here last winter will walk here again, and it will remember the rider who was slow enough.'
+      ], 'The Starlit Glade');
+    } else {
+      showToast('The stag reaches the glade and comes apart into light. The flowers lean after it, remembering.', 5000);
+    }
+  }
+
   // ---------- Fen the Trapper: the pelt economy ----------
   const PELT_PRICE = 12;   // coin per pelt
   const SHARD_PRICE = 25;  // star-iron pays double what a pelt does
@@ -2618,6 +2685,45 @@
         }
       }
     }
+    // ----- the spectral stag: one deep-night walk, one road, slow riders only -----
+    {
+      if (stagPrevNF <= 0.65 && nightFactor > 0.65 && !stagNight && !stagState && Math.random() < 0.55) spawnStag();
+      stagPrevNF = nightFactor;
+      if (nightFactor < 0.3) {
+        stagNight = false;
+        if (stagState) { stag.group.visible = false; stagState = null; }
+      }
+      if (stagState) {
+        stagState.dist += 3.4 * dt;
+        const d = stagState.dist;
+        if (d >= stagPathLen) {
+          stagArrive();
+        } else {
+          let seg = stagSegs[0];
+          for (const s of stagSegs) { if (d >= s.start) seg = s; }
+          const tt = d - seg.start;
+          const x = seg.ax + seg.dx * tt, z = seg.az + seg.dz * tt;
+          const now = performance.now() * 0.001;
+          stag.group.position.set(x, terrainHeight(x, z) + Math.abs(Math.sin(now * 6)) * 0.06, z);
+          stag.group.rotation.y = Math.atan2(seg.dx, seg.dz);
+          stag.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(now * 7 + i * Math.PI / 2) * 0.5; });
+          stagState.trailAcc += dt;
+          if (stagState.trailAcc > 0.14) {
+            stagState.trailAcc = 0;
+            particles.emit(x, terrainHeight(x, z) + 1.2, z, (Math.random() - 0.5) * 0.3, 0.4 + Math.random() * 0.5, (Math.random() - 0.5) * 0.3, new THREE.Color(0xcfe0ff), 1.1 + Math.random() * 0.5, -0.2);
+          }
+          // it notices haste — and closeness
+          const pd = active().distanceTo(x, z);
+          if (pd < 7 || (pd < 45 && Math.abs(active().speed) > 10)) dismissStag(true);
+        }
+      }
+      // the glade's light: faint at night once found, in full bloom when the stag arrives
+      bloomBoost = Math.max(0, bloomBoost - dt * 0.14);
+      const nightG = Math.max(0, nightFactor - 0.25);
+      const glow = gladeGlow + bloomBoost * 1.2;
+      glade.light.intensity = nightG * 2.4 * glow;
+      for (const fm of glade.flowerMats) fm.emissiveIntensity = nightG * 1.4 * glow + bloomBoost * 0.7;
+    }
     shootingStars.update(dt, nightFactor);
     // ----- meteor shower: rare midnight spectacle -----
     if (meteors.update(dt, nightFactor, active().pos)) {
@@ -3107,5 +3213,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, horse, audio, fish, stats, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, horse, audio, fish, stats, forceComet: () => comet.launch() };
 })();
