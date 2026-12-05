@@ -273,7 +273,8 @@ const ACHIEVEMENTS = [
   { id: 'cloudfloor', name: 'Island Peaks', desc: 'Stand above the cloud sea at dawn or dusk, when the valley fills with white.' },
   { id: 'moonbow', name: "Moonlight's Bow", desc: 'Watch a moonbow rise over the valley on a rainy full-moon night.' },
   { id: 'aurorahowl', name: 'Answered in Light', desc: 'Howl beneath the aurora and wait for the reply.' },
-  { id: 'showerhowl', name: 'Under the Falling Stars', desc: 'Howl while a meteor shower crosses the midnight sky.' }
+  { id: 'showerhowl', name: 'Under the Falling Stars', desc: 'Howl while a meteor shower crosses the midnight sky.' },
+  { id: 'strucktree', name: 'The Struck Tree', desc: 'Watch lightning take a tree in a storm — the black bare trunk stands in the valley all year.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

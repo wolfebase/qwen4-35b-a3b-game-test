@@ -195,19 +195,23 @@ function buildTrees(scene) {
   const leafMat = new THREE.MeshLambertMaterial({ color: 0x2e5a2e });
   const leafMat2 = new THREE.MeshLambertMaterial({ color: 0x3a6a38 });
 
+  // deterministic grove: the same valley every visit, so lightning scars and
+  // landmarks persist across sessions (visual jitter stays random)
+  let seed = 20261205;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const spots = [];
   // Wolfwood cluster around (-180, 60)
   for (let i = 0; i < 90; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const r = 20 + Math.random() * 110;
+    const a = rnd() * Math.PI * 2;
+    const r = 20 + rnd() * 110;
     spots.push([-180 + Math.cos(a) * r, 60 + Math.sin(a) * r]);
   }
   // scattered trees elsewhere (avoid village, lighthouse plateau, spring hollow, river)
   let tries = 0;
   while (spots.length < 220 && tries < 4000) {
     tries++;
-    const x = (Math.random() * 2 - 1) * (WORLD.HALF - 30);
-    const z = (Math.random() * 2 - 1) * (WORLD.HALF - 30);
+    const x = (rnd() * 2 - 1) * (WORLD.HALF - 30);
+    const z = (rnd() * 2 - 1) * (WORLD.HALF - 30);
     if (Math.hypot(x, z - 300) < 85) continue;                    // village
     if (Math.hypot(x + 40, z + 330) < 90) continue;               // lighthouse
     if (Math.hypot(x - 220, z - 180) < 60) continue;              // spring

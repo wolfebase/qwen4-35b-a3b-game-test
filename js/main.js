@@ -22,6 +22,43 @@
         C_WATER_STORM = new THREE.Color(0x3e5560), C_WATER_ICE = new THREE.Color(0xbfd8e4), C_AUR_WATER = new THREE.Color(0x2f6e62), waterTint = new THREE.Color();
   const skyParts = buildSky(scene);
   const trees = buildTrees(scene);
+
+  // ----- lightning takes a tree: the strike scars what it hits, and the
+  // valley remembers — a black bare trunk stands there all year -----
+  const CHAR_MAT = new THREE.MeshLambertMaterial({ color: 0x241d16 });
+  let struckKeys = [];
+  try { struckKeys = JSON.parse(localStorage.getItem('longRideHome.struck') || '[]'); } catch (e) {}
+  function treePairAt(x, z, maxD) {
+    const ch = trees.group.children;
+    let best = null, bd = maxD;
+    for (let i = 0; i + 1 < ch.length; i += 2) {
+      const tr = ch[i], lv = ch[i + 1];
+      if (lv.userData.struck) continue;
+      const d = Math.hypot(tr.position.x - x, tr.position.z - z);
+      if (d < bd) { bd = d; best = [tr, lv]; }
+    }
+    return best;
+  }
+  function scorchNearest(x, z) {
+    const pair = treePairAt(x, z, 70);
+    if (!pair) return false;
+    pair[0].material = CHAR_MAT;
+    pair[1].visible = false;
+    pair[1].userData.struck = true;
+    struckKeys.push(pair[0].position.x + ',' + pair[0].position.z);
+    try { localStorage.setItem('longRideHome.struck', JSON.stringify(struckKeys)); } catch (e) {}
+    return true;
+  }
+  // restore scars from a past storm on this save
+  for (const k of struckKeys) {
+    const p = k.split(',');
+    const pair = treePairAt(+p[0], +p[1], 0.6);
+    if (pair) {
+      pair[0].material = CHAR_MAT;
+      pair[1].visible = false;
+      pair[1].userData.struck = true;
+    }
+  }
   buildScatter(scene);
   const village = buildVillage(scene);
   const washline = new WashLine(scene, 28, 300);
@@ -4175,7 +4212,14 @@
       // a new strike just began — put the bolt a safe distance from the rider
       const a = Math.random() * Math.PI * 2;
       const d = 180 + Math.random() * 220;
-      bolt.strike(active().pos.x + Math.cos(a) * d, active().pos.z + Math.sin(a) * d);
+      const sx = active().pos.x + Math.cos(a) * d;
+      const sz = active().pos.z + Math.sin(a) * d;
+      bolt.strike(sx, sz);
+      // sometimes the strike finds a tree, and the scar stays in the valley
+      if (Math.random() < 0.3 && scorchNearest(sx, sz)) {
+        unlockAch('strucktree');
+        showToast('Lightning took a tree out in the storm — it will stand black and bare, a marker the valley keeps.', 5600, true);
+      }
     }
     bolt.update(dt);
 
@@ -4759,6 +4803,8 @@
   // debug hook (used by automated tests; harmless in play)
   window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, fogbank: () => ({ phase: fogbank.phase, mix: +fogbank.mix.toFixed(2), wait: Math.round(fogbank.wait) }), forceFog: () => { fogbank.wait = 0.01; }, cairns: () => cairns.map(c => c.count), ducks: () => ducks.members.map(m => m.g.visible ? [Math.round(m.g.position.x), Math.round(m.g.position.z), +m.g.position.y.toFixed(2)] : null), best: () => [...bestSeen], flags: () => flags.met, breath: () => breath.live, frost: () => +frostSparkle.win.toFixed(2), beaver: () => ({ state: beaver.state, met: beaver.met, x: +beaver.group.position.x.toFixed(1), z: +beaver.group.position.z.toFixed(1) }), doubleBow: () => { rainbow.appear(); rainbow.double = true; rainbow.doubleFlag = true; return true; },
     forceMoonbow: () => { rainbow.appearMoon(); return true; },
+    scorch: (x, z) => scorchNearest(x, z),
+    struck: () => struckKeys.length,
     moonbow: () => (rainbow.moon ? +rainbow.alpha.toFixed(2) : -1), days: () => rideDays, grandpa: () => !!grandpaNpc, grandpaPos: () => grandpaNpc ? [grandpaNpc.x, grandpaNpc.z] : null, pondLight: () => ({ win: +pondShimmer.win.toFixed(2), mood: pondShimmer.mood }), dog: () => ({ following: dogFollowing, x: +biscuit.group.position.x.toFixed(1), z: +biscuit.group.position.z.toFixed(1) }), puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
