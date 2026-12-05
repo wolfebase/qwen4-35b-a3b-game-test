@@ -151,6 +151,7 @@
       ['Wishing stones', wishStones.filter(s => s.found).length + ' / ' + wishStones.length],
       ['Fish caught', stats.fish + (stats.moonCarp ? ' (' + stats.moonCarp + ' moon carp)' : '')],
       ['Pelts gathered', stats.pelts || 0],
+      ['Star-iron shards', stats.shards || 0],
       ['Coin', (stats.money || 0) + ' ⬡']
     ];
     document.getElementById('stats-list').innerHTML =
@@ -638,6 +639,7 @@
   const shrine = buildWayshrine(scene, -60, 100);
   const lanternFest = buildLanternFestival(scene);
   const skyMirror = buildSkyMirror(scene, -240, -10);
+  const fallenStar = buildFallenStar(scene, -160, -250);
   const audio = new GameAudio();
 
   // ---------- achievements ----------
@@ -714,7 +716,8 @@
     { name: "The Hunter's Hideout", x: hideout.x, z: hideout.z, r: 22 },
     { name: "The Wanderer's Camp", x: camp.x, z: camp.z, r: 18 },
     { name: 'The Wayshrine', x: shrine.x, z: shrine.z, r: 16 },
-    { name: 'The Sky Mirror', x: skyMirror.x, z: skyMirror.z, r: 16 }
+    { name: 'The Sky Mirror', x: skyMirror.x, z: skyMirror.z, r: 16 },
+    { name: 'The Fallen Star', x: fallenStar.x, z: fallenStar.z, r: 16 }
   ];
   const discovered = new Set();
   let discoveryTimer = null;
@@ -735,6 +738,7 @@
         if (lm.name === "The Wanderer's Camp") discoverCamp();
         if (lm.name === 'The Wayshrine') discoverShrine();
         if (lm.name === 'The Sky Mirror') discoverSkyMirror();
+        if (lm.name === 'The Fallen Star') discoverFallenStar();
       }
     }
   }
@@ -758,6 +762,9 @@
     camp.emberMat.emissive.setHex(0xff5a20);
     camp.emberMat.emissiveIntensity = 0.8;
   }
+  try {
+    if (localStorage.getItem('longRideHome.starTaken') === '1') fallenStar.shardTaken = true;
+  } catch (e) {}
 
   // ---------- goal beacon (floating light column at current objective) ----------
   const beaconCol = new THREE.Mesh(
@@ -1619,13 +1626,56 @@
     }
   }
 
+  // ---------- The Fallen Star: a still-burning meteorite and its one shard of star-iron ----------
+  function discoverFallenStar() {
+    if (fallenStar.discovered) return;
+    fallenStar.discovered = true;
+    audio.chime();
+    showToast("The Fallen Star — something out of the sky is still burning in the moor. (E — touch it)", 6000);
+    unlockAch('starfallen');
+  }
+
+  function fallenStarTouch() {
+    if (!fallenStar.shardTaken) {
+      fallenStar.shardTaken = true;
+      try { localStorage.setItem('longRideHome.starTaken', '1'); } catch (e) {}
+      stats.shards = (stats.shards || 0) + 1;
+      saveStats();
+      audio.beaconSwell();
+      particles.burst(new THREE.Vector3(fallenStar.x, fallenStar.y + 1.5, fallenStar.z), new THREE.Color(0x66a8ff), 34, 5, 1.6, -1);
+      showDialogue([
+        "You press your palm against the meteorite. It is warm — not hot, warm, like a stone left in the sun by a sky that has already let it go.",
+        "Something shifts loose: a shard of star-iron, dark as a window at midnight, with one blue vein running through it still. Fen the trapper owes the sky a debt; he'll pay it in coin."
+      ], 'The Fallen Star — star-iron', () => { audio.chime(); });
+    } else {
+      showDialogue([
+        "The meteorite ticks and settles in its scar, cooling by perhaps a degree a century. The blue vein in its glass pulses once, slow, like something breathing in its sleep.",
+        "You leave it the rest of its sky."
+      ], 'The Fallen Star');
+    }
+  }
+
   // ---------- Fen the Trapper: the pelt economy ----------
   const PELT_PRICE = 12;   // coin per pelt
+  const SHARD_PRICE = 25;  // star-iron pays double what a pelt does
   let trapperSales = 0;
 
   function trapperTalk() {
+    const shards = stats.shards || 0;
     const pelts = stats.pelts || 0;
-    if (pelts > 0) {
+    if (shards > 0) {
+      const earned = shards * SHARD_PRICE;
+      showDialogue([
+        "Fen turns the star-iron over in his hands once, twice, and doesn't let go right away.",
+        "'Star-iron. I won't ask the moor what it gave you, and you won't ask me what I build with it. " + earned + " coin, and the deal is that we never had one.'",
+        "'Wherever you found it — the sky doesn't drop things twice in the same place. Ride kind, star-carrier.'"
+      ], 'Fen the Trapper — star-iron sold for ' + earned + ' ⬡', () => {
+        stats.money = (stats.money || 0) + earned;
+        stats.shards = 0;
+        saveStats();
+        audio.chime();
+      });
+    } else if (pelts > 0) {
       const earned = pelts * PELT_PRICE;
       showDialogue([
         "Fen weighs a pelt on the old brass scale, nods, and adds it to the pile.",
@@ -1752,6 +1802,8 @@
       releaseLantern();
     } else if (t.kind === 'skymirror') {
       skyMirrorLean();
+    } else if (t.kind === 'fallenstar') {
+      fallenStarTouch();
     } else if (t.kind === 'bell') {
       bellTower.ringT = 3;
       audio.bell();
@@ -1799,6 +1851,8 @@
       }
       const dsm = active().distanceTo(skyMirror.x, skyMirror.z);
       if (dsm < 7) { bestD = dsm; best = { kind: 'skymirror' }; }
+      const dfs = active().distanceTo(fallenStar.x, fallenStar.z);
+      if (dfs < 8) { bestD = dfs; best = { kind: 'fallenstar' }; }
     }
 
     state.interactTarget = best;
@@ -1818,6 +1872,7 @@
         best.kind === 'shrine' ? 'Press E to leave an offering at the wayshrine' :
         best.kind === 'lantern' ? 'Press E to release a lantern into the night sky' :
         best.kind === 'skymirror' ? 'Press E to lean over the sky-mirror' :
+        best.kind === 'fallenstar' ? 'Press E to touch the fallen star' :
         'Press E to pay respects';
     } else {
       promptEl.classList.add('hidden');
@@ -2357,6 +2412,17 @@
       const mgA = t * 0.05;
       skyMirror.moonDisc.position.set(Math.cos(mgA) * 2.1, 0.8, Math.sin(mgA) * 2.1);
       skyMirror.moonDisc.material.opacity = nightFactor * (0.4 + Math.sin(t * 1.7) * 0.12);
+      // the fallen star: the meteorite breathes heat — brighter at night, embers rising from the scar
+      const starPulse = 0.5 + nightFactor * 0.9 + Math.sin(t * 1.9) * 0.25;
+      fallenStar.meteMat.emissiveIntensity = starPulse;
+      fallenStar.veinMat.emissiveIntensity = 0.4 + nightFactor * 0.8 + Math.sin(t * 2.6 + 1) * 0.2;
+      fallenStar.light.intensity = 0.4 + nightFactor * 1.1 + Math.sin(t * 3.1) * 0.2;
+      if (Math.random() < dt * (2 + nightFactor * 5)) {
+        particles.emit(
+          fallenStar.x + (Math.random() - 0.5) * 2.4, fallenStar.y + 0.8, fallenStar.z + (Math.random() - 0.5) * 2.4,
+          (Math.random() - 0.5) * 0.4, 0.8 + Math.random() * 1.2, (Math.random() - 0.5) * 0.4,
+          new THREE.Color(0xff8a40), 1.2 + Math.random(), -0.6);
+      }
     }
     updateLanterns(dt, t);
     updateGlowShrooms(glowShrooms, dt, nightFactor);

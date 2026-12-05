@@ -1988,3 +1988,58 @@ function buildSkyMirror(scene, x, z) {
   scene.add(group);
   return { group, x, z, y: h, disc, discMat, starPoints, starMat, moonDisc, discovered: false };
 }
+
+// ---------- The Fallen Star: a impact crater in the high moor with a still-burning meteorite ----------
+function buildFallenStar(scene, x, z) {
+  const h = terrainHeight(x, z);
+  const group = new THREE.Group();
+  const rockMat = new THREE.MeshLambertMaterial({ color: 0x5a564e });
+  const darkRock = new THREE.MeshLambertMaterial({ color: 0x3a3730 });
+
+  // impact scar: a dark scorched disc sunk into the ground
+  const scar = new THREE.Mesh(new THREE.CircleGeometry(5.2, 18),
+    new THREE.MeshLambertMaterial({ color: 0x241f18 }));
+  scar.rotation.x = -Math.PI / 2;
+  scar.position.y = 0.06;
+  group.add(scar);
+
+  // ring of upturned rocks thrown out by the impact, each tilted outward
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + Math.sin(i * 3.7) * 0.2;
+    const r = 5.4 + Math.sin(i * 5.1) * 0.7;
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 + Math.random() * 0.5, 0), i % 3 ? rockMat : darkRock);
+    rock.position.set(Math.cos(a) * r, 0.25 + Math.random() * 0.2, Math.sin(a) * r);
+    rock.rotation.set(Math.random() * 2, Math.random() * 2, Math.random() * 2);
+    rock.scale.y = 0.7;
+    group.add(rock);
+  }
+
+  // the meteorite itself: a fused, glassy chunk half-buried at the center
+  const meteMat = new THREE.MeshLambertMaterial({
+    color: 0x2a2a33, emissive: 0xff6a20, emissiveIntensity: 0.5,
+    transparent: false
+  });
+  const meteorite = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 1), meteMat);
+  meteorite.position.y = 0.75;
+  meteorite.rotation.set(0.4, 0.8, 0.2);
+  meteorite.scale.set(1, 0.8, 1.1);
+  group.add(meteorite);
+  // fused glass veins: a couple of thin emissive shards jutting from it
+  const veinMat = new THREE.MeshLambertMaterial({ color: 0x445, emissive: 0x66a8ff, emissiveIntensity: 0.6 });
+  for (let i = 0; i < 3; i++) {
+    const vein = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.9, 4), veinMat);
+    const a = i * 2.1;
+    vein.position.set(Math.cos(a) * 0.7, 1.1 + i * 0.12, Math.sin(a) * 0.7);
+    vein.rotation.z = Math.cos(a) * 0.6;
+    vein.rotation.x = Math.sin(a) * 0.6;
+    group.add(vein);
+  }
+  // the heat still in it: a warm light that breathes
+  const light = new THREE.PointLight(0xff7a30, 0.6, 18);
+  light.position.y = 1.4;
+  group.add(light);
+
+  group.position.set(x, h, z);
+  scene.add(group);
+  return { group, x, z, y: h, meteorite, meteMat, veinMat, light, discovered: false, shardTaken: false };
+}

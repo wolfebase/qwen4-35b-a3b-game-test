@@ -210,7 +210,8 @@ const ACHIEVEMENTS = [
   { id: 'cometwatch',    name: "The Night's Visitor", desc: 'Watch a comet cross the sky on a clear night.' },
   { id: 'glowfield',     name: 'The Meadow Breathes', desc: 'Ride through the glowing mushroom field of the Wolfwood after dark.' },
   { id: 'athousandlights', name: 'A Thousand Lights', desc: 'Release three lanterns into the night sky in a single night.' },
-  { id: 'skymirror', name: 'The Pond Holds the Stars', desc: 'Find the Sky Mirror — an ancient font deep in the Wolfwood.' }
+  { id: 'skymirror', name: 'The Pond Holds the Stars', desc: 'Find the Sky Mirror — an ancient font deep in the Wolfwood.' },
+  { id: 'starfallen', name: 'What the Sky Left', desc: 'Find the Fallen Star burning in the high moor.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
