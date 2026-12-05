@@ -1365,6 +1365,68 @@
   try { dogFollowing = localStorage.getItem('longRideHome.dog') === '1'; } catch (e) {}
   biscuit.following = dogFollowing;
 
+  // ----- saplings: plant one and the valley keeps growing it for you -----
+  const SAP_MAX = 6;
+  const saplings = [];
+  try { for (const s of JSON.parse(localStorage.getItem('longRideHome.saplings') || '[]')) saplings.push(s); } catch (e) {}
+  const sapGroup = new THREE.Group();
+  scene.add(sapGroup);
+  const sapTrunkMat = new THREE.MeshLambertMaterial({ color: 0x6a4a30 });
+  const sapGlowTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const x = c.getContext('2d');
+    const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(214,240,190,0.8)');
+    gr.addColorStop(1, 'rgba(214,240,190,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  })();
+  function sapScale(s) { return 0.22 + 0.78 * Math.min(1, Math.max(0, (rideDays - s.d) / 5)); }
+  function saveSaplings() {
+    try { localStorage.setItem('longRideHome.saplings', JSON.stringify(saplings.map(s => ({ x: +s.x.toFixed(1), z: +s.z.toFixed(1), d: s.d, seen: s.seen })))); } catch (e) {}
+  }
+  function buildSap(s) {
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 1, 6), sapTrunkMat);
+    trunk.position.y = 0.5;
+    g.add(trunk);
+    const leafMat = new THREE.MeshLambertMaterial({ color: 0x4f7a3a });
+    const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.9, 7), leafMat);
+    c1.position.y = 1.2;
+    const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.7, 7), leafMat);
+    c2.position.y = 1.75;
+    g.add(c1); g.add(c2);
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: sapGlowTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    spr.scale.set(2.4, 2.4, 1);
+    spr.position.y = 1.3;
+    g.add(spr);
+    g.position.set(s.x, terrainHeight(s.x, s.z), s.z);
+    g.scale.setScalar(sapScale(s));
+    sapGroup.add(g);
+    s.mesh = g; s.leafMat = leafMat; s.cones = [c1, c2]; s.spr = spr;
+    if (s.seen == null) s.seen = sapScale(s);
+  }
+  let sapGrewToast = 0;
+  for (const s of saplings) {
+    const grew = sapScale(s) - s.seen;
+    buildSap(s);
+    if (grew > 0.35) sapGrewToast = Math.max(sapGrewToast, grew);
+  }
+  for (const s of saplings) s.seen = sapScale(s);
+  saveSaplings();
+  if (sapGrewToast > 0) {
+    setTimeout(() => showToast('A sapling you planted has grown while you were away — the valley kept its promise.', 5200, true), 3500);
+  }
+  function updateSaplings(dt, night) {
+    for (const s of saplings) {
+      s.mesh.scale.setScalar(sapScale(s));
+      const bare = season === 'winter';
+      s.cones.forEach(c => { c.visible = !bare; });
+      s.leafMat.color.setHex(season === 'autumn' ? 0xc07830 : season === 'spring' ? 0x8fbf6f : 0x4f7a3a);
+      s.spr.material.opacity = night * 0.3 * (0.8 + 0.2 * Math.sin(performance.now() * 0.001 + s.x));
+    }
+  }
+
   // ----- fetch: the stick game Biscuit was born for -----
   const fetchStick = new THREE.Mesh(
     new THREE.CylinderGeometry(0.028, 0.036, 0.55, 6),
@@ -3091,6 +3153,13 @@
       startHs();
     } else if (t.kind === 'cat') {
       petCat();
+    } else if (t.kind === 'plant') {
+      const s = { x: rider.pos.x, z: rider.pos.z, d: rideDays };
+      saplings.push(s);
+      buildSap(s);
+      saveSaplings();
+      unlockAch('planter');
+      showToast('You press the sapling into the earth and pat it flat. It will remember this.', 4200, true);
     } else if (t.kind === 'dog') {
       dogFollowing = true;
       biscuit.following = true;
@@ -3418,6 +3487,11 @@
           if (dd < 2.5) { bestD = dd; best = { kind: 'dandelion', idx: di }; break; }
         }
       }
+      // saplings: the last offer of all — stopped, open earth, nothing else in range
+      if (!wolfMode && !best && rider.speed < 1.2 && saplings.length < SAP_MAX) {
+        const nearSap = saplings.some(s => Math.hypot(s.x - rider.pos.x, s.z - rider.pos.z) < 4);
+        if (!nearSap && active().distanceTo(POND.x, POND.z) > 7) best = { kind: 'plant' };
+      }
       // the riverbank: stones skip where the water runs flat — rider only, nothing else in range.
       // The band hugs the banks (8-14 m off the centerline, low ground only); a wider
       // band once matched points 30 m from a meander, i.e. on cliff tops, and offered
@@ -3452,6 +3526,7 @@
         best.kind === 'hs' ? 'Press E to pitch horseshoes' :
         best.kind === 'cat' ? 'Press E to pet the cat' :
         best.kind === 'dog' ? (dogFollowing ? 'Press E to pet Biscuit · X — throw a stick' : 'Press E to ask Biscuit to walk with you') :
+        best.kind === 'plant' ? 'Press E to plant a sapling here · it grows while you ride' :
         best.kind === 'well' ? 'Press E to draw a bucket from the well' :
         best.kind === 'hideout' ? 'Press E to visit the hideout (stash coin & pelts)' :
         best.kind === 'camp' ? 'Press E to rest by the fire · F — fast travel between camps' + (stats.fish > 0 ? ' · Q — cook a fish' : '') :
@@ -4806,6 +4881,7 @@
       music.update(dt, nightFactor);
       if (nightFactor > 0.6 && weather.type !== 'rain' && Math.random() < dt * 0.12) audio.cricket();
       frogChorus.update(dt, nightFactor, season, rider.pos, rider.speed, weather.type);
+      updateSaplings(dt, nightFactor);
       if (prevDayLight < 0.25 && lastDayLight >= 0.25) { audio.birdChirp(); setTimeout(() => audio.birdChirp(), 750); }
       if (lastDayLight > 0.55 && Math.random() < dt * 0.012) audio.birdChirp();
       prevDayLight = lastDayLight;
@@ -5562,7 +5638,7 @@
     buried: () => (buried ? buried.def.id : null),
     dig: () => { digT = 2.4; return true; },
     stone: () => (skipStone ? skipStone.skips : -1),
-    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();
