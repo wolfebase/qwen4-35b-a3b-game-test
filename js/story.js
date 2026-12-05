@@ -201,7 +201,8 @@ const ACHIEVEMENTS = [
   { id: 'packhunting',   name: 'The Pack Hunts',        desc: 'Take three hares in a single night.' },
   { id: 'trapperstrade', name: "The Trapper's Trade",   desc: 'Sell your first pelts to Fen at the Wolfwood edge.' },
   { id: 'outlaw',        name: 'Outlaw',                desc: 'Get caught by the posse — and walk away anyway.' },
-  { id: 'roadwarden',    name: 'Warden of the Roads',   desc: 'See three road encounters through to the end.' }
+  { id: 'roadwarden',    name: 'Warden of the Roads',   desc: 'See three road encounters through to the end.' },
+  { id: 'hideaway',      name: 'The Wood Keeps a Door', desc: "Find the Hunter's Hideout deep in the Wolfwood." }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

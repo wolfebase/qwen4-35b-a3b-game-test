@@ -313,6 +313,83 @@ function buildCabin(scene) {
   return { group, x, z, y: h };
 }
 
+// ---------- The Hunter's Hideout: a derelict hunting cabin deep in the Wolfwood ----------
+// Tucked behind a rise at (-250, 130), out of sight from the road. The outlaw's stash.
+function buildHideout(scene) {
+  const x = -250, z = 130;
+  const h = terrainHeight(x, z);
+  const group = new THREE.Group();
+
+  const wallMat = new THREE.MeshLambertMaterial({ color: 0x4a3c2c });   // weathered darker than Mara's
+  const roofMat = new THREE.MeshLambertMaterial({ color: 0x332a20 });
+  const stoneMat = new THREE.MeshLambertMaterial({ color: 0x5a564e });
+
+  // main cabin, half-sunk into the rise like a burrow
+  const body = new THREE.Mesh(new THREE.BoxGeometry(7, 4, 5.5), wallMat);
+  body.position.set(x, h + 1.8, z);
+  group.add(body);
+  // sagging roof (slightly rotated for age)
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(5.8, 2.6, 4), roofMat);
+  roof.position.set(x, h + 3.8 + 1.3, z);
+  roof.rotation.y = Math.PI / 4;
+  roof.rotation.z = 0.06;
+  group.add(roof);
+
+  // stone hearth out the back with a cold fire ring
+  const hearth = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.4, 1.6), stoneMat);
+  hearth.position.set(x - 4.5, h + 0.7, z - 1);
+  group.add(hearth);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3, 0), stoneMat);
+    stone.position.set(x - 6.2 + Math.cos(a) * 1.1, h + 0.15, z + 2.5 + Math.sin(a) * 1.1);
+    group.add(stone);
+  }
+
+  // a lean-to shelter on the open side
+  const leanRoof = new THREE.Mesh(new THREE.BoxGeometry(5, 0.2, 3.5), roofMat);
+  leanRoof.position.set(x + 4.5, h + 2.6, z + 1);
+  leanRoof.rotation.z = -0.35;
+  group.add(leanRoof);
+  for (const [px, pz] of [[x + 6.6, z + 2.4], [x + 6.6, z - 0.4]]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.6, 5), wallMat);
+    post.position.set(px, h + 1.3, pz);
+    group.add(post);
+  }
+
+  // stash crate + a wolf-pelt rug over it (the "bank")
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1, 1), new THREE.MeshLambertMaterial({ color: 0x6a5138 }));
+  crate.position.set(x + 2, h + 0.5, z + 3.2);
+  group.add(crate);
+  const pelt = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 1.1), new THREE.MeshLambertMaterial({ color: 0x8a8f96 }));
+  pelt.position.set(x + 2, h + 1.06, z + 3.2);
+  pelt.rotation.y = 0.2;
+  group.add(pelt);
+
+  // a carved mark on the doorpost: three stars (the outlaw's sign)
+  const markMat = new THREE.MeshBasicMaterial({ color: 0xf5b942 });
+  for (let i = 0; i < 3; i++) {
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), markMat);
+    star.position.set(x + 3.56, h + 2.6 - i * 0.5, z + 1.2);
+    group.add(star);
+  }
+
+  // dead lantern on a hook (lights when you discover the place)
+  const lanternPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 5), wallMat);
+  lanternPost.position.set(x + 3.8, h + 1.1, z - 2.2);
+  group.add(lanternPost);
+  const lanternGlass = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.45, 0.35),
+    new THREE.MeshLambertMaterial({ color: 0x554433, emissive: 0x000000 }));
+  lanternGlass.position.set(x + 3.8, h + 2.3, z - 2.2);
+  group.add(lanternGlass);
+  const lanternLight = new THREE.PointLight(0xffaa55, 0, 16);
+  lanternLight.position.set(x + 3.8, h + 2.3, z - 2.2);
+  group.add(lanternLight);
+
+  scene.add(group);
+  return { group, x, z, y: h, lanternGlass, lanternLight, discovered: false };
+}
+
 // ---------- Lighthouse (-40, -330) on the cliffs ----------
 function buildLighthouse(scene) {
   const x = -40, z = -330;

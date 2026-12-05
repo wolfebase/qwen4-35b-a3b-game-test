@@ -629,6 +629,7 @@
   const fireworks = new Fireworks(scene, particles);
   buildRoads(scene);
   const watchtower = buildWatchtower(scene);
+  const hideout = buildHideout(scene);
   const audio = new GameAudio();
 
   // ---------- achievements ----------
@@ -701,13 +702,14 @@
     { name: 'Rope Bridge', x: bridge.x, z: bridge.z, r: 22 },
     { name: 'The Old Windmill', x: windmill.x, z: windmill.z, r: 30 },
     { name: 'The Standing Stones', x: stoneCircle.x, z: stoneCircle.z, r: 28 },
-    { name: 'The Drawbridge', x: drawbridge.x, z: drawbridge.z, r: 24 }
+    { name: 'The Drawbridge', x: drawbridge.x, z: drawbridge.z, r: 24 },
+    { name: "The Hunter's Hideout", x: hideout.x, z: hideout.z, r: 22 }
   ];
   const discovered = new Set();
   let discoveryTimer = null;
   function checkDiscovery() {
     for (const lm of LANDMARKS) {
-      if (!discovered.has(lm.name) && rider.distanceTo(lm.x, lm.z) < lm.r) {
+      if (!discovered.has(lm.name) && active().distanceTo(lm.x, lm.z) < lm.r) {
         discovered.add(lm.name);
         if (discovered.size >= 5) unlockAch('explorer');
         if (discovered.size >= LANDMARKS.length) unlockAch('cartographer');
@@ -718,6 +720,7 @@
         clearTimeout(discoveryTimer);
         discoveryTimer = setTimeout(() => el.style.opacity = 0, 3000);
         saveDiscovered();
+        if (lm.name === "The Hunter's Hideout") discoverHideout();
       }
     }
   }
@@ -892,7 +895,15 @@
   // ---------- dialogue system ----------
   let typeTimer = null, fullText = '', typing = false;
   function showDialogue(lines, chapterLabel, onEnd) {
-    state.dialogueQueue = lines.slice();
+    // defensive: never let a missing/empty/undefined line reach the typewriter
+    state.dialogueQueue = (Array.isArray(lines) ? lines : [lines]).filter(l => typeof l === 'string' && l.length > 0);
+    if (state.dialogueQueue.length === 0) {
+      // nothing to say — still run the callback so chapter flow can't stall
+      const cb = onEnd || null;
+      state.onDialogueEnd = null;
+      if (cb) cb();
+      return;
+    }
     state.onDialogueEnd = onEnd || null;
     $('dlg-chapter').textContent = chapterLabel || '';
     dialogueEl.classList.remove('hidden');
@@ -906,7 +917,8 @@
       if (cb) cb();
       return;
     }
-    fullText = state.dialogueQueue.shift();
+    fullText = String(state.dialogueQueue.shift() || '');
+    if (!fullText) { nextLine(); return; }   // skip any stray empty entry
     $('dlg-text').textContent = '';
     typing = true;
     let i = 0;
@@ -1313,6 +1325,55 @@
     return false;
   }
 
+  // ---------- The Hunter's Hideout: discovery, stash, and a safe bed ----------
+  let stash = { money: 0, pelts: 0 };
+  try { stash = JSON.parse(localStorage.getItem('longRideHome.stash') || '{"money":0,"pelts":0}'); } catch (e) {}
+
+  function saveStash() {
+    try { localStorage.setItem('longRideHome.stash', JSON.stringify(stash)); } catch (e) {}
+  }
+
+  function discoverHideout() {
+    if (hideout.discovered) return;
+    hideout.discovered = true;
+    // the dead lantern catches light — someone keeps this place ready
+    hideout.lanternGlass.material.emissive.setHex(0xffaa55);
+    hideout.lanternGlass.material.emissiveIntensity = 1;
+    hideout.lanternLight.intensity = 1.2;
+    audio.chime();
+    showToast("The Hunter's Hideout — a cabin the wood kept for you. (E — stash coin & pelts)", 6000);
+    unlockAch('hideaway');
+  }
+
+  function hideoutVisit() {
+    const lines = [];
+    // stash everything you carry FIRST, so the dialogue can describe the result honestly
+    const movedMoney = stats.money || 0;
+    const movedPelts = stats.pelts || 0;
+    if (movedMoney > 0 || movedPelts > 0) {
+      stash.money += movedMoney;
+      stash.pelts += movedPelts;
+      stats.money = 0;
+      stats.pelts = 0;
+      saveStats(); saveStash();
+    }
+    if (stash.money > 0 || stash.pelts > 0) {
+      lines.push("The crate under the pelt rug holds your stash: " + stash.money + " coin and " + stash.pelts + (stash.pelts === 1 ? ' pelt' : ' pelts') + ".");
+    }
+    if (movedMoney > 0 || movedPelts > 0) {
+      const parts = [];
+      if (movedMoney > 0) parts.push(movedMoney + ' coin');
+      if (movedPelts > 0) parts.push(movedPelts + (movedPelts === 1 ? ' pelt' : ' pelts'));
+      lines.push("You count " + parts.join(' and ') + " into the crate. Gone — but it'll be here when you need it.");
+    } else {
+      if (stash.money === 0 && stash.pelts === 0) {
+        lines.push("The crate under the pelt rug is empty. Whoever you are out there, this is where it stays safe.");
+      }
+      lines.push("You carry nothing worth hiding. The wolf travels light anyway.");
+    }
+    showDialogue(lines, "The Hunter's Hideout");
+  }
+
   // ---------- Fen the Trapper: the pelt economy ----------
   const PELT_PRICE = 12;   // coin per pelt
   let trapperSales = 0;
@@ -1436,6 +1497,8 @@
           "Moss in the seams, lichen on the caps. Someone, a very long time ago, chose this exact hollow for a reason — and then the reason was kept so quiet that even the birds forgot it."
         ], "The Standing Stones");
       }
+    } else if (t.kind === 'hideout') {
+      hideoutVisit();
     } else if (t.kind === 'bell') {
       bellTower.ringT = 3;
       audio.bell();
@@ -1471,6 +1534,8 @@
       }
       const dst = active().distanceTo(stoneCircle.x, stoneCircle.z);
       if (dst < 8) { bestD = dst; best = { kind: 'stones' }; }
+      const dho = active().distanceTo(hideout.x, hideout.z);
+      if (dho < 7 && hideout.discovered) { bestD = dho; best = { kind: 'hideout' }; }
     }
 
     state.interactTarget = best;
@@ -1485,6 +1550,7 @@
         best.kind === 'campfire' ? (nightFactor > 0.4 ? 'Press E to set off fireworks' : 'Press E to warm your hands') :
         best.kind === 'stones' ? (nightFactor > 0.5 ? 'Press E to lay a hand on the altar stone' : 'Press E to explore the standing stones') :
         best.kind === 'fish' ? 'Press E to fish at the Blue Spring' :
+        best.kind === 'hideout' ? 'Press E to visit the hideout (stash coin & pelts)' :
         'Press E to pay respects';
     } else {
       promptEl.classList.add('hidden');
