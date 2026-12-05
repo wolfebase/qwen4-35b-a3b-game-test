@@ -182,6 +182,7 @@ class HorseController {
     this.baseJacket = new THREE.Color(0x7a2e2e);
     this.vy = 0;
     this.onGround = true;
+    this.ice = 1;   // 1 = dry ground; low values glide (winter river ice)
     this.justLanded = false;
     this.air = 0;
   }
@@ -201,19 +202,24 @@ class HorseController {
 
     // ----- speed -----
     const maxS = input.gallop ? this.maxGallop : (input.forward > 0 ? this.maxTrot : this.maxWalk);
-    const accel = input.gallop ? 14 : 10;
+    // ice kills grip: weak push-off, weak steering, almost no friction — a glide
+    const accel = (input.gallop ? 14 : 10) * (0.35 + 0.65 * this.ice);
     if (input.forward !== 0) {
       this.speed += input.forward * accel * dt;
     } else {
       // friction
-      const f = 8 * dt;
+      const f = 8 * dt * this.ice;
       if (Math.abs(this.speed) <= f) this.speed = 0;
       else this.speed -= Math.sign(this.speed) * f;
     }
-    this.speed = Math.max(-this.maxWalk * 0.6, Math.min(maxS, this.speed));
+    if (this.ice < 1 && this.speed > maxS) {
+      // gliding on ice: overspeed bleeds off through friction instead of clamping
+    } else {
+      this.speed = Math.max(-this.maxWalk * 0.6, Math.min(maxS, this.speed));
+    }
 
     // ----- steering (only while moving) -----
-    const steerRate = 1.9 * (0.35 + 0.65 * Math.min(1, Math.abs(this.speed) / this.maxTrot));
+    const steerRate = 1.9 * (0.35 + 0.65 * Math.min(1, Math.abs(this.speed) / this.maxTrot)) * (0.35 + 0.65 * this.ice);
     if (Math.abs(this.speed) > 0.3) {
       this.heading += input.turn * steerRate * dt * Math.sign(this.speed);
     }

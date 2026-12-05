@@ -247,7 +247,8 @@ const ACHIEVEMENTS = [
   { id: 'winterfall', name: 'The White Valley', desc: 'Turn the world to winter and watch the valley go quiet under snow.' },
   { id: 'snowman', name: 'Winter Company', desc: 'Roll a snowman up out of the deep winter snow.' },
   { id: 'stargazer', name: 'Reader of the Stars', desc: 'Raise your eyes and read the constellations over the valley.' },
-  { id: 'skyward', name: 'The Sky, Read Aloud', desc: 'Hold your gaze until all five constellations have names.' }
+  { id: 'skyward', name: 'The Sky, Read Aloud', desc: 'Hold your gaze until all five constellations have names.' },
+  { id: 'skater', name: 'Mirror of Ice', desc: 'Glide the length of the river on the winter ice.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
