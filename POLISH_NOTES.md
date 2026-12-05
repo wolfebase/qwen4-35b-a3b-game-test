@@ -87,3 +87,38 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 - 'starherder' desc says "at midnight" but the shower auto-starts whenever
   nightFactor > 0.85 (random 50%), which the Night setting reaches — reachable,
   wording only slightly narrow. Left as-is.
+
+## 2026-12-05 audit (post wild-herd tick)
+
+**Fixed this pass:**
+- ~~In-game controls hint omitted four working keys~~ — the persistent hint box
+  now carries a fourth line: `M — map · N — time of day · P — photo mode · Y —
+  gallery`. The title-screen key list already documented all of them; the
+  in-game hint is what players actually stare at while riding.
+
+**Verified healthy (re-run of the full audit scope):**
+- Chapter I played start-to-finish headless: Begin the Story → intro dialogue →
+  goto objective gated until the 3 lanterns are in (marker alone does nothing —
+  correct, and the HUD sub-line shows 0/3) → outro → chapter II card + objective
+  swap → save.v1 written with chapter/pos.
+- Save/load integrity inside one browser session: injected save + reload →
+  Continue Ride visible, resumes chapter 1 at the saved position; achievements
+  survive via longRideHome.ach; discovered landmarks restore their flags
+  (lanterns lit, camp interactions unlocked).
+- Prompt suppression during open dialogue is correct behavior, not a bug —
+  the camp prompt ("Press E to rest by the fire · F — fast travel") appears the
+  moment the intro dialogue closes. Verified at the Wanderer's Camp (80,190).
+- Performance re-measured with frame-time sampling: 60 FPS calm baseline
+  (p95 18.4 ms) and 60 FPS under rain at intensity 1 + night + aurora level 0.99
+  + meteor shower active on all 180 sampled frames + a comet (p95 17.2 ms).
+  No frame drops, no console errors.
+- Panels: achievements list renders all 66 (new 'Shadows in the Meadow' present),
+  settings expose time/weather/sound/minimap, photo mode and gallery self-document
+  their keys, gallery empty-state explains how to take the first photo.
+
+**Open (non-critical):**
+- Resuming a save replays the chapter intro dialogue before the objective.
+  Deliberate (recap), but a "skip recap" affordance could be nice someday.
+- Arriving at a goto objective before its collectibles gives no feedback beyond
+  the HUD sub-line; a one-time toast ("the marker waits — the lanterns first")
+  would soften it. Not done this tick to keep the audit to fixes only.
