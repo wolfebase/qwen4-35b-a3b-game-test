@@ -701,8 +701,8 @@ class Aurora {
     scene.add(this.group);
   }
 
-  update(dt, nightFactor, t) {
-    const vis = Math.max(0, nightFactor - 0.45) * 1.8;
+  update(dt, nightFactor, t, boost = 1) {
+    const vis = Math.max(0, nightFactor - 0.45) * 1.8 * boost;
     this.level = vis;
     this.group.visible = vis > 0.02;
     if (!this.group.visible) return;
