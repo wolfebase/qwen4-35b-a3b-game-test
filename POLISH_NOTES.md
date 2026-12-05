@@ -62,3 +62,28 @@ Running log of findings from polish-audit passes. Fixed items are struck through
   from page load on every session, phantom-panel bug class (same as the stats
   panel found in the 2026-12-05 audit). Fixed: ships hidden; verified hidden at
   load, opens on E at the spring, hides on Walk away.
+
+## 2026-12-05 polish audit #2 (story flow, saves, perf, UX sweep)
+- Story Chapter I played headless start-to-finish: prologue + intro dialogue click
+  through, 3/3 lanterns picked up on their collect spots, goto (60,-140) flips the
+  phase to outro, fanfare + sparks fire, outro clicks hand off to Chapter II with
+  the correct objective label ("Find Mara's cabin in the Wolfwood"). No dead ends.
+- Save/load: keys on disk after play = longRideHome.{ach, horseName, stats,
+  discovered, save.v1}. Reload -> Continue Ride resumes at chapter 1 in objective
+  phase (intro replay is the deliberate mapping already logged above). ach +
+  discovered survive the reload.
+- Performance: 60 FPS calm-noon baseline and 60 FPS under max load (rain at full
+  intensity + night 0.9 with aurora + meteor shower armed + comet). No frame drops.
+- UX sweep: Settings / Journal / Achievements / The Ride panels and the M world map
+  all open and close cleanly, console clean. Settings expose weather (none/rain/
+  snow) and time (auto/dawn/noon/dusk/night), so every time-gated system is
+  player-reachable.
+
+**Open (non-critical):**
+- The white specks in daylight skies chased twice by audits are the SkyFlock's wing
+  planes (white wings over dark bodies at distance) — existing feature reading
+  correctly. Do not re-chase; verified via scene traverse that no high-altitude
+  Points/Sprite is visible at noon except opacity-0 stars/meteors.
+- 'starherder' desc says "at midnight" but the shower auto-starts whenever
+  nightFactor > 0.85 (random 50%), which the Night setting reaches — reachable,
+  wording only slightly narrow. Left as-is.
