@@ -92,6 +92,7 @@
   const cairns = [new Cairn(scene, -40, -306), new Cairn(scene, 26, 40), new Cairn(scene, 100, 194)];
   const ducks = new DuckFamily(scene);
   const blizzard = { active: 0, wait: 150 };   // first whitewind ~2.5 min into winter
+  const fogbank = { phase: 0, mix: 0, hold: 0, wait: 200 };   // gray calm: 0 wait, 1 in, 2 hold, 3 lift
   // three herons wading the river shallows: the mill ford, below the bridge, the south bend
   const heronList = [buildHeron(scene, 26, 141), buildHeron(scene, -20, -64), buildHeron(scene, -21, -248)];
   let heronWitnessed = false;
@@ -3143,7 +3144,13 @@
     if (e.target.value === 'auto') { dayNight.auto = true; }
     else { dayNight.auto = false; dayNight.setTime(parseFloat(e.target.value)); }
   });
-  $('set-weather').addEventListener('change', e => weather.setType(e.target.value));
+  $('set-weather').addEventListener('change', e => {
+    if (e.target.value === 'fog') {
+      // fog is an event, not a weather type — summon the calm, snap the select back
+      fogbank.wait = 0.01;
+      e.target.value = 'none';
+    } else weather.setType(e.target.value);
+  });
   $('set-season').addEventListener('change', e => setSeason(e.target.value));
   $('set-vol').addEventListener('input', e => { if (!audio.ctx) audio.init(); audio.setVolume(parseFloat(e.target.value)); });
 
@@ -3364,7 +3371,7 @@
     updateHearth(hearth, particles, dt, nightFactor);
     updateGlowHalos(glowHalos, dt, nightFactor);
     updateDrips(drips, dt, weather.type === 'rain' ? weather.intensity : 0);
-    const hazeTarget = baseHazeDensity + (weather.type === 'rain' ? weather.intensity * 0.004 : 0) + (weather.type === 'snow' ? weather.intensity * 0.005 : 0);
+    const hazeTarget = baseHazeDensity + (weather.type === 'rain' ? weather.intensity * 0.004 : 0) + (weather.type === 'snow' ? weather.intensity * 0.005 : 0) + fogbank.mix * 0.0085;
     hazeMat.density += (hazeTarget - hazeMat.density) * Math.min(1, dt * 0.5);
 
     // wind chimes sway with the wind; horse breathes visible puffs in the cold
@@ -3684,6 +3691,32 @@
       blizzard.active = 0;
       weather.setType('none');
       $('set-weather').value = 'none';
+    }
+    // gray calm: now and then a bank of fog walks up the valley and the far
+    // hills forget they are there until it lifts again
+    if (fogbank.phase !== 0 && fogbank.phase !== 3 && weather.type !== 'none') fogbank.phase = 3;
+    if (fogbank.phase === 0) {
+      fogbank.wait -= dt;
+      if (fogbank.wait <= 0) {
+        fogbank.wait = 320 + Math.random() * 240;
+        if (weather.type === 'none' && blizzard.active <= 0) {
+          fogbank.phase = 1;
+          unlockAch('fogbank');
+          showToast('A gray calm walks up the valley — the far hills forget they are there.', 5200);
+        }
+      }
+    } else if (fogbank.phase === 1) {
+      fogbank.mix = Math.min(1, fogbank.mix + dt / 18);
+      if (fogbank.mix >= 1) { fogbank.phase = 2; fogbank.hold = 55 + Math.random() * 35; }
+    } else if (fogbank.phase === 2) {
+      fogbank.hold -= dt;
+      if (fogbank.hold <= 0) {
+        fogbank.phase = 3;
+        showToast('The air clears; the valley remembers its edges.');
+      }
+    } else if (fogbank.phase === 3) {
+      fogbank.mix = Math.max(0, fogbank.mix - dt / 22);
+      if (fogbank.mix <= 0) fogbank.phase = 0;
     }
     weather.update(dt, active().pos, season === 'winter' && blizzard.active > 0 ? 1 : 0);
     birds.update(dt, nightFactor, active().pos);
@@ -4435,5 +4468,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, cairns: () => cairns.map(c => c.count), ducks: () => ducks.members.map(m => m.g.visible ? [Math.round(m.g.position.x), Math.round(m.g.position.z), +m.g.position.y.toFixed(2)] : null), puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, ice: () => rider.ice, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, fogbank: () => ({ phase: fogbank.phase, mix: +fogbank.mix.toFixed(2), wait: Math.round(fogbank.wait) }), forceFog: () => { fogbank.wait = 0.01; }, cairns: () => cairns.map(c => c.count), ducks: () => ducks.members.map(m => m.g.visible ? [Math.round(m.g.position.x), Math.round(m.g.position.z), +m.g.position.y.toFixed(2)] : null), puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, ice: () => rider.ice, forceComet: () => comet.launch() };
 })();

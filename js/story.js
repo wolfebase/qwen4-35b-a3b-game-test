@@ -255,6 +255,7 @@ const ACHIEVEMENTS = [
   { id: 'blizzard', name: 'White Wind', desc: 'Ride out a full blizzard on the winter hills.' },
   { id: 'cairn', name: 'A Small Monument', desc: 'Stack a cairn at an overlook — three stones for the road.' },
   { id: 'ducklings', name: 'The Long Line of Ducklings', desc: 'Ride up on a mother duck leading her three ducklings down the river.' },
+  { id: 'fogbank', name: 'The Valley Takes a Breath', desc: 'Stand in the gray calm while the fog bank walks up the valley and the far hills disappear.' },
   { id: 'stargazer', name: 'Reader of the Stars', desc: 'Raise your eyes and read the constellations over the valley.' },
   { id: 'skyward', name: 'The Sky, Read Aloud', desc: 'Hold your gaze until all five constellations have names.' },
   { id: 'skater', name: 'Mirror of Ice', desc: 'Glide the length of the river on the winter ice.' }
