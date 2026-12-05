@@ -56,8 +56,9 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 - Verified headless: 6-9 skips per throw inside the 38m water band, sink + fade,
   re-throw mid-flight ignored, wolf form gated out of the prompt, prompt returns
   for the rider, achievement persists.
-- Watch item (non-reproducing): during one long test session the fishing minigame
-  panel appeared once in strike phase at the river bank (~275m from the spring).
-  Two fresh reproductions (teleport to bank, single E, 6s MutationObserver watch)
-  never opened it. Likely contaminated state from the long session; if it recurs,
-  instrument startFishing callers with a stack trace.
+- CLOSED (root cause found): the fishing minigame "transient" was never transient.
+  `<div id="fishing">` shipped without class="hidden", so its base CSS — a
+  full-screen dim overlay with display:flex and pointer-events:auto — was visible
+  from page load on every session, phantom-panel bug class (same as the stats
+  panel found in the 2026-12-05 audit). Fixed: ships hidden; verified hidden at
+  load, opens on E at the spring, hides on Walk away.

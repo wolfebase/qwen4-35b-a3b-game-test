@@ -86,8 +86,25 @@ function buildTerrain(scene) {
 
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const mesh = new THREE.Mesh(geo, mat);
+  mesh.userData.base = geo.attributes.color.array.slice();   // for the snow blanket
   scene.add(mesh);
   return mesh;
+}
+
+// ---------- Snow blanket: the valley's colors drift toward white as snow falls ----------
+// Throttled by the caller (only when intensity crosses a step), so the lerp
+// runs a couple dozen times per storm instead of every frame.
+function updateTerrainSnow(mesh, mix) {
+  const attr = mesh.geometry.attributes.color;
+  const base = mesh.userData.base;
+  const arr = attr.array;
+  const sr = 0.95, sg = 0.97, sb = 1.0;
+  for (let i = 0; i < arr.length; i += 3) {
+    arr[i] = base[i] + (sr - base[i]) * mix;
+    arr[i + 1] = base[i + 1] + (sg - base[i + 1]) * mix;
+    arr[i + 2] = base[i + 2] + (sb - base[i + 2]) * mix;
+  }
+  attr.needsUpdate = true;
 }
 
 // ---------- Water (river + spring pool) ----------
