@@ -283,7 +283,8 @@ const ACHIEVEMENTS = [
   { id: 'campchef', name: 'Supper on the Fire', desc: 'Cook a fish from your own catch over the wayside camp fire.' },
   { id: 'fairyring', name: 'The Fairy Ring', desc: 'Stand in the circle of mushrooms at the heart of the Wolfwood after dark.' },
   { id: 'fullbasket', name: 'The Full Basket', desc: 'Log every catch of the Blue Spring — silver fish, boot, golden trout and moon carp — in your journal.' },
-  { id: 'springchorus', name: 'The Spring Chorus', desc: 'Stand still and quiet at Blue Spring after dark until the whole pool answers in frogs.' }
+  { id: 'springchorus', name: 'The Spring Chorus', desc: 'Stand still and quiet at Blue Spring after dark until the whole pool answers in frogs.' },
+  { id: 'goodboy', name: 'Good Boy, Biscuit', desc: 'Throw a stick for Biscuit and watch him bring it back — then throw it again.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

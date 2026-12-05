@@ -1364,6 +1364,106 @@
   let dogFollowing = false;
   try { dogFollowing = localStorage.getItem('longRideHome.dog') === '1'; } catch (e) {}
   biscuit.following = dogFollowing;
+
+  // ----- fetch: the stick game Biscuit was born for -----
+  const fetchStick = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.028, 0.036, 0.55, 6),
+    new THREE.MeshLambertMaterial({ color: 0x6a4a2a }));
+  fetchStick.visible = false;
+  scene.add(fetchStick);
+  const dogFetch = { state: 'none', t: 0, dropT: 0, done: false, from: null, to: null };
+  const _fetchUp = new THREE.Vector3(0, 1, 0);
+  const _fetchDir = new THREE.Vector3();
+  window.addEventListener('keydown', e => {
+    if (e.code !== 'KeyX' || e.repeat) return;
+    if (state.mode === 'title' || photoMode || !dogFollowing || digT > 0) return;
+    if (dogFetch.state !== 'none') return;
+    const g = biscuit.group;
+    if (Math.hypot(g.position.x - rider.pos.x, g.position.z - rider.pos.z) > 9) return;
+    const h = rider.heading, fx = Math.sin(h), fz = Math.cos(h);
+    dogFetch.from = { x: rider.pos.x + fx * 1.4, y: rider.pos.y + 1.3, z: rider.pos.z + fz * 1.4 };
+    const d = 8 + Math.random() * 5;
+    dogFetch.to = { x: rider.pos.x + fx * d, y: 0, z: rider.pos.z + fz * d };
+    dogFetch.to.y = terrainHeight(dogFetch.to.x, dogFetch.to.z) + 0.05;
+    dogFetch.state = 'throw'; dogFetch.t = 0;
+    fetchStick.visible = true;
+    showToast('You toss the stick. Biscuit explodes into motion.', 2600, true);
+  });
+  function updateDogFetch(dt) {
+    const f = dogFetch, g = biscuit.group;
+    const t = performance.now() * 0.001;
+    if (f.state === 'none') {
+      // the dropped stick lies a while, then fades out of the story
+      if (fetchStick.visible) {
+        f.dropT += dt;
+        if (f.dropT > 8) fetchStick.visible = false;
+      }
+      return false;
+    }
+    biscuit.tailPivot.rotation.y = Math.sin(t * 16) * 0.55;
+    const step = (tx, tz, sp) => {
+      const dx = tx - g.position.x, dz = tz - g.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.001) return d;
+      const want = Math.atan2(dx, dz);
+      let da = want - g.rotation.y;
+      while (da > Math.PI) da -= Math.PI * 2;
+      while (da < -Math.PI) da += Math.PI * 2;
+      g.rotation.y += da * Math.min(1, dt * 8);
+      const mv = Math.min(d, sp * dt);
+      g.position.x += Math.sin(want) * mv;
+      g.position.z += Math.cos(want) * mv;
+      biscuit.legs.forEach((p, i) => { p.rotation.x = Math.sin(t * 14 + (i % 2) * Math.PI) * 0.6; });
+      return d;
+    };
+    const mouth = () => {
+      _fetchDir.set(Math.cos(g.rotation.y), 0, -Math.sin(g.rotation.y));
+      fetchStick.quaternion.setFromUnitVectors(_fetchUp, _fetchDir);
+      fetchStick.position.set(
+        g.position.x + Math.sin(g.rotation.y) * 0.8,
+        g.position.y + 0.66,
+        g.position.z + Math.cos(g.rotation.y) * 0.8);
+    };
+    if (f.state === 'throw') {
+      f.t += dt / 0.8;
+      const k = Math.min(1, f.t);
+      fetchStick.position.set(
+        f.from.x + (f.to.x - f.from.x) * k,
+        f.from.y + (f.to.y - f.from.y) * k + 1.5 * k * (1 - k),
+        f.from.z + (f.to.z - f.from.z) * k);
+      fetchStick.rotation.x += dt * 6;
+      if (f.t >= 1) { f.state = 'chase'; fetchStick.rotation.set(0, 0, 0); }
+    } else if (f.state === 'chase') {
+      const d = step(f.to.x, f.to.z, 5.4);
+      if (d < 0.6) { f.state = 'hold'; f.t = 0; audio.bark(); }
+    } else if (f.state === 'hold') {
+      f.t += dt;
+      biscuit.headPivot.rotation.x += (0.45 - biscuit.headPivot.rotation.x) * dt * 6;
+      mouth();
+      if (f.t > 0.7) { f.state = 'return'; f.t = 0; }
+    } else if (f.state === 'return') {
+      const d = step(rider.pos.x, rider.pos.z, 5.8);
+      biscuit.headPivot.rotation.x += (0 - biscuit.headPivot.rotation.x) * dt * 6;
+      mouth();
+      if (d < 2.0) {
+        f.state = 'none'; f.dropT = 0;
+        fetchStick.position.set(
+          g.position.x + Math.sin(g.rotation.y) * 1.1,
+          terrainHeight(g.position.x, g.position.z) + 0.05,
+          g.position.z + Math.cos(g.rotation.y) * 1.1);
+        _fetchDir.set(Math.random() - 0.5, 0.25, Math.random() - 0.5).normalize();
+        fetchStick.quaternion.setFromUnitVectors(_fetchUp, _fetchDir);
+        audio.bark();
+        if (!f.done) {
+          f.done = true;
+          unlockAch('goodboy');
+          showToast('Biscuit drops it at your boot, tail beating the air. Again. Please again.', 4200, true);
+        }
+      }
+    }
+    g.position.y = terrainHeight(g.position.x, g.position.z);
+    return true;
+  }
   const campsys = buildCampfires(scene);
   const rainbow = new Rainbow(scene);
   const petals = new PetalDrift(scene);
@@ -3351,7 +3451,7 @@
           : 'Press E to fish at the Blue Spring · Z — skip a stone') :
         best.kind === 'hs' ? 'Press E to pitch horseshoes' :
         best.kind === 'cat' ? 'Press E to pet the cat' :
-        best.kind === 'dog' ? 'Press E to ask Biscuit to walk with you' :
+        best.kind === 'dog' ? (dogFollowing ? 'Press E to pet Biscuit · X — throw a stick' : 'Press E to ask Biscuit to walk with you') :
         best.kind === 'well' ? 'Press E to draw a bucket from the well' :
         best.kind === 'hideout' ? 'Press E to visit the hideout (stash coin & pelts)' :
         best.kind === 'camp' ? 'Press E to rest by the fire · F — fast travel between camps' + (stats.fish > 0 ? ' · Q — cook a fish' : '') :
@@ -5094,7 +5194,7 @@
       horse._matCoat.shininess = undefined;   // Lambert has no shininess; use emissive sheen instead
       horse._matCoat.emissive.setScalar(wetLevel * 0.06);
     }
-    updateDog(biscuit, dt, active().pos, nightFactor, digT > 0);
+    if (!updateDogFetch(dt)) updateDog(biscuit, dt, active().pos, nightFactor, digT > 0);
     // Biscuit digs: walking with you, he stops now and then to dig
     {
       const moved = biscuit.group.position.distanceTo(digPrev);

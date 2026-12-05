@@ -2510,6 +2510,26 @@ class GameAudio {
     o.start(t); o2.start(t); o.stop(t + 0.18); o2.stop(t + 0.18);
   }
 
+  // a bark: two short filtered noise bursts, the second a shade lower
+  bark() {
+    if (!this.enabled) return;
+    const t0 = this.ctx.currentTime;
+    for (const [d, f0] of [[0, 640], [0.16, 560]]) {
+      const len = Math.floor(this.ctx.sampleRate * 0.09);
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const dta = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) dta[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.6);
+      const src = this.ctx.createBufferSource(); src.buffer = buf;
+      const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = f0; f.Q.value = 1.6;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0 + d);
+      g.gain.exponentialRampToValueAtTime(0.09, t0 + d + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.1);
+      src.connect(f).connect(g).connect(this.master);
+      src.start(t0 + d);
+    }
+  }
+
   // dawn bird: two or three bright rising chirps
   birdChirp() {
     if (!this.enabled) return;
