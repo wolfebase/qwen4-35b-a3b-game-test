@@ -225,7 +225,9 @@
   }
   #worldmap .frame { text-align: center; }
   #worldmap h3 { font-weight: normal; letter-spacing: 4px; color: #e8b04a; margin-bottom: 12px; text-transform: uppercase; font-size: 16px; }
-  #worldmap canvas { border: 2px solid rgba(232, 176, 74, 0.5); border-radius: 6px; cursor: crosshair; }
+  /* the map disc is drawn at a fixed 644px; on narrow windows it must scale
+     down instead of hanging off both edges (clicks rescale via getBoundingClientRect) */
+  #worldmap canvas { border: 2px solid rgba(232, 176, 74, 0.5); border-radius: 6px; cursor: crosshair; max-width: 92vw; height: auto; }
   #worldmap .hint { margin-top: 10px; font-size: 13px; opacity: 0.65; color: #f0e8d8; }
 
   /* ---------- Photo gallery ---------- */

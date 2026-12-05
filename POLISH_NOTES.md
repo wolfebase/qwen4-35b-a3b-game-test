@@ -151,3 +151,34 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 - NOTE: hunting the rectangle artifact cost several wrong probes (hiding the wrong group,
   mis-filtered traversals); the reliable method was screen-direction angle sweeps returning
   object type/colour/opacity lists, not visual guessing.
+
+## 2026-12-05 audit pass (polish, no new features)
+
+- FIXED: arriving at a goto objective before its collectibles was a silent wall
+  (open item from the previous audit). Now a one-time-per-chapter toast names the
+  reason: "The marker waits — collect lanterns along the way first. (0 / 3)".
+  Flag resets in startChapter. (main.js checkObjectives.)
+- FIXED: the world map canvas is drawn at a fixed 644 px and hung off both edges
+  of a narrow window (measured left -72 at 500 px wide). CSS max-width 92vw +
+  height auto scales it; the fast-travel click handler already rescales through
+  getBoundingClientRect, so clicks stay accurate. Verified at 500x800: 460 px
+  canvas, 20 px margins.
+- VERIFIED: full chapter I loop headless (intro -> 3 collect pickups -> goto ->
+  outro -> chapter II), save written with chapter/pos/mode, Continue restores
+  chapter and position on reload.
+- VERIFIED: corrupt save (chapter 99, pos ["NaN", null]) hides Continue and
+  boots to a clean title — no crash, zero console errors.
+- VERIFIED performance under load: night + rain intensity 1 + meteor shower +
+  aurora level 0.99 together: p50 16.6 ms / p95 18.5 ms over 480 frames,
+  zero frames over 33 ms — statistically identical to the calm 60 FPS baseline.
+- VERIFIED: stargaze wheel keeps sgGroup and starDome rotation aligned to two
+  decimals; gaze-naming rotates with the sky.
+
+**Open (non-critical):**
+- Narrow windows (<700 px) have HUD collisions: the objective line and the
+  achievement toast overlap at the top; the key-hint bar overlaps the minimap
+  and stamina block at the bottom. The game is keyboard-first desktop; a
+  responsive pass (or touch controls) would be the fix if narrow screens ever
+  matter. Logged, not changed, to avoid desktop regressions without a real pass.
+- Resuming a save replays the chapter intro dialogue (deliberate recap, carried
+  over from the previous audit).

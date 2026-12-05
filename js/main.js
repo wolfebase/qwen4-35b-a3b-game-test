@@ -1488,6 +1488,7 @@
   };
 
   let collectibles = [];      // current chapter's collectible items
+  let gotoWaitHinted = false; // one-time "the marker waits" toast per chapter
 
   function save() {
     try {
@@ -1593,6 +1594,7 @@
     state.chapter = idx;
     const ch = STORY.chapters[idx];
     state.collected = 0;
+    gotoWaitHinted = false;
     state.phase = 'intro';
 
     // clear old collectibles
@@ -1673,7 +1675,15 @@
     const goto = currentGoto();
     if (goto && rider.distanceTo(goto.x, goto.z) < goto.radius) {
       const collect = ch.objectives.find(o => o.type === 'collect');
-      if (collect && state.collected < collect.count) return; // must gather first
+      if (collect && state.collected < collect.count) {
+        // arriving early used to be a silent wall — say why the marker waits,
+        // once per chapter, so the dead end reads as a to-do instead of a bug
+        if (!gotoWaitHinted) {
+          gotoWaitHinted = true;
+          showToast('The marker waits — ' + collect.label.toLowerCase() + ' first. (' + state.collected + ' / ' + collect.count + ')', 4800);
+        }
+        return; // must gather first
+      }
 
       // chapter complete → outro
       state.phase = 'outro';
