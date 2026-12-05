@@ -2899,7 +2899,9 @@ function buildSeasonDressing(scene) {
   }
   // summer: hay bales lying in the fields
   const hayMat = new THREE.MeshLambertMaterial({ color: 0xd8c080 });
-  for (const [hx2, hz2, ry] of [[95, 225, 0.4], [99, 229, 1.2], [140, 190, 0.8], [144, 194, 2.1]]) {
+  // the south basin is a marsh (floor -6 to -11, under the -6 waterline), so the
+  // bales sit on the dry ridge north of it, around the kite field
+  for (const [hx2, hz2, ry] of [[105, 195, 0.4], [110, 190, 1.2], [102, 193, 0.8], [94, 196, 2.1]]) {
     const hay = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.9, 10), hayMat);
     hay.rotation.z = Math.PI / 2;
     hay.rotation.y = ry;

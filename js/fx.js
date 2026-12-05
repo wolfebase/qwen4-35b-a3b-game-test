@@ -5127,4 +5127,91 @@ class SteamingPot {
   }
 
   burst() { this.puff = 1; this.soaks++; }
+}// ---------- the kite: a two-tone diamond on a sagging string ----------
+// Flown from the south fields on the west wind: the kite climbs when the
+// horse gallops and dips when it slows, and the tail ripples behind it.
+class Kite {
+  constructor(scene) {
+    this.scene = scene;
+    this.flying = false;
+    this.t = 0;
+    this.pos = new THREE.Vector3();
+
+    this.group = new THREE.Group();
+    this.group.visible = false;
+    scene.add(this.group);
+
+    const body = new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 0),
+      new THREE.MeshLambertMaterial({ color: 0xd8524a }));
+    body.scale.z = 0.2;
+    this.group.add(body);
+    const sparMat = new THREE.MeshLambertMaterial({ color: 0x6a4a30 });
+    this.group.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.85, 0.05), sparMat));
+    const hspar = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.05, 0.05), sparMat);
+    this.group.add(hspar);
+
+    // tail ribbons live in world space so they can lag and ripple behind
+    this.tail = [];
+    for (let i = 0; i < 7; i++) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.34),
+        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xf0e6d2 : 0xd8524a, side: THREE.DoubleSide }));
+      m.visible = false;
+      scene.add(m);
+      this.tail.push(m);
+    }
+
+    // the string: a sagging line from the rider's hand to the kite's keel
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9 * 3), 3));
+    this.string = new THREE.Line(sg, new THREE.LineBasicMaterial({ color: 0xd8d0c0, transparent: true, opacity: 0.7 }));
+    this.string.frustumCulled = false;
+    this.string.visible = false;
+    scene.add(this.string);
+  }
+
+  toggle() {
+    this.flying = !this.flying;
+    this.group.visible = this.flying;
+    this.string.visible = this.flying;
+    for (const m of this.tail) m.visible = this.flying;
+    if (this.flying) this.t = 0;
+    return this.flying;
+  }
+
+  update(dt, riderPos, speed, t) {
+    if (!this.flying) return;
+    this.t += dt;
+    // the kite climbs on a gallop and dips when the rider slows
+    const alt = 6.5 + Math.min(4.5, speed * 0.35) + Math.sin(this.t * 0.6) * 0.7;
+    const sway = Math.sin(this.t * 0.9) * 1.5 + Math.sin(this.t * 2.3) * 0.45;
+    // leaning east on the prevailing west wind
+    this.pos.set(riderPos.x + 2.6 + sway * 0.4, riderPos.y + alt, riderPos.z + 3.2 + sway);
+    this.group.position.copy(this.pos);
+    this.group.rotation.set(0.28, Math.sin(this.t * 0.7) * 0.2, sway * 0.14);
+
+    for (let i = 0; i < this.tail.length; i++) {
+      const m = this.tail[i];
+      m.position.set(
+        this.pos.x - 0.3 - i * 0.26 - Math.sin(t * 3 - i * 0.8) * 0.1,
+        this.pos.y - 0.42 - i * 0.2 + Math.sin(t * 2.6 - i * 0.7) * 0.14,
+        this.pos.z + 0.1 + Math.sin(t * 2.2 - i * 0.9) * 0.22
+      );
+      m.rotation.z = Math.sin(t * 2.4 - i) * 0.3;
+    }
+
+    // string: quadratic sag between hand and keel, tighter the faster we ride
+    const hx = riderPos.x + 0.35, hy = riderPos.y + 1.25, hz = riderPos.z - 0.5;
+    const kx = this.pos.x, ky = this.pos.y - 0.9, kz = this.pos.z;
+    const sag = 0.9 - Math.min(0.6, speed * 0.05);
+    const attr = this.string.geometry.attributes.position;
+    for (let i = 0; i <= 8; i++) {
+      const u = i / 8;
+      const w = Math.sin(Math.PI * u) * sag;
+      attr.setXYZ(i,
+        hx + (kx - hx) * u + Math.sin(t * 3 + u * 6) * 0.05 * w,
+        hy + (ky - hy) * u - w,
+        hz + (kz - hz) * u);
+    }
+    attr.needsUpdate = true;
+  }
 }
