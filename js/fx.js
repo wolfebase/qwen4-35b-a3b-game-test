@@ -3603,3 +3603,74 @@ class FestoonLights {
     this.inst.instanceMatrix.needsUpdate = true;
   }
 }
+
+// ---------- Leaf-fall in the Wolfwood ----------
+// Gold and rust leaves detaching above the rider and drifting down through
+// the forest light, swaying with the wind, settling, and starting again.
+class LeafFall {
+  constructor(scene, cx, cz, radius = 110, count = 70) {
+    this.cx = cx; this.cz = cz; this.radius = radius;
+    this.count = count;
+    this.center = new THREE.Vector2(1e9, 1e9);
+    this.pts = [];
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    const PALETTE = [[0.85, 0.55, 0.2], [0.75, 0.38, 0.15], [0.9, 0.7, 0.3], [0.6, 0.3, 0.12]];
+    for (let i = 0; i < count; i++) {
+      const p = PALETTE[i % PALETTE.length];
+      col[i * 3] = p[0]; col[i * 3 + 1] = p[1]; col[i * 3 + 2] = p[2];
+      this.pts.push(this.spawn({ x: 0, z: 0 }, true));
+      pos[i * 3] = 0; pos[i * 3 + 1] = -999; pos[i * 3 + 2] = 0;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    this.mat = new THREE.PointsMaterial({
+      size: 0.3, alphaMap: makeShadowTexture(), vertexColors: true, transparent: true,
+      opacity: 0.9, depthWrite: false
+    });
+    this.points = new THREE.Points(geo, this.mat);
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+    scene.add(this.points);
+    this.geo = geo;
+  }
+
+  spawn(riderPos, initial) {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(Math.random()) * 34;
+    const x = riderPos.x + Math.cos(a) * r;
+    const z = riderPos.z + Math.sin(a) * r;
+    return {
+      x, z,
+      y: terrainHeight(x, z) + (initial ? 1 + Math.random() * 5 : 4 + Math.random() * 4),
+      fall: 0.5 + Math.random() * 0.5,
+      ph: Math.random() * 7,
+      sw: 0.4 + Math.random() * 0.6,
+      rest: 0
+    };
+  }
+
+  update(dt, riderPos, wind, t) {
+    const inWood = Math.hypot(riderPos.x - this.cx, riderPos.z - this.cz) < this.radius;
+    this.points.visible = inWood;
+    if (!inWood) return;
+    const pa = this.geo.attributes.position.array;
+    for (let i = 0; i < this.count; i++) {
+      let p = this.pts[i];
+      if (p.rest > 0) {
+        p.rest -= dt;
+        if (p.rest <= 0) p = this.pts[i] = this.spawn(riderPos, false);
+      } else {
+        p.y -= p.fall * dt;
+        const gy = terrainHeight(p.x, p.z);
+        if (p.y <= gy + 0.04) { p.y = gy + 0.04; p.rest = 1.2 + Math.random() * 1.5; }
+      }
+      const sway = Math.sin(t * (1.2 + p.sw) + p.ph) * (0.3 + wind * 0.5);
+      pa[i * 3] = p.x + sway * 0.6;
+      pa[i * 3 + 1] = p.y;
+      pa[i * 3 + 2] = p.z + Math.cos(t * (1.0 + p.sw) + p.ph) * (0.2 + wind * 0.3);
+    }
+    this.geo.attributes.position.needsUpdate = true;
+  }
+}
