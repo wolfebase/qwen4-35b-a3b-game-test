@@ -238,7 +238,8 @@ const ACHIEVEMENTS = [
   { id: 'washday', name: 'Washing Day', desc: 'Galloping past the village washing line when the wind is up.' },
   { id: 'kingfisher', name: "The River's Jewel", desc: 'Watch a kingfisher dive and come up with a fish.' },
   { id: 'bellring', name: 'The Bell Keeps the Hours', desc: 'Hear the village bell ring itself at first light or last.' },
-  { id: 'wildherd', name: 'Shadows in the Meadow', desc: 'Spend a quiet, walking moment among the wild horses without scattering them.' }
+  { id: 'wildherd', name: 'Shadows in the Meadow', desc: 'Spend a quiet, walking moment among the wild horses without scattering them.' },
+  { id: 'waterfall', name: 'The Singing Falls', desc: 'Stand in the mist at the foot of the falls, where the river sings.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

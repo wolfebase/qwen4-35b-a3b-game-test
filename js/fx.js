@@ -1904,6 +1904,28 @@ class GameAudio {
     } catch (e) { this.enabled = false; }
   }
 
+  // continuous waterfall roar: one looping noise bed whose gain follows distance
+  waterfallBed(dt, dist) {
+    if (!this.ctx || !this.master) return;
+    if (!this._wf) {
+      const len = this.ctx.sampleRate * 2;
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.6;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = 480; f.Q.value = 0.6;
+      const g = this.ctx.createGain();
+      g.gain.value = 0;
+      src.connect(f).connect(g).connect(this.master);
+      src.start();
+      this._wf = g;
+    }
+    const target = this.enabled ? Math.max(0, 1 - dist / 110) * 0.2 : 0;
+    this._wf.gain.setTargetAtTime(target, this.ctx.currentTime, 0.5);
+  }
+
   setVolume(v) { if (this.master) this.master.gain.value = v; }
 
   // speed-scaled wind: call every frame with current speed (m/s)
@@ -4782,6 +4804,143 @@ class Kingfisher {
         this.setPerch();
         if (this.onDone) this.onDone();
       }
+    }
+  }
+}// ============================================================
+//  The Singing Falls — water pouring off a stone back into the
+//  river: streaked sheet, foam, rising spray, a low constant roar.
+// ============================================================
+class Waterfall {
+  constructor(scene) {
+    this.z = 30;
+    this.x = riverCenterX(this.z) + 13;
+    this.baseX = this.x - 4.2;               // where the sheet lands
+    const W = WORLD.WATER_LEVEL;
+    this.topY = 2.6;
+
+    const g = new THREE.Group();
+    // lit from the front all day: lighter albedo + a touch of emissive so the
+    // vertical faces never crush to black at dawn and dusk
+    const rockA = new THREE.MeshLambertMaterial({ color: 0x9a948a, emissive: 0x26211b });
+    const rockB = new THREE.MeshLambertMaterial({ color: 0x847e72, emissive: 0x211c17 });
+    const rocks = [
+      [this.x + 1.5, -3.5, this.z, 8, 6, 7, 0.15, rockA],
+      [this.x + 2.5, -0.6, this.z + 1.5, 6, 4.5, 5, 0.5, rockB],
+      [this.x + 0.5, 0.0, this.z - 2, 5, 5.5, 4.5, -0.3, rockA],
+      [this.x - 4.5, -6.4, this.z + 2, 2.5, 2, 2.5, 0.8, rockB],
+      [this.x - 5, -6.6, this.z - 2.5, 2, 1.8, 2, -0.5, rockA]
+    ];
+    for (const [rx, ry, rz, w, h, d, ry2, mat] of rocks) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(rx, ry, rz);
+      m.rotation.y = ry2;
+      g.add(m);
+    }
+    // the stream feeding the lip
+    const stream = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.3, 4),
+      new THREE.MeshLambertMaterial({ color: 0x7aa8c8 }));
+    stream.position.set(this.x + 0.8, this.topY - 0.1, this.z - 2.5);
+    g.add(stream);
+
+    // streaked falling sheet
+    const cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 256;
+    const c = cv.getContext('2d');
+    c.fillStyle = 'rgba(205,228,240,0.5)';
+    c.fillRect(0, 0, 64, 256);
+    for (let i = 0; i < 26; i++) {
+      c.fillStyle = 'rgba(255,255,255,' + (0.25 + Math.random() * 0.5).toFixed(2) + ')';
+      c.fillRect(Math.random() * 64, Math.random() * 256, 1 + Math.random() * 3, 40 + Math.random() * 120);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1, 2);
+    this.tex = tex;
+    const sheetGeo = new THREE.PlaneGeometry(6, 8.8);
+    const sheet = new THREE.Mesh(sheetGeo, new THREE.MeshBasicMaterial({
+      map: tex, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false
+    }));
+    sheet.position.set(this.x - 2.9, this.topY - 4.4, this.z);   // clear of the rock face
+    sheet.rotation.y = Math.PI / 2;
+    g.add(sheet);
+    const inner = new THREE.Mesh(sheetGeo, new THREE.MeshBasicMaterial({
+      map: tex, color: 0x9fc4d8, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false
+    }));
+    inner.position.set(this.x - 2.4, this.topY - 4.4, this.z);
+    inner.rotation.y = Math.PI / 2;
+    inner.scale.setScalar(0.8);
+    g.add(inner);
+
+    // foam pool where it lands
+    const foam = new THREE.Mesh(new THREE.CircleGeometry(3.4, 20),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.38, depthWrite: false }));
+    foam.rotation.x = -Math.PI / 2;
+    foam.position.set(this.baseX + 0.5, W + 0.15, this.z);
+    g.add(foam);
+    this.foam = foam;
+
+    this.rings = [];
+    for (let i = 0; i < 3; i++) {
+      const r = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.85, 24),
+        new THREE.MeshBasicMaterial({ color: 0xe8f4fa, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
+      r.rotation.x = -Math.PI / 2;
+      r.position.set(this.baseX + 0.5, W + 0.2, this.z);
+      g.add(r);
+      this.rings.push({ mesh: r, phase: i / 3 });
+    }
+
+    // soft radial sprite texture for spray and mist
+    const sc = document.createElement('canvas');
+    sc.width = 64; sc.height = 64;
+    const s = sc.getContext('2d');
+    const grad = s.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    s.fillStyle = grad;
+    s.fillRect(0, 0, 64, 64);
+    const sprayTex = new THREE.CanvasTexture(sc);
+
+    this.spray = [];
+    for (let i = 0; i < 12; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprayTex, transparent: true, opacity: 0, depthWrite: false, color: 0xf4fbff }));
+      const sc2 = 2 + Math.random() * 2;
+      sp.scale.set(sc2, sc2, 1);
+      g.add(sp);
+      this.spray.push({ sp, life: Math.random() * 3, max: 2.5 + Math.random() * 1.5, ox: (Math.random() - 0.5) * 5, oz: (Math.random() - 0.5) * 5 });
+    }
+    this.mist = [];
+    for (let i = 0; i < 4; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprayTex, transparent: true, opacity: 0.1, depthWrite: false, color: 0xeef6fa }));
+      const sc3 = 9 + Math.random() * 5;
+      sp.scale.set(sc3, sc3 * 0.55, 1);
+      sp.position.set(this.baseX + (Math.random() - 0.5) * 4, W + 1.5 + Math.random() * 1.5, this.z + (Math.random() - 0.5) * 4);
+      g.add(sp);
+      this.mist.push({ sp, ph: Math.random() * 6 });
+    }
+
+    scene.add(g);
+  }
+
+  update(dt, t) {
+    this.tex.offset.y = (t * 0.55) % 1;
+    const W = WORLD.WATER_LEVEL;
+    this.foam.scale.setScalar(1 + Math.sin(t * 2.3) * 0.06);
+    this.foam.material.opacity = 0.34 + Math.sin(t * 3.1) * 0.06;
+    for (const r of this.rings) {
+      const k = (t * 0.45 + r.phase) % 1;
+      r.mesh.scale.setScalar(1 + k * 5);
+      r.mesh.material.opacity = 0.32 * (1 - k);
+    }
+    for (const p of this.spray) {
+      p.life += dt;
+      if (p.life > p.max) { p.life = 0; p.ox = (Math.random() - 0.5) * 5; p.oz = (Math.random() - 0.5) * 5; }
+      const k = p.life / p.max;
+      p.sp.position.set(this.baseX + p.ox, W + 0.3 + k * 3.8, this.z + p.oz);
+      p.sp.material.opacity = 0.35 * Math.sin(Math.PI * k);
+    }
+    for (const m of this.mist) {
+      m.sp.position.x = this.baseX + Math.sin(t * 0.1 + m.ph) * 2;
+      m.sp.position.y = W + 2 + Math.sin(t * 0.17 + m.ph) * 0.5;
     }
   }
 }
