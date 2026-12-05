@@ -637,6 +637,7 @@
   const camp = buildWaysideCamp(scene);
   const shrine = buildWayshrine(scene, -60, 100);
   const lanternFest = buildLanternFestival(scene);
+  const skyMirror = buildSkyMirror(scene, -240, -10);
   const audio = new GameAudio();
 
   // ---------- achievements ----------
@@ -712,7 +713,8 @@
     { name: 'The Drawbridge', x: drawbridge.x, z: drawbridge.z, r: 24 },
     { name: "The Hunter's Hideout", x: hideout.x, z: hideout.z, r: 22 },
     { name: "The Wanderer's Camp", x: camp.x, z: camp.z, r: 18 },
-    { name: 'The Wayshrine', x: shrine.x, z: shrine.z, r: 16 }
+    { name: 'The Wayshrine', x: shrine.x, z: shrine.z, r: 16 },
+    { name: 'The Sky Mirror', x: skyMirror.x, z: skyMirror.z, r: 16 }
   ];
   const discovered = new Set();
   let discoveryTimer = null;
@@ -732,6 +734,7 @@
         if (lm.name === "The Hunter's Hideout") discoverHideout();
         if (lm.name === "The Wanderer's Camp") discoverCamp();
         if (lm.name === 'The Wayshrine') discoverShrine();
+        if (lm.name === 'The Sky Mirror') discoverSkyMirror();
       }
     }
   }
@@ -1593,6 +1596,29 @@
     if (lanternsTonight >= 3) unlockAch('athousandlights');
   }
 
+  // ---------- The Sky Mirror: an ancient font that holds the night sky ----------
+  function discoverSkyMirror() {
+    if (skyMirror.discovered) return;
+    skyMirror.discovered = true;
+    audio.chime();
+    showToast("The Sky Mirror — an old font in the deep wood. At night, the sky pools in its water. (E — lean over)", 6000);
+    unlockAch('skymirror');
+  }
+
+  function skyMirrorLean() {
+    if (nightFactor > 0.4) {
+      showDialogue([
+        "You kneel at the rim and lean over the water. Below the surface — above it, it can't be decided — the whole night is there: every star the wood can see, drifting slow across a pool that has no bottom.",
+        "The moon's road shimmers when you breathe on it. Somewhere under the water, a star blinks first, then agrees with the sky that it was there all along."
+      ], 'The Sky Mirror');
+    } else {
+      showDialogue([
+        "By day the font is just dark water in an old stone bowl — but look closely and you can see the sky's ghost in it, pale and unfinished, like a draft the wind hasn't decided on yet.",
+        "Someone, a very long time ago, carved ten stones around this pool so that the sky would have a place to sit down."
+      ], 'The Sky Mirror');
+    }
+  }
+
   // ---------- Fen the Trapper: the pelt economy ----------
   const PELT_PRICE = 12;   // coin per pelt
   let trapperSales = 0;
@@ -1724,6 +1750,8 @@
       shrineOffering();
     } else if (t.kind === 'lantern') {
       releaseLantern();
+    } else if (t.kind === 'skymirror') {
+      skyMirrorLean();
     } else if (t.kind === 'bell') {
       bellTower.ringT = 3;
       audio.bell();
@@ -1769,6 +1797,8 @@
         const dln = active().distanceTo(lanternFest.x, lanternFest.z);
         if (dln < 15 && dln < bestD) { bestD = dln; best = { kind: 'lantern' }; }
       }
+      const dsm = active().distanceTo(skyMirror.x, skyMirror.z);
+      if (dsm < 7) { bestD = dsm; best = { kind: 'skymirror' }; }
     }
 
     state.interactTarget = best;
@@ -1787,6 +1817,7 @@
         best.kind === 'camp' ? 'Press E to rest by the fire · F — fast travel between camps' :
         best.kind === 'shrine' ? 'Press E to leave an offering at the wayshrine' :
         best.kind === 'lantern' ? 'Press E to release a lantern into the night sky' :
+        best.kind === 'skymirror' ? 'Press E to lean over the sky-mirror' :
         'Press E to pay respects';
     } else {
       promptEl.classList.add('hidden');
@@ -2318,6 +2349,14 @@
       for (const L of lanternFest.lanternMats) {
         L.mat.emissiveIntensity = 0.15 + nightFactor * (1.1 + Math.sin(t * 2.4 + L.phase) * 0.25);
       }
+      // the sky mirror: at night the pool fills with drifting reflected stars and a moon-road
+      skyMirror.starPoints.rotation.y += dt * 0.03;
+      skyMirror.starMat.opacity = nightFactor * 0.95;
+      skyMirror.starPoints.visible = nightFactor > 0.05;
+      skyMirror.discMat.emissiveIntensity = 0.2 + nightFactor * 0.55;
+      const mgA = t * 0.05;
+      skyMirror.moonDisc.position.set(Math.cos(mgA) * 2.1, 0.8, Math.sin(mgA) * 2.1);
+      skyMirror.moonDisc.material.opacity = nightFactor * (0.4 + Math.sin(t * 1.7) * 0.12);
     }
     updateLanterns(dt, t);
     updateGlowShrooms(glowShrooms, dt, nightFactor);

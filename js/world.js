@@ -1917,3 +1917,74 @@ function buildLanternFestival(scene) {
   scene.add(group);
   return { group, x: cx, z: cz, lanternMats };
 }
+
+// ---------- The Sky Mirror: an ancient font in the deep Wolfwood where the night sky pools ----------
+function buildSkyMirror(scene, x, z) {
+  const h = terrainHeight(x, z);
+  const group = new THREE.Group();
+  const stoneMat = new THREE.MeshLambertMaterial({ color: 0x7a766e });
+  const mossMat = new THREE.MeshLambertMaterial({ color: 0x5a6a4a });
+
+  // raised stone pedestal — the font basin itself
+  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(4.3, 4.7, 0.7, 14), stoneMat);
+  pedestal.position.y = 0.35;
+  group.add(pedestal);
+  // mossy ring on the pedestal edge
+  const mossRing = new THREE.Mesh(new THREE.TorusGeometry(4.3, 0.22, 6, 18), mossMat);
+  mossRing.rotation.x = Math.PI / 2;
+  mossRing.position.y = 0.72;
+  group.add(mossRing);
+
+  // the water: a dark, still disc — it holds the sky at night
+  const discMat = new THREE.MeshLambertMaterial({
+    color: 0x0a1420, emissive: 0x061018, emissiveIntensity: 0.3,
+    transparent: true, opacity: 0.92
+  });
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(3.7, 24), discMat);
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.y = 0.74;
+  group.add(disc);
+
+  // reflected stars: a scatter of additive points riding just above the water,
+  // rotating slowly so the "sky" drifts across the pool
+  const starCount = 220;
+  const spos = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(Math.random()) * 3.4;
+    spos[i * 3] = Math.cos(a) * r;
+    spos[i * 3 + 1] = 0.82;
+    spos[i * 3 + 2] = Math.sin(a) * r;
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(spos, 3));
+  const starMat = new THREE.PointsMaterial({
+    color: 0xcfe0ff, size: 0.14, transparent: true, opacity: 0,
+    depthWrite: false, blending: THREE.AdditiveBlending
+  });
+  const starPoints = new THREE.Points(starGeo, starMat);
+  group.add(starPoints);
+
+  // the moon's glitter path: a small warm disc that drifts across the pool
+  const moonDisc = new THREE.Mesh(new THREE.CircleGeometry(0.55, 12),
+    new THREE.MeshBasicMaterial({ color: 0xe8ecf4, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  moonDisc.rotation.x = -Math.PI / 2;
+  moonDisc.position.y = 0.8;
+  group.add(moonDisc);
+
+  // ring of standing stones around the font, each a little leaning
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + 0.3;
+    const sx = Math.cos(a) * 6.2, sz = Math.sin(a) * 6.2;
+    const sh = 1.8 + Math.sin(i * 5.3) * 0.5;
+    const stone = new THREE.Mesh(new THREE.BoxGeometry(0.9, sh, 0.55), i % 3 ? stoneMat : mossMat);
+    stone.position.set(sx, sh / 2 - 0.15, sz);
+    stone.rotation.y = -a;
+    stone.rotation.z = Math.sin(i * 7.1) * 0.1;
+    group.add(stone);
+  }
+
+  group.position.set(x, h, z);
+  scene.add(group);
+  return { group, x, z, y: h, disc, discMat, starPoints, starMat, moonDisc, discovered: false };
+}

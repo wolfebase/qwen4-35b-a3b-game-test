@@ -209,7 +209,8 @@ const ACHIEVEMENTS = [
   { id: 'wayshrine',     name: 'The Stone Remembers', desc: 'Find the Wayshrine on the hill between the village and the Wolfwood.' },
   { id: 'cometwatch',    name: "The Night's Visitor", desc: 'Watch a comet cross the sky on a clear night.' },
   { id: 'glowfield',     name: 'The Meadow Breathes', desc: 'Ride through the glowing mushroom field of the Wolfwood after dark.' },
-  { id: 'athousandlights', name: 'A Thousand Lights', desc: 'Release three lanterns into the night sky in a single night.' }
+  { id: 'athousandlights', name: 'A Thousand Lights', desc: 'Release three lanterns into the night sky in a single night.' },
+  { id: 'skymirror', name: 'The Pond Holds the Stars', desc: 'Find the Sky Mirror — an ancient font deep in the Wolfwood.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
