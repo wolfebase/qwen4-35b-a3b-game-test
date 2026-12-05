@@ -2948,7 +2948,7 @@ class MistField {
         s.position.set(x, terrainHeight(x, z) + 1.2 + Math.random() * 2.4, z);
         scene.add(s);
         this.sprites.push({
-          s, mat, zone: zn,
+          s, mat, zone: zn, hw: w / 2,
           vx: 0.5 + Math.random() * 0.9,          // a slow wind from the west
           vz: (Math.random() - 0.5) * 0.5,
           gain: 0.5 + Math.random() * 0.45,
@@ -2963,7 +2963,7 @@ class MistField {
   }
 
   // time: DayNight's 0..1 clock (0.25 = sunrise). Returns the current mist factor.
-  update(dt, time) {
+  update(dt, time, cam) {
     // a dawn bell: the veil peaks a little after first light and is gone by mid-morning
     let d = Math.abs(time - 0.28);
     d = Math.min(d, 1 - d);                        // wrap around midnight
@@ -2991,7 +2991,18 @@ class MistField {
       }
       // each veil breathes on its own rhythm
       const breathe = 0.55 + 0.45 * Math.sin(t * p.sp + p.ph);
-      p.mat.opacity = f * p.gain * breathe * 0.34;
+      let op = f * p.gain * breathe * 0.34;
+      // a veil the camera is near or sitting inside must not become a flat
+      // sheet across the whole screen — fade each veil out relative to its
+      // own width, so big veils fade from farther away
+      if (cam) {
+        const ddx = cam.position.x - p.s.position.x;
+        const ddy = cam.position.y - p.s.position.y;
+        const ddz = cam.position.z - p.s.position.z;
+        const near = Math.min(1, Math.max(0, (Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz) - p.hw * 1.6) / (p.hw * 1.4)));
+        op *= near;
+      }
+      p.mat.opacity = op;
     }
     return f;
   }

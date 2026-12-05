@@ -281,6 +281,11 @@ function buildScatter(scene) {
 // ---------- Village of Emberstead (0, 300) ----------
 // Chimney tops across the valley — the hearth-smoke system reads this list.
 const CHIMNEY_SPOTS = [];
+// Horizontal footprints of solid buildings (x, z, half-extents). The chase
+// camera pulls in toward the rider when its desired spot falls inside one —
+// inside a building the roof cone culls away and the clipped wall-top fills
+// the bottom of the screen with a flat band.
+const BUILD_FOOTPRINTS = [];
 
 function buildVillage(scene) {
   const group = new THREE.Group();
@@ -302,6 +307,7 @@ function buildVillage(scene) {
     chim.position.set(x + w * 0.28, h + 5 + rh * 0.45, z + d * 0.28);
     group.add(chim);
     CHIMNEY_SPOTS.push({ x: chim.position.x, y: chim.position.y + 1.5, z: chim.position.z });
+    BUILD_FOOTPRINTS.push({ x, z, hw: w / 2, hd: d / 2 });
     return { x, z, y: h };
   }
 
@@ -344,6 +350,7 @@ function buildCabin(scene) {
   roof.position.set(x, h + 4.5 + 1.5, z);
   roof.rotation.y = Math.PI / 4;
   group.add(roof);
+  BUILD_FOOTPRINTS.push({ x, z, hw: 4, hd: 3 });
 
   // chimney smoke (simple animated sprite-less puffs handled in main loop)
   const chimney = new THREE.Mesh(new THREE.BoxGeometry(1, 2.5, 1), wallMat);
@@ -1204,6 +1211,7 @@ function buildFarmstead(scene, fx, fz) {
   roof.position.set(x, h + 7.1, z);
   roof.rotation.y = Math.PI / 4;
   group.add(roof);
+  BUILD_FOOTPRINTS.push({ x, z, hw: 5.5, hd: 3.75 });
   for (const side of [-1, 1]) {
     const door = new THREE.Mesh(new THREE.BoxGeometry(1.7, 3.4, 0.16), darkWood);
     door.position.set(x + side * 0.9, h + 1.7, z + 3.8);

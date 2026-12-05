@@ -1155,6 +1155,29 @@
     );
     behind.y = terrainHeight(behind.x, behind.z) + height;
 
+    // Building avoidance: if the desired camera spot sits inside a building
+    // footprint, walk it in toward the rider until it is clear. Inside one,
+    // the roof cone culls away from the inside and the clipped wall-top fills
+    // the bottom of the screen with a flat band.
+    if (BUILD_FOOTPRINTS.length) {
+      const inFoot = (fx, fz) => {
+        for (const b of BUILD_FOOTPRINTS) {
+          if (Math.abs(fx - b.x) < b.hw + 0.8 && Math.abs(fz - b.z) < b.hd + 0.8) return true;
+        }
+        return false;
+      };
+      if (inFoot(behind.x, behind.z)) {
+        const bx = behind.x - pl.pos.x, bz = behind.z - pl.pos.z;
+        const bl = Math.hypot(bx, bz) || 1;
+        for (let d = dist; d >= 3; d -= 0.5) {
+          const cx = pl.pos.x + (bx / bl) * d;
+          const cz = pl.pos.z + (bz / bl) * d;
+          if (!inFoot(cx, cz)) { behind.x = cx; behind.z = cz; break; }
+        }
+        behind.y = terrainHeight(behind.x, behind.z) + height;
+      }
+    }
+
     camTarget.lerp(behind, Math.min(1, dt * 4));
     camera.position.copy(camTarget);
 
@@ -3146,7 +3169,7 @@
     // a soaked horse shakes itself dry
     if (!wolfMode && weather.type === 'rain' && weather.intensity > 0.65 && Math.random() < dt * 0.05) horseShakeT = 1.2;
     // dawn mist: the valley breathes fog at first light
-    const mistFactor = mist.update(dt, dayNight.time);
+    const mistFactor = mist.update(dt, dayNight.time, camera);
     if (mistFactor > 0.55 && prevMist <= 0.55 && !mist.notified) {
       mist.notified = true;
       showToast('Mist lies low in the valley — the day is just waking.', 3500);
