@@ -199,7 +199,8 @@ const ACHIEVEMENTS = [
   { id: 'oldfriend',     name: 'A Friend in the Field', desc: 'Find Robin the cartographer at her survey post.' },
   { id: 'wolfbrother',   name: 'Wolf Brother',          desc: 'Become the grey wolf. (V)' },
   { id: 'packhunting',   name: 'The Pack Hunts',        desc: 'Take three hares in a single night.' },
-  { id: 'trapperstrade', name: "The Trapper's Trade",   desc: 'Sell your first pelts to Fen at the Wolfwood edge.' }
+  { id: 'trapperstrade', name: "The Trapper's Trade",   desc: 'Sell your first pelts to Fen at the Wolfwood edge.' },
+  { id: 'outlaw',        name: 'Outlaw',                desc: 'Get caught by the posse — and walk away anyway.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

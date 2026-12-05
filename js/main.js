@@ -1759,8 +1759,26 @@
         l.light.intensity = 1.3 + Math.sin(t * 11 + l.x) * 0.18;
         l.glowT = 1;
       } else allLit = false;
+      // ----- crimes: knocking a lit lantern off its post at night -----
+      if (l.lit && !l.smashed && active().distanceTo(l.x, l.z) < 2.2 && Math.abs(active().speed) > 10) {
+        l.smashed = true;
+        l.lit = false;
+        l.glass.material.emissiveIntensity = 0;
+        l.light.intensity = 0;
+        particles.burst(new THREE.Vector3(l.x + 0.8, terrainHeight(l.x, l.z) + 2.95, l.z), new THREE.Color(0xffcc60), 16, 4, 0.8, 3);
+        audio.thunder();   // a glassy crash stand-in
+        addWanted(1, 'You knock a lit lantern off its post. The village will hear that break.');
+      }
     }
     if (allLit) unlockAch('lamplighter');
+
+    // ----- crimes: howling inside the village after dark -----
+    if (nightFactor > 0.5 && wolfMode && wanted === 0 && crimeCooldown <= 0) {
+      const dv = Math.hypot(active().pos.x, active().pos.z - 300);
+      if (dv < 55 && wolfCtl.howlT > 1.8) {
+        addWanted(1, 'Your howl rolls through Emberstead\'s streets. Curtains twitch. Wrong house, rider.');
+      }
+    }
 
     // snow caps fade with snow weather; coat gets a wet sheen in rain
     const snowTarget = weather.type === 'snow' ? weather.intensity * 0.95 : 0;
@@ -1847,6 +1865,176 @@
   let dustTimer = 0, thunderTimer = 12, nightFactor = 0, input_gallop_flag = false, trackAcc = 0, lastDayLight = 1, starsSeen = 0, breathAcc = 0, birdTimer = 4, wasRaining = false, horseShakeT = 0, snowTrailDist = 0, stonePulseT = 0;
 
   // ---------- HUD updates ----------
+  // ---------- the wanted system: crimes earn stars, the posse comes ----------
+  let wantedFadeAcc = 0;
+  // Stars: 1 = minor trouble, 2 = the posse rides, 3 = half the valley.
+  // Wash out by getting deep under tree cover (the wood eats your scent).
+  let wanted = 0;             // 0..3
+  let crimeCooldown = 0;      // prevents star-stacking from one incident
+  const posse = [];           // {group, legs, speed, state}
+
+  function addWanted(n, reason) {
+    if (crimeCooldown > 0 && wanted > 0) return;   // one crime at a time counts
+    const before = wanted;
+    wanted = Math.min(3, wanted + n);
+    crimeCooldown = 8;
+    renderWanted();
+    if (wanted > before) {
+      showToast(reason || 'That was not kind. Word travels. (' + '★'.repeat(wanted) + ')', 4000);
+      if (wanted >= 2) spawnPosse();
+    }
+  }
+
+  function renderWanted() {
+    const el = $('wanted');
+    if (wanted <= 0) { el.classList.remove('on', 'pulse'); el.innerHTML = ''; return; }
+    el.classList.add('on');
+    el.classList.toggle('pulse', wanted >= 3);
+    let html = '';
+    for (let i = 0; i < 3; i++) html += '<span class="star' + (i < wanted ? '' : ' off') + '">★</span>';
+    el.innerHTML = html;
+  }
+
+  function inTreeCover(pos) {
+    // the Wolfwood cluster and any dense tree zone — approximate by proximity
+    // to the wood's center plus the scattered-tree ring check used at build time
+    const dWood = Math.hypot(pos.x + 180, pos.z - 60);
+    if (dWood < 120) return true;
+    // elsewhere: near any of the "scattered" trees is a coin flip — use simple
+    // noise-free rule: within 8m of a few known grove spots
+    const groves = [[90, -40], [-60, -200], [140, -30], [-250, 140], [60, 120]];
+    for (const [gx, gz] of groves) if (Math.hypot(pos.x - gx, pos.z - gz) < 26) return true;
+    return false;
+  }
+
+  function updateWanted(dt) {
+    if (crimeCooldown > 0) crimeCooldown -= dt;
+    if (wanted <= 0) { despawnPosse(); return; }
+    // decay: the wood hides you fast (~12 s/star under cover), open ground slowly (~45 s/star)
+    const covered = inTreeCover(active().pos);
+    wantedFadeAcc += dt;
+    if (wantedFadeAcc >= (covered ? 12 : 45)) {
+      wantedFadeAcc = 0;
+      wanted--;
+      renderWanted();
+      if (wanted === 0) {
+        showToast('The valley forgets — for now.', 3500);
+        despawnPosse();
+      }
+    }
+    updatePosse(dt);
+  }
+
+  // ----- the posse: riders who hunt you -----
+  function buildPosseRider(color) {
+    const g = new THREE.Group();
+    // simple horse-ish mount
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 1.8),
+      new THREE.MeshLambertMaterial({ color: 0x3a2c22 }));
+    body.position.y = 1.0;
+    g.add(body);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.7, 0.35),
+      new THREE.MeshLambertMaterial({ color: 0x3a2c22 }));
+    head.position.set(0, 1.6, 0.9);
+    head.rotation.x = 0.4;
+    g.add(head);
+    for (const [lx, lz] of [[-0.3, 0.6], [0.3, 0.6], [-0.3, -0.6], [0.3, -0.6]]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.8, 0.16),
+        new THREE.MeshLambertMaterial({ color: 0x2a1e16 }));
+      leg.position.set(lx, 0.4, lz);
+      g.add(leg);
+    }
+    const riderBody = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.35),
+      new THREE.MeshLambertMaterial({ color }));
+    riderBody.position.y = 1.8;
+    g.add(riderBody);
+    const rHead = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6),
+      new THREE.MeshLambertMaterial({ color: 0xc98d6b }));
+    rHead.position.y = 2.3;
+    g.add(rHead);
+    const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.07, 8),
+      new THREE.MeshLambertMaterial({ color: 0x1e1a16 }));
+    hat.position.y = 2.42;
+    g.add(hat);
+    g.visible = false;
+    scene.add(g);
+    return g;
+  }
+
+  function spawnPosse() {
+    const count = wanted >= 3 ? 3 : 2;
+    while (posse.length < count) {
+      const colors = [0x5a2a2a, 0x2a3a5a, 0x4a4a2a];
+      const g = buildPosseRider(colors[posse.length % 3]);
+      posse.push({ group: g, speed: 0, state: 'ride', phase: Math.random() * 10 });
+    }
+    // place them off behind the player, out of breath already chasing
+    for (const p of posse) {
+      const a = rider_angle_away();
+      p.group.position.set(
+        active().pos.x + Math.sin(a) * 90,
+        terrainHeight(active().pos.x + Math.sin(a) * 90, active().pos.z + Math.cos(a) * 90),
+        active().pos.z + Math.cos(a) * 90);
+      p.group.visible = true;
+    }
+    showToast('The posse rides for you! Lose them in the tree cover.', 4500);
+  }
+
+  function rider_angle_away() {
+    // a random bearing roughly behind the player's travel
+    return active().heading + Math.PI + (Math.random() - 0.5) * 1.2;
+  }
+
+  function despawnPosse(dt) {
+    for (const p of posse) p.group.visible = false;
+    posse.length = 0;
+  }
+
+  function updatePosse(dt) {
+    const pl = active();
+    let caught = false;
+    for (const p of posse) {
+      if (!p.group.visible) continue;
+      const dx = pl.pos.x - p.group.position.x;
+      const dz = pl.pos.z - p.group.position.z;
+      const d = Math.hypot(dx, dz);
+      // ride toward the player at a speed that keeps pressure but stays catchable
+      const targetSpeed = d > 25 ? 17 : (d > 10 ? 12 : 8);
+      p.speed += (targetSpeed - p.speed) * Math.min(1, dt * 1.5);
+      const h = Math.atan2(dx, dz);
+      // smooth turn
+      let dh = h - p.group.rotation.y;
+      while (dh > Math.PI) dh -= Math.PI * 2;
+      while (dh < -Math.PI) dh += Math.PI * 2;
+      p.group.rotation.y += dh * Math.min(1, dt * 3);
+      p.group.position.x += Math.sin(p.group.rotation.y) * p.speed * dt;
+      p.group.position.z += Math.cos(p.group.rotation.y) * p.speed * dt;
+      p.group.position.y = terrainHeight(p.group.position.x, p.group.position.z);
+      // bob
+      p.phase += dt * (4 + p.speed * 0.4);
+      p.group.position.y += Math.abs(Math.sin(p.phase)) * 0.12;
+      // caught!
+      if (d < 3.5) caught = true;
+    }
+    if (caught) getCaught();
+  }
+
+  function getCaught() {
+    const lost = Math.min(stats.money || 0, 10 + wanted * 10);
+    stats.money = (stats.money || 0) - lost;
+    saveStats();
+    wanted = 0;
+    renderWanted();
+    despawnPosse();
+    // the wolf frees you with a howl — no harm, just coin lighter
+    audio.howl();
+    const msg = lost > 0
+      ? 'The posse runs you down. A purse of ' + lost + ' ⬡ changes hands — but the wolf\'s howl brings the fight to a stop. They let you go. This time.'
+      : 'The posse runs you down, takes one look at your empty purse and your wolf, and decides you are not worth the trouble. They let you go. This time.';
+    showToast(msg, 6500);
+    unlockAch('outlaw');
+  }
+
   function updateHUD() {
     const kmh = Math.abs(active().speed) * 3.6;
     $('spd').textContent = Math.round(kmh);
@@ -1903,6 +2091,7 @@
       checkObjectives();
       updateInteraction();
       updateAmbient(dt);
+      updateWanted(dt);
       updateHUD();
       drawMinimap();
     }
