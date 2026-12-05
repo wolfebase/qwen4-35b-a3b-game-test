@@ -270,7 +270,8 @@ const ACHIEVEMENTS = [
   { id: 'skater', name: 'Mirror of Ice', desc: 'Glide the length of the river on the winter ice.' },
   { id: 'seasonturn', name: 'The Valley Turns', desc: 'Let four days pass and ride through a turn of the seasons.' },
   { id: 'portrait', name: 'The Portrait', desc: 'Pose your horse in photo mode — head high, grazing, or looking into the lens — and capture it.' },
-  { id: 'cloudfloor', name: 'Island Peaks', desc: 'Stand above the cloud sea at dawn or dusk, when the valley fills with white.' }
+  { id: 'cloudfloor', name: 'Island Peaks', desc: 'Stand above the cloud sea at dawn or dusk, when the valley fills with white.' },
+  { id: 'moonbow', name: "Moonlight's Bow", desc: 'Watch a moonbow rise over the valley on a rainy full-moon night.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

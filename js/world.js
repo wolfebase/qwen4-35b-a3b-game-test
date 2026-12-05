@@ -2024,6 +2024,9 @@ function buildFences(scene) {
 }
 // ---------- Rainbow: a seven-band arc that rises after rain and fades as it dries ----------
 const _bowFwd = new THREE.Vector3();
+// pale silver bands for the moonbow — the same rig, moonlight instead of sun
+const MOONBOW_COLORS = [0xf2f6fa, 0xe2eaf2, 0xd2deea, 0xc2d2e2, 0xb2c6da, 0xa2bad2, 0x92aed0];
+
 class Rainbow {
   constructor(scene) {
     this.group = new THREE.Group();
@@ -2064,13 +2067,25 @@ class Rainbow {
     this.double = false;
     this.doubleFlag = false;
     this.doubleToast = false;
+    this.moon = false;
   }
 
   // call when rain has just cleared (or set directly)
   appear() {
     this.target = 1;
+    this.moon = false;
+    for (let i = 0; i < this.mats.length; i++) this.mats[i].color.setHex(RAINBOW_COLORS[i]);
+    for (let i = 0; i < this.mats2.length; i++) this.mats2[i].color.setHex(RAINBOW_COLORS[this.mats2.length - 1 - i]);
     this.double = Math.random() < 0.45;
     if (this.double) this.doubleFlag = true;
+  }
+  // a moonbow: the same rig in pale silver, no secondary bow, much fainter
+  appearMoon() {
+    this.target = 1;
+    this.moon = true;
+    this.double = false;
+    this.doubleFlag = false;
+    for (let i = 0; i < this.mats.length; i++) this.mats[i].color.setHex(MOONBOW_COLORS[i]);
   }
   fade() { this.target = 0; }
 
@@ -2100,7 +2115,7 @@ class Rainbow {
     for (let i = 0; i < this.mats.length; i++) {
       // gentle shimmer per band so it feels alive
       const shimmer = 0.9 + Math.sin(performance.now() * 0.001 + i) * 0.1;
-      this.mats[i].opacity = this.alpha * 0.5 * shimmer;
+      this.mats[i].opacity = this.alpha * (this.moon ? 0.26 : 0.5) * shimmer;
     }
     for (let i = 0; i < this.mats2.length; i++) {
       const shimmer = 0.9 + Math.sin(performance.now() * 0.0013 + i * 1.7) * 0.1;
