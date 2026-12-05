@@ -3176,7 +3176,10 @@
   const VISTAS = [
     { name: 'Windward Cliffs', x: -40, z: -310, r: 12, ach: 'vistaCliffs' },
     { name: 'The Western Ridge', x: -120, z: 200, r: 12, ach: 'vistaRidge' },
-    { name: 'Gate Ridge', x: -70, z: 250, r: 12, ach: 'vistaGate' }
+    { name: 'Gate Ridge', x: -70, z: 250, r: 12, ach: 'vistaGate' },
+    { name: 'Steam Overlook', x: -112, z: -146, r: 10, ach: 'vistaPot' },
+    { name: 'The Kite Ridge', x: 100, z: 196, r: 10, ach: 'vistaKite' },
+    { name: 'Falls Overlook', x: 26, z: 38, r: 10, ach: 'vistaFalls' }
   ];
   const vistaDone = {};
   const CINE_MODE = CAM_MODES.indexOf('cinematic');

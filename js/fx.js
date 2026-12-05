@@ -5117,6 +5117,7 @@ class Waterfall {
 }// ---------- the Steaming Pot: a geothermal pool in the west hills ----------
 // Cold air drinks the vapour, so the steam column is thickest in deep winter
 // and thins to a whisper in summer; it leans east on the prevailing west wind.
+const C_AUR_STEAM = new THREE.Color(0x9fe0b8);   // the pot borrows the aurora's green at night
 class SteamingPot {
   constructor(scene, x, z) {
     this.x = x; this.z = z;
@@ -5212,7 +5213,10 @@ class SteamingPot {
     // cold air drinks the vapour: the column thickens with the frost and the night
     const target = Math.min(1.5, 0.42 + snowMix * 0.75 + nightFactor * 0.12 + this.puff);
     this.intensity += (target - this.intensity) * Math.min(1, dt * 0.8);
+    // under a night sky the steam takes on the aurora's green — the pot borrows it
+    const tint = nightFactor * 0.6;
     for (const p of this.steam) {
+      p.mat.color.setHex(0xeef4f0).lerp(C_AUR_STEAM, tint);
       p.rise += dt * p.speed * (0.7 + this.intensity * 0.5);
       if (p.rise > 1) {
         p.rise -= 1;
@@ -5225,6 +5229,7 @@ class SteamingPot {
       p.s.scale.set(sc, sc, 1);
       p.mat.opacity = Math.sin(Math.PI * p.rise) * 0.24 * this.intensity;
     }
+    this.glow.material.color.setHex(0xbfeee2).lerp(C_AUR_STEAM, tint);
     this.glow.material.opacity = nightFactor * 0.22 + snowMix * 0.05;
   }
 
