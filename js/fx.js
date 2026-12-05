@@ -1503,53 +1503,6 @@ class Storm {
 }
 
 // ---------- Ducks on the river ----------
-function buildDucks(scene, count = 6) {
-  const group = new THREE.Group();
-  const bodyMat = new THREE.MeshLambertMaterial({ color: 0x6a5a3a });
-  const headMat = new THREE.MeshLambertMaterial({ color: 0x2e5a3a });
-  const beakMat = new THREE.MeshLambertMaterial({ color: 0xe8a04a });
-  const ducks = [];
-  for (let i = 0; i < count; i++) {
-    const d = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), bodyMat);
-    body.scale.set(1, 0.75, 1.3);
-    d.add(body);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), headMat);
-    head.position.set(0, 0.42, 0.5);
-    d.add(head);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 5), beakMat);
-    beak.position.set(0, 0.4, 0.76);
-    beak.rotation.x = Math.PI / 2;
-    d.add(beak);
-    // place on the river
-    const z = -200 + Math.random() * 400;
-    const rx = -10 + Math.sin(z * 0.01) * 30;
-    const x = rx + (Math.random() - 0.5) * 20;
-    d.position.set(x, WORLD.WATER_LEVEL - 3.7, z);
-    d.userData = { baseZ: z, speed: 0.6 + Math.random() * 0.8, phase: Math.random() * 10 };
-    group.add(d);
-    ducks.push(d);
-  }
-  scene.add(group);
-  return ducks;
-}
-
-function updateDucks(ducks, dt) {
-  const t = performance.now() * 0.001;
-  for (const d of ducks) {
-    const u = d.userData;
-    // drift along the river
-    u.baseZ += u.speed * dt;
-    if (u.baseZ > 220) u.baseZ = -220;
-    const rx = -10 + Math.sin(u.baseZ * 0.01) * 30;
-    d.position.z = u.baseZ;
-    d.position.x = rx + Math.sin(t * 0.3 + u.phase) * 8;
-    // bob and face travel direction
-    d.position.y = WORLD.WATER_LEVEL - 3.7 + Math.sin(t * 2 + u.phase) * 0.08;
-    d.rotation.y = Math.atan2(Math.cos(u.baseZ * 0.01) * 0.3, 1) + Math.sin(t * 0.5 + u.phase) * 0.3;
-  }
-}
-
 // ---------- Butterfly (daytime meadow wildlife) ----------
 class Butterflies {
   constructor(scene, count = 14) {
@@ -5368,6 +5321,103 @@ class Cairn {
         slot.w = Math.max(0, slot.w - dt * 1.6);
         slot.m.rotation.z += Math.sin(slot.w * 22) * 0.02 * slot.w;
       }
+    }
+  }
+}
+// ---------- duck family: a mother and three ducklings paddling the river ----------
+// The mother walks a slow loop along the meander; the ducklings ride her wake a
+// beat behind so the line never breaks. They duck under now and then, leaving a
+// ring on the surface, and slip away when the river freezes or night falls.
+class DuckFamily {
+  constructor(scene) {
+    this.members = [];
+    this.hist = [];                    // mother's course, newest last
+    this.t = Math.random() * 100;
+    this.diveT = 4 + Math.random() * 5;
+    this.met = false;
+
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 20),
+      new THREE.MeshBasicMaterial({ color: 0xcfe8f0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+    this.ring.rotation.x = -Math.PI / 2;
+    this.ring.visible = false;
+    scene.add(this.ring);
+
+    for (let i = 0; i < 4; i++) {
+      const g = new THREE.Group();
+      const duckling = i > 0;
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8),
+        new THREE.MeshLambertMaterial({ color: duckling ? 0xd8c890 : 0x8a7a5a }));
+      body.scale.set(1, 0.72, 1.45);
+      g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6),
+        new THREE.MeshLambertMaterial({ color: duckling ? 0xc8bc80 : 0x4a6a3a }));
+      head.position.set(0, 0.28, 0.34);
+      g.add(head);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 6),
+        new THREE.MeshLambertMaterial({ color: 0xe0a030 }));
+      beak.rotation.x = Math.PI / 2;
+      beak.position.set(0, 0.26, 0.5);
+      g.add(beak);
+      g.scale.setScalar(duckling ? 0.55 : 1);
+      g.visible = false;
+      scene.add(g);
+      this.members.push({ g, head, dive: 0, bob: Math.random() * 6.28 });
+    }
+  }
+
+  update(dt, snowMix, nightFactor) {
+    const out = snowMix > 0.5 || nightFactor > 0.6;
+    for (const m of this.members) m.g.visible = !out;
+    if (out) { this.ring.visible = false; return; }
+
+    this.t += dt;
+    // mother's course: a slow loop along the meander, staying on the water
+    const z = 40 + Math.sin(this.t * 0.021) * 150;
+    const x = riverCenterX(z) + Math.sin(this.t * 0.13) * 6;
+    const y = WORLD.WATER_LEVEL - 0.1;
+    const mother = this.members[0];
+    mother.g.position.set(x, y + Math.sin(this.t * 1.7 + mother.bob) * 0.03, z);
+    const z2 = 40 + Math.sin((this.t + 0.5) * 0.021) * 150;
+    const x2 = riverCenterX(z2) + Math.sin((this.t + 0.5) * 0.13) * 6;
+    mother.g.rotation.y = Math.atan2(x2 - x, z2 - z);
+
+    this.hist.push([x, z]);
+    if (this.hist.length > 240) this.hist.shift();
+
+    // ducklings ride the wake a beat behind, in single file
+    for (let i = 1; i < this.members.length; i++) {
+      const d = this.members[i];
+      const idx = this.hist.length - 1 - i * 26;
+      const p = this.hist[Math.max(0, idx)];
+      if (!p) continue;
+      d.g.position.set(p[0], y + Math.sin(this.t * 1.9 + d.bob) * 0.03, p[1]);
+      const q = this.hist[Math.max(0, idx - 4)];
+      if (q) d.g.rotation.y = Math.atan2(q[0] - p[0], q[1] - p[1]);
+    }
+
+    // now and then someone ducks under and leaves a ring on the surface
+    this.diveT -= dt;
+    if (this.diveT <= 0) {
+      this.diveT = 5 + Math.random() * 6;
+      const m = this.members[1 + Math.floor(Math.random() * 3)];
+      m.dive = 1.2;
+      this.ring.position.set(m.g.position.x, y + 0.12, m.g.position.z);
+      this.ring.scale.setScalar(0.4);
+      this.ring.material.opacity = 0.5;
+      this.ring.visible = true;
+    }
+    for (const m of this.members) {
+      if (m.dive > 0) {
+        m.dive -= dt;
+        m.head.position.y = 0.28 - Math.min(0.42, (1.2 - m.dive) * 0.7);
+        m.g.rotation.x = Math.sin((1.2 - m.dive) * 2.6) * 0.35;
+        if (m.dive <= 0) { m.head.position.y = 0.28; m.g.rotation.x = 0; }
+      }
+    }
+    if (this.ring.visible) {
+      this.ring.scale.multiplyScalar(1 + dt * 1.6);
+      this.ring.material.opacity -= dt * 0.35;
+      if (this.ring.material.opacity <= 0) this.ring.visible = false;
     }
   }
 }
