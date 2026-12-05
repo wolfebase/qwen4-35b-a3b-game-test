@@ -3122,3 +3122,71 @@ class ChimneySmoke {
     }
   }
 }
+
+// ---------- Cloud shadows: soft dark patches sliding along under the drifting clouds ----------
+// The ambient lines promised "clouds race overhead, casting quick shadows over the
+// hills" — this is the promise made good. One blob per cloud, sitting on whatever
+// terrain is below it, fading out at night and in storm gloom.
+function makeShadowTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  const ctx = cv.getContext('2d');
+  // alphaMap reads the GREEN channel, so fade white->black opaquely, not by alpha
+  const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 64);
+  g.addColorStop(0, 'rgb(255,255,255)');
+  g.addColorStop(0.5, 'rgb(150,150,150)');
+  g.addColorStop(1, 'rgb(0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(cv);
+  return tex;
+}
+
+class CloudShadows {
+  constructor(scene, clouds) {
+    this.clouds = clouds;
+    this.mat = new THREE.MeshBasicMaterial({
+      color: 0x0a141e, transparent: true, opacity: 0,
+      alphaMap: makeShadowTexture(), depthWrite: false
+    });
+    const geo = new THREE.CircleGeometry(1, 22);
+    geo.rotateX(-Math.PI / 2);
+    this.items = [];
+    for (const c of clouds.children) {
+      const m = new THREE.Mesh(geo, this.mat);
+      const span = 46 + Math.random() * 34;              // a cloud is wide, not round
+      m.scale.set(span, 1, span * (0.55 + Math.random() * 0.3));
+      m.renderOrder = 2;
+      m.visible = false;
+      scene.add(m);
+      this.items.push(m);
+    }
+    this.vis = 0;
+  }
+
+  update(dt, dayLight, stormI) {
+    // daytime only; rain already darkens the world, so halve them there
+    const target = Math.max(0, Math.min(1, dayLight)) * 0.21 * (1 - stormI * 0.5);
+    this.vis += (target - this.vis) * Math.min(1, dt * 2);
+    this.mat.opacity = this.vis;
+    const show = this.vis > 0.005;
+    const cs = this.clouds.children;
+    for (let i = 0; i < this.items.length; i++) {
+      const m = this.items[i], c = cs[i];
+      // keep shadows off the void beyond the terrain edge
+      m.visible = show && Math.abs(c.position.x) < 440 && Math.abs(c.position.z) < 440;
+      if (!m.visible) continue;
+      // sit on the ground under the cloud: sample centre + edges, take the highest
+      let gy = -1e9;
+      const r = m.scale.x * 0.55;
+      const cx = c.position.x, cz = c.position.z;
+      const hs = [
+        terrainHeight(cx, cz),
+        terrainHeight(cx + r, cz), terrainHeight(cx - r, cz),
+        terrainHeight(cx, cz + r), terrainHeight(cx, cz - r)
+      ];
+      for (const h of hs) if (h > gy) gy = h;
+      m.position.set(cx, gy + 0.35, cz);
+    }
+  }
+}
