@@ -5012,4 +5012,119 @@ class Waterfall {
       m.sp.position.y = W + 2 + Math.sin(t * 0.17 + m.ph) * 0.5;
     }
   }
+}// ---------- the Steaming Pot: a geothermal pool in the west hills ----------
+// Cold air drinks the vapour, so the steam column is thickest in deep winter
+// and thins to a whisper in summer; it leans east on the prevailing west wind.
+class SteamingPot {
+  constructor(scene, x, z) {
+    this.x = x; this.z = z;
+    this.y = terrainHeight(x, z);
+    this.group = new THREE.Group();
+    this.group.position.set(x, this.y, z);
+    scene.add(this.group);
+
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 128;
+    const c2 = cv.getContext('2d');
+    const grad = c2.createRadialGradient(64, 64, 6, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.55, 'rgba(255,255,255,0.4)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    c2.fillStyle = grad; c2.fillRect(0, 0, 128, 128);
+    const puffTex = new THREE.CanvasTexture(cv);
+
+    // mineral terrace: the bowl slopes, so the pool sits on a low mound that
+    // reads as a stepped crust instead of a disc half-buried in the hillside
+    const mound = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 4.3, 0.7, 24),
+      new THREE.MeshLambertMaterial({ color: 0xcfd8cc }));
+    mound.position.y = -0.05;
+    this.group.add(mound);
+
+    // mineral water: a pale teal heart deepening to a green rim
+    const wcv = document.createElement('canvas');
+    wcv.width = wcv.height = 128;
+    const wc = wcv.getContext('2d');
+    const wg = wc.createRadialGradient(64, 64, 4, 64, 64, 64);
+    wg.addColorStop(0, '#d8f4ec');
+    wg.addColorStop(0.45, '#8fd8cc');
+    wg.addColorStop(1, '#5aa89e');
+    wc.fillStyle = wg; wc.fillRect(0, 0, 128, 128);
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(2.7, 28),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(wcv), transparent: true, opacity: 0.95 }));
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = 0.32;
+    this.group.add(pool);
+    this.poolMat = pool.material;
+
+    // pale mineral crust around the water
+    const crust = new THREE.Mesh(new THREE.RingGeometry(2.7, 3.3, 28),
+      new THREE.MeshLambertMaterial({ color: 0xdfe6da, transparent: true, opacity: 0.9 }));
+    crust.rotation.x = -Math.PI / 2;
+    crust.position.y = 0.3;
+    this.group.add(crust);
+
+    // rim stones, two taller on the north side so the pool catches the eye from the trail
+    const rockMat = new THREE.MeshLambertMaterial({ color: 0x8a8478 });
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.3;
+      const r = 3.1 + Math.sin(i * 2.7) * 0.3;
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32 + (i % 3) * 0.1, 0), rockMat);
+      m.position.set(Math.cos(a) * r, 0.36, Math.sin(a) * r);
+      m.rotation.set(i, i * 2, i * 0.5);
+      this.group.add(m);
+    }
+    for (const [sx, sz, s] of [[-1.5, -3.4, 0.8], [2.2, -3.0, 0.6]]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(s, s * 2.2, s), rockMat);
+      m.position.set(sx, s * 1.0 + 0.25, sz);
+      m.rotation.y = sx;
+      this.group.add(m);
+    }
+
+    // the steam column: twelve puffs on slow loops, each fading in and out
+    this.steam = [];
+    for (let i = 0; i < 12; i++) {
+      const mat = new THREE.SpriteMaterial({ map: puffTex, transparent: true, opacity: 0, depthWrite: false, color: 0xeef4f0, fog: true });
+      const s = new THREE.Sprite(mat);
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * 2.2;
+      s.position.set(Math.cos(a) * r, 0.5, Math.sin(a) * r);
+      this.group.add(s);
+      // staggered starts keep the column continuous instead of clumping into puffs
+      this.steam.push({ s, mat, rise: (i / 12 + Math.random() * 0.06) % 1, speed: 0.16 + Math.random() * 0.12, ox: Math.cos(a) * r, oz: Math.sin(a) * r, sway: Math.random() * 6.28 });
+    }
+
+    // a soft glow over the water at night so the pool reads from the trail
+    this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xbfeee2, fog: false }));
+    this.glow.scale.set(7, 4.5, 1);
+    this.glow.position.y = 1.6;
+    this.group.add(this.glow);
+
+    this.intensity = 0.5;
+    this.puff = 0;
+    this.soaks = 0;
+    this.met = false;
+  }
+
+  update(dt, nightFactor, snowMix, t) {
+    this.puff = Math.max(0, this.puff - dt * 0.5);
+    // cold air drinks the vapour: the column thickens with the frost and the night
+    const target = Math.min(1.5, 0.42 + snowMix * 0.75 + nightFactor * 0.12 + this.puff);
+    this.intensity += (target - this.intensity) * Math.min(1, dt * 0.8);
+    for (const p of this.steam) {
+      p.rise += dt * p.speed * (0.7 + this.intensity * 0.5);
+      if (p.rise > 1) {
+        p.rise -= 1;
+        p.ox = (Math.random() - 0.5) * 4.4;
+        p.oz = (Math.random() - 0.5) * 4.4;
+      }
+      const h = p.rise * 4.6;
+      p.s.position.set(p.ox + Math.sin(t * 0.5 + p.sway) * 0.5 + h * 0.22, 0.5 + h, p.oz + Math.cos(t * 0.4 + p.sway) * 0.3);
+      const sc = 1.6 + p.rise * 4.2;
+      p.s.scale.set(sc, sc, 1);
+      p.mat.opacity = Math.sin(Math.PI * p.rise) * 0.24 * this.intensity;
+    }
+    this.glow.material.opacity = nightFactor * 0.22 + snowMix * 0.05;
+  }
+
+  burst() { this.puff = 1; this.soaks++; }
 }
