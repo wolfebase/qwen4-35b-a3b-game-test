@@ -635,6 +635,7 @@
   const hideout = buildHideout(scene);
   const camp = buildWaysideCamp(scene);
   const shrine = buildWayshrine(scene, -60, 100);
+  const lanternFest = buildLanternFestival(scene);
   const audio = new GameAudio();
 
   // ---------- achievements ----------
@@ -939,6 +940,8 @@
       const cb = state.onDialogueEnd;
       state.onDialogueEnd = null;
       if (cb) cb();
+      // a V pressed mid-conversation finally lands now (re-queues itself if the cb opened another talk)
+      if (pendingWolfToggle) { pendingWolfToggle = false; toggleWolfMode(); }
       return;
     }
     fullText = String(state.dialogueQueue.shift() || '');
@@ -1511,6 +1514,84 @@
     unlockAch('pathwalker');
   }
 
+  // ---------- The Lantern Festival: release lanterns into the night sky ----------
+  const floatingLanterns = [];   // {group, light, body, halo, hasLight, vy, sway, phase}
+  let lanternsTonight = 0;
+  let ambientLanternTimer = 8;
+  const WISH_LINES = [
+    'You whisper a wish and let go. The wind takes it seriously.',
+    'Your lantern climbs past the stars it was named after. Someone, up there, reads it.',
+    'Up goes the light. Somewhere in the dark, something reads your wish and nods.',
+    'The lantern wavers, catches a thermals breath of wind, and keeps rising. So do you, a little.'
+  ];
+
+  function spawnLantern(x, z, hasLight) {
+    const g = new THREE.Group();
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0xffd9a0, emissive: 0xff9940, emissiveIntensity: 1.5, transparent: true, opacity: 0.96 });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 0.48, 6), bodyMat);
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.66, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffaa50, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending }));
+    g.add(body, halo);
+    let light = null;
+    if (hasLight) {
+      light = new THREE.PointLight(0xffaa50, 1.5, 26);
+      g.add(light);
+    }
+    const y = terrainHeight(x, z) + 1.2;
+    g.position.set(x, y, z);
+    scene.add(g);
+    floatingLanterns.push({ group: g, light, bodyMat, halo, hasLight, vy: 2.1 + Math.random() * 0.7, sway: 0.4 + Math.random() * 0.5, phase: Math.random() * 10, born: performance.now() * 0.001 });
+  }
+
+  function updateLanterns(dt, t) {
+    for (let i = floatingLanterns.length - 1; i >= 0; i--) {
+      const L = floatingLanterns[i];
+      L.group.position.y += L.vy * dt;
+      L.group.position.x += Math.sin(t * 0.7 + L.phase) * L.sway * dt;
+      L.group.position.z += Math.cos(t * 0.5 + L.phase * 1.3) * L.sway * dt;
+      // fade out as it climbs past the low clouds
+      const h = L.group.position.y;
+      if (h > 95) {
+        const fade = Math.max(0, 1 - (h - 95) / 35);
+        L.bodyMat.opacity = 0.96 * fade;
+        L.halo.material.opacity = 0.28 * fade;
+        if (L.light) L.light.intensity = 1.5 * fade;
+      }
+      if (h > 132) {
+        scene.remove(L.group);
+        floatingLanterns.splice(i, 1);
+      }
+    }
+    // ambient festival lanterns: the village keeps releasing its own while you watch
+    if (nightFactor > 0.5) {
+      ambientLanternTimer -= dt;
+      if (ambientLanternTimer <= 0) {
+        ambientLanternTimer = 16 + Math.random() * 20;
+        const ambientCount = floatingLanterns.filter(L => !L.hasLight).length;
+        if (ambientCount < 2) {
+          const a = Math.random() * Math.PI * 2;
+          spawnLantern(lanternFest.x + Math.cos(a) * 6, lanternFest.z + Math.sin(a) * 6, false);
+        }
+      }
+    }
+    // per-night counter resets when night lifts
+    if (nightFactor < 0.25 && lanternsTonight > 0) lanternsTonight = 0;
+  }
+
+  function releaseLantern() {
+    const playerLanterns = floatingLanterns.filter(L => L.hasLight).length;
+    if (playerLanterns >= 3) {
+      showToast('Three lanterns of yours are already climbing. Give them a moment.', 3000);
+      return;
+    }
+    const p = active().pos;
+    spawnLantern(p.x, p.z, true);
+    lanternsTonight++;
+    audio.chime();
+    showToast(WISH_LINES[Math.floor(Math.random() * WISH_LINES.length)], 4500);
+    if (lanternsTonight >= 3) unlockAch('athousandlights');
+  }
+
   // ---------- Fen the Trapper: the pelt economy ----------
   const PELT_PRICE = 12;   // coin per pelt
   let trapperSales = 0;
@@ -1640,6 +1721,8 @@
       campRest();
     } else if (t.kind === 'shrine') {
       shrineOffering();
+    } else if (t.kind === 'lantern') {
+      releaseLantern();
     } else if (t.kind === 'bell') {
       bellTower.ringT = 3;
       audio.bell();
@@ -1681,6 +1764,10 @@
       if (dca < 8 && camp.discovered) { bestD = dca; best = { kind: 'camp' }; }
       const dsh = active().distanceTo(shrine.x, shrine.z);
       if (dsh < 6) { bestD = dsh; best = { kind: 'shrine' }; }
+      if (nightFactor > 0.45) {
+        const dln = active().distanceTo(lanternFest.x, lanternFest.z);
+        if (dln < 15 && dln < bestD) { bestD = dln; best = { kind: 'lantern' }; }
+      }
     }
 
     state.interactTarget = best;
@@ -1698,6 +1785,7 @@
         best.kind === 'hideout' ? 'Press E to visit the hideout (stash coin & pelts)' :
         best.kind === 'camp' ? 'Press E to rest by the fire · F — fast travel between camps' :
         best.kind === 'shrine' ? 'Press E to leave an offering at the wayshrine' :
+        best.kind === 'lantern' ? 'Press E to release a lantern into the night sky' :
         'Press E to pay respects';
     } else {
       promptEl.classList.add('hidden');
@@ -1768,8 +1856,9 @@
   let wolfTamed = false;
   try { wolfTamed = localStorage.getItem('longRideHome.wolf') === '1'; } catch (e) {}
 
+  let pendingWolfToggle = false;   // V pressed mid-conversation: don't drop it, run it when the talk ends
   function toggleWolfMode() {
-    if (!dialogueEl.classList.contains('hidden')) return;   // not mid-conversation
+    if (!dialogueEl.classList.contains('hidden')) { pendingWolfToggle = true; return; }
     if (!wolfTamed) {
       // first time: the grey wolf at the village gate decides to follow you
       wolfTamed = true;
@@ -2211,7 +2300,12 @@
         shrine.light.intensity = 0.8 + Math.sin(t * 2.1) * 0.2;
         if (shrine.coinGlow.material.opacity > 0) shrine.coinGlow.material.opacity = 0.6 + Math.sin(t * 3) * 0.2;
       }
+      // the lantern festival strings: paper lanterns wake at dusk and breathe through the night
+      for (const L of lanternFest.lanternMats) {
+        L.mat.emissiveIntensity = 0.15 + nightFactor * (1.1 + Math.sin(t * 2.4 + L.phase) * 0.25);
+      }
     }
+    updateLanterns(dt, t);
     updateGlowShrooms(glowShrooms, dt, nightFactor);
     updateBellTower(bellTower, dt);
     dragonflies.update(dt, dn.dayLight);

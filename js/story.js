@@ -208,7 +208,8 @@ const ACHIEVEMENTS = [
   { id: 'eagleseye',     name: "The Eagle's Road",  desc: 'Ride beneath the golden eagle’s circuit and watch it bank away.' },
   { id: 'wayshrine',     name: 'The Stone Remembers', desc: 'Find the Wayshrine on the hill between the village and the Wolfwood.' },
   { id: 'cometwatch',    name: "The Night's Visitor", desc: 'Watch a comet cross the sky on a clear night.' },
-  { id: 'glowfield',     name: 'The Meadow Breathes', desc: 'Ride through the glowing mushroom field of the Wolfwood after dark.' }
+  { id: 'glowfield',     name: 'The Meadow Breathes', desc: 'Ride through the glowing mushroom field of the Wolfwood after dark.' },
+  { id: 'athousandlights', name: 'A Thousand Lights', desc: 'Release three lanterns into the night sky in a single night.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

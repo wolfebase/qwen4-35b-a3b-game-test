@@ -2,6 +2,11 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-05 (lantern tick)
+
+**Fixed:**
+- ~~V pressed mid-conversation was silently dropped~~ — `toggleWolfMode` now sets `pendingWolfToggle` when a dialogue is open, and `nextLine` consumes it the moment the talk ends (re-queuing itself if the callback opened another dialogue). The press can no longer be eaten.
+
 ## 2026-12-05 (hideout tick)
 
 **Fixed:**
@@ -20,6 +25,6 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 - Stats panel shows Pelts + Coin rows; journal/map/stats panels open and close cleanly; wanted HUD hidden at 0 stars.
 
 **Open (non-critical):**
-- Wolf-mode toggle parity in headless tests is finicky (V presses sometimes eaten by an open dialogue) — real players won't hit this, but a future tick could make V queue instead of drop when a dialogue is open.
+- ~~Wolf-mode toggle parity~~ — fixed in the lantern tick: V now queues during dialogue and lands when the talk ends (see top section).
 - The ford reads as a subtle dip from high camera angles; the water sheet is only 0.6 m deep so it's visually quiet. Could add splash particles at the hooves when crossing (nice-to-have).
 - Spring hollow floor sits well below the waterline but has no water mesh except the small pool — intentional (it's a dry bowl with a glowing pool), no action needed.

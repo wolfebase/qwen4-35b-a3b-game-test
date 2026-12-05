@@ -1858,3 +1858,62 @@ function buildWayshrine(scene, x, z) {
   scene.add(group);
   return { group, x, z, y: h, coinGlow, rune, light, blessed: false, blessedAt: 0 };
 }
+
+// ---------- The Lantern Festival: strings of paper lanterns around the village green ----------
+function buildLanternFestival(scene) {
+  const cx = 10, cz = 305, R = 12;
+  const group = new THREE.Group();
+  const woodMat = new THREE.MeshLambertMaterial({ color: 0x5a4230 });
+  const stringMat = new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.8 });
+  const lanternMats = [];   // one material per hanging lantern so they can flicker together-but-not
+  const nPosts = 8;
+  const postTops = [];
+
+  for (let i = 0; i < nPosts; i++) {
+    const a = (i / nPosts) * Math.PI * 2;
+    const px = cx + Math.cos(a) * R, pz = cz + Math.sin(a) * R;
+    const ph = terrainHeight(px, pz);
+    // post
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 3.6, 5), woodMat);
+    post.position.set(px, ph + 1.8, pz);
+    group.add(post);
+    // little cap
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.3, 5), woodMat);
+    cap.position.set(px, ph + 3.7, pz);
+    group.add(cap);
+    postTops.push(new THREE.Vector3(px, ph + 3.4, pz));
+  }
+
+  // strings between neighboring posts, with a catenary sag and small lanterns hanging
+  for (let i = 0; i < nPosts; i++) {
+    const a = postTops[i], b = postTops[(i + 1) % nPosts];
+    const sag = 0.9;
+    const pts = [];
+    const segs = 8;
+    for (let s = 0; s <= segs; s++) {
+      const t = s / segs;
+      const x = a.x + (b.x - a.x) * t;
+      const z = a.z + (b.z - a.z) * t;
+      const y = a.y + (b.y - a.y) * t - Math.sin(t * Math.PI) * sag;
+      pts.push(new THREE.Vector3(x, y, z));
+    }
+    const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+    group.add(new THREE.Line(lineGeo, stringMat));
+    // hang 3 lanterns along each string
+    for (let l = 1; l <= 3; l++) {
+      const t = l / 4;
+      const x = a.x + (b.x - a.x) * t;
+      const z = a.z + (b.z - a.z) * t;
+      const y = a.y + (b.y - a.y) * t - Math.sin(t * Math.PI) * sag - 0.28;
+      const mat = new THREE.MeshLambertMaterial({ color: 0xffd9a0, emissive: 0xff9940, emissiveIntensity: 0.3, transparent: true, opacity: 0.95 });
+      const lan = new THREE.Mesh(new THREE.SphereGeometry(0.16, 7, 6), mat);
+      lan.scale.y = 1.25;
+      lan.position.set(x, y, z);
+      group.add(lan);
+      lanternMats.push({ mat, phase: Math.random() * 10 });
+    }
+  }
+
+  scene.add(group);
+  return { group, x: cx, z: cz, lanternMats };
+}
