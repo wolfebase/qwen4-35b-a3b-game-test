@@ -3739,7 +3739,7 @@ class Puddles {
 
 // ---------- Canopy Drips: after the rain stops, water keeps falling from the treetops ----------
 class CanopyDrips {
-  constructor(scene, swayList, ripples, count = 70) {
+  constructor(scene, swayList, ripples, count = 70, eaveSpots = []) {
     this.ripples = ripples;
     this.spots = [];
     for (const e of swayList) {
@@ -3747,6 +3747,8 @@ class CanopyDrips {
       const s = e.m.scale.x;
       this.spots.push({ x: p.x, y: p.y - 4.2 * s, z: p.z, r: 3.0 * s });
     }
+    // village eaves: rain keeps dripping off the roof edges too
+    for (const e of eaveSpots) this.spots.push({ x: e.x, y: e.y, z: e.z, r: 0.7 });
     this.count = count;
     this.pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) this.pos[i * 3 + 1] = -9999;
@@ -4108,6 +4110,8 @@ class RiverReeds {
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false; // geometry bounds are one blade at the origin
     this.blades = [];
+    this.baseCols = [];
+    this.frost = 0;
     const cA = new THREE.Color(0x3f6a34), cB = new THREE.Color(0x8aa04a), c = new THREE.Color();
     let n = 0;
     let tries = 0;
@@ -4137,6 +4141,7 @@ class RiverReeds {
         });
         c.copy(cA).lerp(cB, Math.random());
         this.mesh.setColorAt(n, c);
+        this.baseCols.push(c.clone());
       }
     }
     this.count = n;
@@ -4186,5 +4191,16 @@ class RiverReeds {
       this.headMesh.setMatrixAt(k, this.dummy.matrix);
     }
     this.headMesh.instanceMatrix.needsUpdate = true;
+  }
+  // frost: instance colours drift toward white as snow sets in
+  setFrost(mix) {
+    if (Math.abs(mix - this.frost) < 0.05) return;
+    this.frost = mix;
+    const c = new THREE.Color(), w = new THREE.Color(0xf2f6fa);
+    for (let i = 0; i < this.count; i++) {
+      c.copy(this.baseCols[i]).lerp(w, mix * 0.75);
+      this.mesh.setColorAt(i, c);
+    }
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 }

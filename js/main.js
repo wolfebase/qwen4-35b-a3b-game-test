@@ -616,7 +616,11 @@
   const otters = new RiverOtter(scene, 3, ripplePool);
   const rainRings = new RainRings(scene);
   const puddles = new Puddles(scene);
-  const canopyDrips = new CanopyDrips(scene, trees.swayList, ripplePool);
+  const canopyDrips = new CanopyDrips(scene, trees.swayList, ripplePool, 70,
+    CHIMNEY_SPOTS.map(cs => {
+      const a = Math.random() * Math.PI * 2;
+      return { x: cs.x + Math.cos(a) * 2.2, z: cs.z + Math.sin(a) * 2.2, y: cs.y - 2.6 };
+    }));
   const moonPath = new RiverMoon(scene);
   const glow = new RiverGlow(scene);
   const reeds = new RiverReeds(scene);
@@ -3520,6 +3524,7 @@
       lastSnowMix = snowMix;
       updateTerrainSnow(terrainMesh, snowMix);
       for (const m of snowRoofMats) m.color.copy(m.userData.baseCol).lerp(SNOW_WHITE, snowMix * 0.85);
+      reeds.setFrost(snowMix);
     }
     const snowTarget = weather.type === 'snow' ? weather.intensity * 0.95 : 0;
     snowMat.opacity += (snowTarget - snowMat.opacity) * Math.min(1, dt * 0.6);
