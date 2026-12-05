@@ -2121,3 +2121,35 @@ function buildEldestTree(scene, x, z) {
   scene.add(group);
   return { group, x, z, y: h, light, emberMat, swarm, swarmMat, swarmSeeds: seeds, swarmPos: fpos, discovered: false };
 }
+
+// ---------- Distant peaks: the snowline that rings the whole world ----------
+// Rendered without scene fog and hand-tinted toward the horizon-haze color every
+// frame, so they sit behind the fog line: pale blue by day, rose-gold at dusk,
+// pale silhouettes by night. Two rings (far/tall + mid/lower) for layered depth.
+function buildDistantPeaks(scene) {
+  const ring = (count, rMin, rMax, hMin, hMax, baseY, rockMat, snowMat) => {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.16;
+      const r = rMin + Math.random() * (rMax - rMin);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const h = hMin + Math.random() * (hMax - hMin);
+      const rad = h * (0.55 + Math.random() * 0.35);
+      const body = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 6, 1), rockMat);
+      body.position.set(x, baseY + h / 2, z);
+      body.rotation.y = Math.random() * Math.PI;
+      scene.add(body);
+      const capH = h * 0.34;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(rad * 0.34 * 1.08, capH, 6, 1), snowMat);
+      cap.position.set(x, baseY + h - capH / 2 + 0.4, z);
+      cap.rotation.y = body.rotation.y;
+      scene.add(cap);
+    }
+  };
+  const farRock = new THREE.MeshLambertMaterial({ color: 0x8a94a4, fog: false });
+  const farSnow = new THREE.MeshLambertMaterial({ color: 0xdfe6ee, fog: false });
+  const midRock = new THREE.MeshLambertMaterial({ color: 0x76808e, fog: false });
+  const midSnow = new THREE.MeshLambertMaterial({ color: 0xd6dee8, fog: false });
+  ring(24, 940, 1060, 160, 320, -30, farRock, farSnow);   // far ring: tall, deeply hazed
+  ring(16, 720, 850, 90, 190, -18, midRock, midSnow);     // mid ring: lower, darker, nearer
+  return { farRock, farSnow, midRock, midSnow };
+}

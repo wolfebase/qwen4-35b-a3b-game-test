@@ -651,6 +651,11 @@
   const skyMirror = buildSkyMirror(scene, -240, -10);
   const fallenStar = buildFallenStar(scene, -160, -250);
   const eldest = buildEldestTree(scene, -215, 150);
+  const peaks = buildDistantPeaks(scene);
+  // horizon-haze palette for the distant peaks (tinted per-frame behind the fog line)
+  const PEAK_DAY = new THREE.Color(0xc8d8e4), PEAK_DUSK = new THREE.Color(0xe8935a), PEAK_NIGHT = new THREE.Color(0x151d33);
+  const PEAK_ROCK = new THREE.Color(0x5a6472), PEAK_SNOW = new THREE.Color(0xeef2f8);
+  const _peakHaze = new THREE.Color();
   const audio = new GameAudio();
 
   // ---------- achievements ----------
@@ -2397,6 +2402,12 @@
     const dn = dayNight.update(dt);
     nightFactor = dn.nightFactor;
     lastDayLight = dn.dayLight;
+    // distant peaks sit behind the fog line: tint them toward the current horizon haze
+    _peakHaze.copy(PEAK_NIGHT).lerp(PEAK_DAY, lastDayLight).lerp(PEAK_DUSK, dn.duskFactor * 0.55);
+    peaks.farRock.color.copy(_peakHaze).lerp(PEAK_ROCK, 0.16);
+    peaks.farSnow.color.copy(_peakHaze).lerp(PEAK_SNOW, 0.34);
+    peaks.midRock.color.copy(_peakHaze).lerp(PEAK_ROCK, 0.38);
+    peaks.midSnow.color.copy(_peakHaze).lerp(PEAK_SNOW, 0.58);
     weather.update(dt, active().pos);
     birds.update(dt, nightFactor, active().pos);
     eagle.update(dt, nightFactor, active().pos, active().speed);
@@ -2884,5 +2895,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, horse, audio, fish, stats, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, horse, audio, fish, stats, forceComet: () => comet.launch() };
 })();
