@@ -31,6 +31,14 @@
   const rider = new HorseController(horse);
   rider.pos.set(0, terrainHeight(0, 320), 320);
 
+  // ---------- wolf: the second mount. V becomes the beast. ----------
+  const wolf = buildWolf(scene);
+  const wolfCtl = new WolfController(wolf);
+  wolfCtl.pos.copy(rider.pos);
+  let wolfMode = false;
+  // whichever mount is active right now — everything player-facing reads this
+  function active() { return wolfMode ? wolfCtl : rider; }
+
   // ---------- NPCs ----------
   function makeNPC(x, z, color) {
     const g = new THREE.Group();
@@ -740,6 +748,9 @@
     if (e.code === 'KeyT' && state.mode !== 'title') toggleStats();
     if (e.code === 'KeyB' && state.mode !== 'title') { audio.whinny(); horseShakeT = 1.2; }
     if (e.code === 'KeyN' && state.mode !== 'title') cycleTimeFlow();
+    if (e.code === 'KeyV' && state.mode !== 'title') toggleWolfMode();
+    if (e.code === 'KeyH' && state.mode !== 'title') doHowl();
+    if (e.code === 'Space' && state.mode !== 'title' && wolfMode) tryWolfPounce();
     if (e.code === 'KeyF' && photoMode) { pendingCapture = true; }
     if (e.code === 'KeyG' && state.mode !== 'title') toggleGallery();
     if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
@@ -784,16 +795,18 @@
   );
   function updateCamera(dt) {
     const mode = CAM_MODES[camMode];
-    const h = rider.heading + camYawOffset;
+    const pl = active();   // camera follows whichever mount is active
+    const h = pl.heading + camYawOffset;
     let dist, height, lookAhead;
     if (mode === 'chase')      { dist = 11; height = 5.5; lookAhead = 6; }
     else if (mode === 'close') { dist = 6.5; height = 3.2; lookAhead = 4; }
     else                       { dist = 16; height = 9; lookAhead = 8; }
+    if (wolfMode) { dist *= 0.8; height *= 0.75; }   // the wolf is lower — tighten the rig
 
     const behind = new THREE.Vector3(
-      rider.pos.x - Math.sin(h) * dist,
+      pl.pos.x - Math.sin(h) * dist,
       0,
-      rider.pos.z - Math.cos(h) * dist
+      pl.pos.z - Math.cos(h) * dist
     );
     behind.y = terrainHeight(behind.x, behind.z) + height;
 
@@ -801,14 +814,14 @@
     camera.position.copy(camTarget);
 
     const look = new THREE.Vector3(
-      rider.pos.x + Math.sin(rider.heading) * lookAhead,
-      rider.pos.y + 2.5,
-      rider.pos.z + Math.cos(rider.heading) * lookAhead
+      pl.pos.x + Math.sin(pl.heading) * lookAhead,
+      pl.pos.y + (wolfMode ? 1.6 : 2.5),
+      pl.pos.z + Math.cos(pl.heading) * lookAhead
     );
     camera.lookAt(look);
 
     // subtle camera shake at full gallop for a sense of speed
-    const sp = Math.abs(rider.speed);
+    const sp = Math.abs(pl.speed);
     if (sp > 20) {
       const shake = (sp - 20) / 8 * 0.06;
       const t = performance.now() * 0.001;
@@ -1165,23 +1178,23 @@
 
     if (state.mode === 'story' || state.mode === 'freeroam') {
       for (const [id, npc] of Object.entries(npcs)) {
-        const d = rider.distanceTo(npc.x, npc.z);
+        const d = active().distanceTo(npc.x, npc.z);
         if (d < bestD) { bestD = d; best = { kind: 'npc', id, name: NPC_NAMES[id] || id }; }
       }
-      const dm = rider.distanceTo(marker.x, marker.z);
+      const dm = active().distanceTo(marker.x, marker.z);
       if (dm < bestD) { bestD = dm; best = { kind: 'marker' }; }
-      const ds = rider.distanceTo(STABLE.x, STABLE.z);
+      const ds = active().distanceTo(STABLE.x, STABLE.z);
       if (ds < bestD + 3) { bestD = ds; best = { kind: 'stable' }; }
-      const db = rider.distanceTo(bellTower.x, bellTower.z);
+      const db = active().distanceTo(bellTower.x, bellTower.z);
       if (db < bestD + 2) { bestD = db; best = { kind: 'bell' }; }
-      const df = rider.distanceTo(FISH_SPOT.x, FISH_SPOT.z);
+      const df = active().distanceTo(FISH_SPOT.x, FISH_SPOT.z);
       if (df < 14 && !fish.active) { bestD = df; best = { kind: 'fish' }; }
       for (let i = 0; i < campsys.fires.length; i++) {
         const f = campsys.fires[i];
-        const dc = rider.distanceTo(f.x, f.z);
+        const dc = active().distanceTo(f.x, f.z);
         if (dc < 6) { bestD = dc; best = { kind: 'campfire', idx: i }; }
       }
-      const dst = rider.distanceTo(stoneCircle.x, stoneCircle.z);
+      const dst = active().distanceTo(stoneCircle.x, stoneCircle.z);
       if (dst < 8) { bestD = dst; best = { kind: 'stones' }; }
     }
 
@@ -1257,9 +1270,117 @@
 
   function respawnOnNearestRoad() {
     // nudge toward village center if stuck off-map or in water
-    rider.pos.set(0, terrainHeight(0, 300) + 1, 300);
-    camTarget.copy(rider.pos);
+    const pl = active();
+    pl.pos.set(0, terrainHeight(0, 300) + 1, 300);
+    camTarget.copy(pl.pos);
     showToast('Back to the village.');
+  }
+
+  // ---------- the wolf mount: V toggles, H howls, SPACE pounces ----------
+  let wolfTamed = false;
+  try { wolfTamed = localStorage.getItem('longRideHome.wolf') === '1'; } catch (e) {}
+
+  function toggleWolfMode() {
+    if (!dialogueEl.classList.contains('hidden')) return;   // not mid-conversation
+    if (!wolfTamed) {
+      // first time: the grey wolf at the village gate decides to follow you
+      wolfTamed = true;
+      try { localStorage.setItem('longRideHome.wolf', '1'); } catch (e) {}
+      showToast('A great grey wolf steps out of the pines and shakes itself off. It is yours now. (V — become the wolf · H — howl)', 7000);
+      audio.howl();
+      wolfCtl.howlT = 2.2;
+      return;
+    }
+    wolfMode = !wolfMode;
+    if (wolfMode) {
+      // swap places: the wolf takes the spot you were riding
+      wolfCtl.pos.copy(rider.pos);
+      wolfCtl.heading = rider.heading;
+      wolfCtl.speed = rider.speed;
+      horse.group.visible = false;
+      wolf.group.visible = true;
+      showToast('You are the wolf. (SPACE — pounce · H — howl · V — back to Bramble)', 4000);
+      unlockAch('wolfbrother');
+    } else {
+      rider.pos.copy(wolfCtl.pos);
+      rider.heading = wolfCtl.heading;
+      rider.speed = wolfCtl.speed;
+      wolf.group.visible = false;
+      horse.group.visible = true;
+      showToast('Bramble is waiting. You are yourself again.');
+    }
+  }
+
+  function doHowl() {
+    if (wolfMode) {
+      if (wolfCtl.howl()) {
+        audio.howl();
+        // the howl clears the air: small animals bolt, and at night foxes come to listen
+        scareSmallAnimals(wolfCtl.pos, 30);
+      }
+    } else {
+      showToast('Only the wolf can call the night. (Press V first.)', 2500);
+    }
+  }
+
+  function tryWolfPounce() {
+    if (!wolfMode) return;
+    if (wolfCtl.tryPounce()) {
+      audio.hoof(true);   // a scrabble of paws stands in for the lunge sound
+      particles.burst(
+        new THREE.Vector3(wolfCtl.pos.x, wolfCtl.pos.y + 0.4, wolfCtl.pos.z),
+        0x9a8a72, 14, 5, 0.6, 0.4);   // dirt kicks up
+      // pouncing near small game catches it — pelts for the trapper later
+      checkPounceCatch();
+    }
+  }
+
+  // keep checking while a pounce is live — prey flees out of the initial radius
+  function updatePounceGrace(dt) {
+    if (wolfMode && wolfCtl.pounceT > 0) checkPounceCatch();
+  }
+
+  function scareSmallAnimals(pos, radius) {
+    let scared = 0;
+    for (const d of deerList) {
+      const dd = Math.hypot(d.group.position.x - pos.x, d.group.position.z - pos.z);
+      if (dd < radius && d.state !== 'flee') {
+        d.state = 'flee';
+        d.timer = 4 + Math.random() * 2;
+        d.fleeDir = Math.atan2(d.group.position.x - pos.x, d.group.position.z - pos.z);
+        scared++;
+      }
+    }
+    for (const r of rabbitList) {
+      const rr = Math.hypot(r.group.position.x - pos.x, r.group.position.z - pos.z);
+      if (rr < radius * 0.7) { r.state = 'flee'; r.timer = 3; scared++; }
+    }
+    return scared;
+  }
+
+  let huntNightCount = 0;   // hares taken this night (for The Pack Hunts)
+
+  function checkPounceCatch() {
+    // a pounce within 4 m of a rabbit takes it (storybook — the wolf "herits" it).
+    // Called once at pounce start, but prey keeps running — give it a few frames
+    // of grace by also checking each frame while the pounce is live.
+    for (const r of rabbitList) {
+      if (r.caught) continue;
+      const dd = Math.hypot(r.group.position.x - wolfCtl.pos.x, r.group.position.z - wolfCtl.pos.z);
+      if (dd < 4 && Math.abs(wolfCtl.speed) > 5) {
+        r.caught = true;
+        r.group.visible = false;
+        stats.pelts = (stats.pelts || 0) + 1;
+        saveStats();
+        showToast('The wolf takes a hare. (' + stats.pelts + ' pelts)', 3500);
+        // the pack hunts achievement: three in one night
+        if (nightFactor > 0.6) {
+          huntNightCount = (huntNightCount || 0) + 1;
+          if (huntNightCount >= 3) unlockAch('packhunting');
+        }
+        break;
+      }
+    }
   }
 
   // ---------- minimap ----------
@@ -1303,10 +1424,10 @@
       mmCtx.beginPath(); mmCtx.arc(px, py, 3.5, 0, Math.PI * 2); mmCtx.fill();
     }
     // player arrow
-    const px = cx + rider.pos.x * MM_SCALE, py = cy + rider.pos.z * MM_SCALE;
+    const px = cx + active().pos.x * MM_SCALE, py = cy + active().pos.z * MM_SCALE;
     mmCtx.save();
     mmCtx.translate(px, py);
-    mmCtx.rotate(-rider.heading + Math.PI);
+    mmCtx.rotate(-active().heading + Math.PI);
     mmCtx.fillStyle = '#ffffff';
     mmCtx.beginPath();
     mmCtx.moveTo(0, -5); mmCtx.lineTo(3.5, 4); mmCtx.lineTo(-3.5, 4); mmCtx.closePath();
@@ -1379,7 +1500,7 @@
     state.ambientTimer -= dt;
     if (state.ambientTimer <= 0) {
       state.ambientTimer = 35 + Math.random() * 40;
-      if (dialogueEl.classList.contains('hidden') && Math.abs(rider.speed) > 8) {
+      if (dialogueEl.classList.contains('hidden') && Math.abs(active().speed) > 8) {
         showToast(AMBIENT_LINES[Math.floor(Math.random() * AMBIENT_LINES.length)], 4000);
       }
     }
@@ -1406,7 +1527,7 @@
       if (n.taken) continue;
       n.mesh.position.y = n.baseY + Math.sin(t * 1.5 + n.baseY) * 0.25;
       n.mesh.rotation.y += dt * 0.8;
-      if (rider.distanceTo(n.def.x, n.def.z) < 4) {
+      if (active().distanceTo(n.def.x, n.def.z) < 4) {
         n.taken = true;
         scene.remove(n.mesh);
         notesFound.add(n.def.id);
@@ -1435,24 +1556,24 @@
     if (!shootingStars.active) shootingStars._counted = false;
 
     // deer, sheep, rabbits
-    updateDeer(deerList, dt, rider.pos);
-    updateSheep(sheepList, dt, rider.pos);
-    updateRabbits(rabbitList, dt, rider.pos);
+    updateDeer(deerList, dt, active().pos);
+    updateSheep(sheepList, dt, active().pos);
+    updateRabbits(rabbitList, dt, active().pos);
 
     // windmill blades + fireworks + jump logs
     windmill.hub.rotation.z -= dt * 0.7;
 
     // ride stats accumulation
     if (state.mode !== 'title') {
-      stats.distance += Math.abs(rider.speed) * dt;
-      stats.topSpeed = Math.max(stats.topSpeed, Math.abs(rider.speed));
+      stats.distance += Math.abs(active().speed) * dt;
+      stats.topSpeed = Math.max(stats.topSpeed, Math.abs(active().speed));
       stats.time += dt;
       statAcc += dt;
       if (statAcc > 5) { statAcc = 0; saveStats(); }
     }
     updateFishing(dt);
-    tailFireflies.update(dt, nightFactor, rider.pos, rider.heading, rider.speed);
-    updateDrawbridge(drawbridge, dt, rider.pos);
+    tailFireflies.update(dt, nightFactor, active().pos, active().heading, active().speed);
+    updateDrawbridge(drawbridge, dt, active().pos);
 
     // lighthouse beam sweeps the land at night once the story has lit it
     lighthouseBeam.update(dt, nightFactor, state.beaconLit);
@@ -1466,11 +1587,11 @@
     hazeMat.density += (hazeTarget - hazeMat.density) * Math.min(1, dt * 0.5);
 
     // wind chimes sway with the wind; horse breathes visible puffs in the cold
-    const windStrength = 0.3 + Math.min(1, Math.abs(rider.speed) / 26) * 0.4 + (weather.type === 'rain' || weather.type === 'snow' ? 0.3 : 0);
+    const windStrength = 0.3 + Math.min(1, Math.abs(active().speed) / 26) * 0.4 + (weather.type === 'rain' || weather.type === 'snow' ? 0.3 : 0);
     updateWindChimes(windChimes, dt, windStrength);
     const cold = weather.type === 'snow' ? weather.intensity : 0;
     breathAcc += dt;
-    if (cold > 0.1 && breathAcc > 1.4) { breathAcc = 0; emitBreath(particles, rider.pos, rider.heading, cold); }
+    if (cold > 0.1 && breathAcc > 1.4) { breathAcc = 0; emitBreath(particles, active().pos, active().heading, cold); }
 
     // night crickets + evening birds hand off at dusk; stone circle glow
     const isNight = nightFactor > 0.55;
@@ -1490,16 +1611,16 @@
     }
 
     // hoof-sparks when galloping on the rocky cliffs
-    if (Math.abs(rider.speed) > 18 && rider.pos.y > 18 && Math.random() < dt * 20) {
+    if (Math.abs(active().speed) > 18 && active().pos.y > 18 && Math.random() < dt * 20) {
       particles.emit(
-        rider.pos.x + (Math.random() - 0.5), rider.pos.y + 0.2, rider.pos.z + (Math.random() - 0.5),
+        active().pos.x + (Math.random() - 0.5), active().pos.y + 0.2, active().pos.z + (Math.random() - 0.5),
         (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2,
         new THREE.Color(0xffcc80), 0.4, 6);
     }
     fireworks.update(dt);
     let allCleared = true;
     for (const log of jumpLogs) {
-      if (!log.cleared && rider.distanceTo(log.x, log.z) < 5) {
+      if (!log.cleared && active().distanceTo(log.x, log.z) < 5) {
         log.cleared = true;
         particles.burst(new THREE.Vector3(log.x, terrainHeight(log.x, log.z) + 1.5, log.z), SPARK_COLOR, 14, 3, 0.8, 2);
         audio.chime();
@@ -1515,7 +1636,7 @@
     const sunLow = Math.max(0, 1 - lastDayLight / 0.7);
     glints.update(dt, lastDayLight, sunLow * 0.8);
     tracks.update(dt);
-    if (Math.abs(rider.speed) > 2) {
+    if (!wolfMode && Math.abs(rider.speed) > 2) {
       trackAcc += dt;
       const interval = Math.abs(rider.speed) > 16 ? 0.18 : 0.34;
       if (trackAcc >= interval) {
@@ -1537,8 +1658,8 @@
     }
 
     // ----- riding achievements -----
-    if (Math.hypot(rider.pos.x, rider.pos.z - 300) > 45) unlockAch('first_ride');
-    const gallopping = Math.abs(rider.speed) > 20;
+    if (Math.hypot(active().pos.x, active().pos.z - 300) > 45) unlockAch('first_ride');
+    const gallopping = Math.abs(active().speed) > 20;
     if (gallopping) {
       unlockAch('gallop');
       if (weather.type === 'rain') unlockAch('stormrider');
@@ -1548,8 +1669,8 @@
       if (nightFactor > 0.7 && squeeze > 0.93) unlockAch('fullmoon');
     }
     // winter trail: ride a good long way while it snows
-    if (weather.type === 'snow' && weather.intensity > 0.5 && Math.abs(rider.speed) > 2) {
-      snowTrailDist += Math.abs(rider.speed) * dt;
+    if (weather.type === 'snow' && weather.intensity > 0.5 && Math.abs(active().speed) > 2) {
+      snowTrailDist += Math.abs(active().speed) * dt;
       if (snowTrailDist > 120) unlockAch('wintertrail');
     }
 
@@ -1557,13 +1678,13 @@
     const dn = dayNight.update(dt);
     nightFactor = dn.nightFactor;
     lastDayLight = dn.dayLight;
-    weather.update(dt, rider.pos);
-    birds.update(dt, nightFactor, rider.pos);
+    weather.update(dt, active().pos);
+    birds.update(dt, nightFactor, active().pos);
     fireflies.update(dt, nightFactor);
     aurora.update(dt, nightFactor, t);
     shootingStars.update(dt, nightFactor);
     // ----- meteor shower: rare midnight spectacle -----
-    if (meteors.update(dt, nightFactor, rider.pos)) {
+    if (meteors.update(dt, nightFactor, active().pos)) {
       showToast('The sky opens — a shower of falling stars!', 5000);
       unlockAch('starherder');
     }
@@ -1578,14 +1699,14 @@
       // a new strike just began — put the bolt a safe distance from the rider
       const a = Math.random() * Math.PI * 2;
       const d = 180 + Math.random() * 220;
-      bolt.strike(rider.pos.x + Math.cos(a) * d, rider.pos.z + Math.sin(a) * d);
+      bolt.strike(active().pos.x + Math.cos(a) * d, active().pos.z + Math.sin(a) * d);
     }
     bolt.update(dt);
 
     // ----- lanterns: light up at dusk/night, or when you ride close -----
     let allLit = true;
     for (const l of roadLanterns) {
-      const near = rider.distanceTo(l.x, l.z) < 6;
+      const near = active().distanceTo(l.x, l.z) < 6;
       if ((dn.nightFactor > 0.35 || near) && !l.lit) {
         l.lit = true;
         l.glass.material.emissive.setHex(0xffaa55);
@@ -1616,20 +1737,20 @@
       horse._matCoat.emissive.setScalar(wetLevel * 0.06);
     }
     updateDucks(ducks, dt);
-    updateDog(biscuit, dt, rider.pos, nightFactor);
+    updateDog(biscuit, dt, active().pos, nightFactor);
     particles.update(dt);
-    audio.updateHooves(dt, rider.speed, input_gallop_flag);
-    audio.setWind(rider.speed, input_gallop_flag);
+    audio.updateHooves(dt, active().speed, input_gallop_flag);
+    audio.setWind(active().speed, input_gallop_flag);
 
     // hoof dust / rain splashes while moving
-    if (Math.abs(rider.speed) > 3) {
+    if (Math.abs(active().speed) > 3) {
       dustTimer -= dt;
       if (dustTimer <= 0) {
-        dustTimer = Math.abs(rider.speed) > 16 ? 0.05 : 0.14;
+        dustTimer = Math.abs(active().speed) > 16 ? 0.05 : 0.14;
         const back = new THREE.Vector3(
-          rider.pos.x - Math.sin(rider.heading) * 1.4,
-          rider.pos.y + 0.2,
-          rider.pos.z - Math.cos(rider.heading) * 1.4
+          active().pos.x - Math.sin(active().heading) * 1.4,
+          active().pos.y + 0.2,
+          active().pos.z - Math.cos(active().heading) * 1.4
         );
         if (weather.type === 'rain') {
           particles.burst(back, RAIN_SPLASH, 3, 1.6, 0.35, 6);
@@ -1662,15 +1783,15 @@
       }
     }
     if (weather.type === 'rain' || lastDayLight < 0.15) rainbow.fade();
-    rainbow.update(dt, camera, rider.pos, dayNight.time * Math.PI * 2);
+    rainbow.update(dt, camera, active().pos, dayNight.time * Math.PI * 2);
 
     // ----- foxes: out at dawn and dusk -----
     const dawnDusk = Math.max(0, 1 - Math.abs(lastDayLight - 0.45) / 0.35); // peaks around low golden sun
-    foxes.update(dt, t, lastDayLight > 0.1 ? dawnDusk : 0, rider.pos);
-    if (foxes.nearestTo(rider.pos) < 2.2) unlockAch('foxwhisperer');
+    foxes.update(dt, t, lastDayLight > 0.1 ? dawnDusk : 0, active().pos);
+    if (foxes.nearestTo(active().pos) < 2.2) unlockAch('foxwhisperer');
 
     // ----- wishing stones: ride close and the rune wakes -----
-    const foundStone = updateWishingStones(wishStones, dt, rider.pos, 3.5);
+    const foundStone = updateWishingStones(wishStones, dt, active().pos, 3.5);
     if (foundStone) {
       audio.chime();
       particles.burst(new THREE.Vector3(foundStone.group.position.x, foundStone.group.position.y + 1.2, foundStone.group.position.z),
@@ -1688,20 +1809,22 @@
 
   // ---------- HUD updates ----------
   function updateHUD() {
-    const kmh = Math.abs(rider.speed) * 3.6;
+    const kmh = Math.abs(active().speed) * 3.6;
     $('spd').textContent = Math.round(kmh);
-    $('gait').textContent = rider.speed < 0.5 ? 'standing' :
-      (Math.abs(rider.speed) < 8 ? 'walk' : (Math.abs(rider.speed) < 16 ? 'trot' : 'GALLOP'));
+    $('gait').textContent = wolfMode
+      ? (active().speed < 0.5 ? 'sitting' : (Math.abs(active().speed) < 7 ? 'prowl' : (Math.abs(active().speed) < 14 ? 'lope' : 'RUN')))
+      : (rider.speed < 0.5 ? 'standing' :
+      (Math.abs(rider.speed) < 8 ? 'walk' : (Math.abs(rider.speed) < 16 ? 'trot' : 'GALLOP')));
 
     // compass needle points toward current goto, else north-relative heading
     const goto = currentGoto();
     let angle;
     if (goto) {
-      const dx = goto.x - rider.pos.x, dz = goto.z - rider.pos.z;
+      const dx = goto.x - active().pos.x, dz = goto.z - active().pos.z;
       const targetHeading = Math.atan2(dx, dz);
-      angle = (targetHeading - rider.heading) * 180 / Math.PI;
+      angle = (targetHeading - active().heading) * 180 / Math.PI;
     } else {
-      angle = -rider.heading * 180 / Math.PI;
+      angle = -active().heading * 180 / Math.PI;
     }
     $('needle').style.transform = 'translate(-50%, -100%) rotate(' + angle + 'deg)';
   }
@@ -1721,7 +1844,7 @@
       };
 
       // ----- stamina -----
-      if (input.gallop && Math.abs(rider.speed) > 4) {
+      if (!wolfMode && input.gallop && Math.abs(rider.speed) > 4) {
         stamina -= 16 * dt;
         if (stamina <= 0) { stamina = 0; exhausted = true; showToast('Bramble is winded — let her catch her breath.', 2500); }
       } else {
@@ -1734,7 +1857,8 @@
       // freeze movement during dialogue
       if (!dialogueEl.classList.contains('hidden')) { input.forward = 0; input.turn = 0; input.gallop = false; }
 
-      rider.update(dt, input, camera);
+      active().update(dt, input, camera);
+      updatePounceGrace(dt);
       input_gallop_flag = input.gallop;
       updateCamera(dt);
       checkObjectives();
@@ -1758,5 +1882,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, horse, audio, fish, stats };
+  window.__game = { rider, rabbitList, deerList, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, horse, audio, fish, stats };
 })();

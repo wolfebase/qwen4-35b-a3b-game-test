@@ -1266,6 +1266,50 @@ class GameAudio {
     }
   }
 
+  // wolf howl: a long two-part glide — rise, hold with vibrato, fall away
+  howl() {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'sawtooth';
+    // rise 280→520 Hz over 0.5 s, hold, fall to 240 by 2.1 s
+    o.frequency.setValueAtTime(280, t);
+    o.frequency.exponentialRampToValueAtTime(520, t + 0.5);
+    o.frequency.setValueAtTime(520, t + 1.3);
+    o.frequency.exponentialRampToValueAtTime(240, t + 2.1);
+    // vibrato on the sustain
+    const lfo = this.ctx.createOscillator();
+    lfo.type = 'sine'; lfo.frequency.value = 5.5;
+    const lfoG = this.ctx.createGain();
+    lfoG.gain.setValueAtTime(0, t);
+    lfoG.gain.linearRampToValueAtTime(14, t + 0.6);
+    lfoG.gain.setValueAtTime(14, t + 1.3);
+    lfoG.gain.linearRampToValueAtTime(0, t + 2.1);
+    lfo.connect(lfoG); lfoG.connect(o.frequency);
+    // a second voice a fifth up, quieter — the "pack" answer far off
+    const o2 = this.ctx.createOscillator();
+    o2.type = 'sawtooth';
+    o2.frequency.setValueAtTime(420, t + 0.9);
+    o2.frequency.exponentialRampToValueAtTime(780, t + 1.3);
+    o2.frequency.exponentialRampToValueAtTime(360, t + 2.3);
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.8;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.22, t + 0.15);
+    g.gain.setValueAtTime(0.22, t + 1.4);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.3);
+    const g2 = this.ctx.createGain();
+    g2.gain.setValueAtTime(0.0001, t + 0.9);
+    g2.gain.exponentialRampToValueAtTime(0.05, t + 1.2);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + 2.3);
+    o.connect(f); o2.connect(g2); f.connect(g); g2.connect(g);
+    g.connect(this.master);
+    o.start(t); o.stop(t + 2.4);
+    lfo.start(t); lfo.stop(t + 2.2);
+    o2.start(t + 0.9); o2.stop(t + 2.35);
+  }
+
   // pickup chime: two sine blips
   chime() {
     if (!this.enabled) return;

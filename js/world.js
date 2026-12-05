@@ -834,10 +834,22 @@ function buildRabbits(scene, count = 6) {
 
 function updateRabbits(list, dt, riderPos) {
   for (const r of list) {
+    if (r.caught) continue;
     const dist = Math.hypot(r.group.position.x - riderPos.x, r.group.position.z - riderPos.z);
+    // a howl sends them bolting — faster than their normal hop
+    if (r.state === 'flee') {
+      r.timer -= dt;
+      r.dir += (Math.random() - 0.5) * 0.4;
+      r.group.position.x += Math.sin(r.dir) * 6 * dt;
+      r.group.position.z += Math.cos(r.dir) * 6 * dt;
+      r.group.rotation.y = r.dir;
+      r.group.position.y = terrainHeight(r.group.position.x, r.group.position.z);
+      if (r.timer <= 0) { r.state = 'idle'; r.timer = 2 + Math.random() * 3; }
+      continue;
+    }
     if (r.state === 'idle') {
       r.timer -= dt;
-      if (dist < 10) {
+      if (dist < 14) {
         r.state = 'hop';
         r.dir = Math.atan2(r.group.position.x - riderPos.x, r.group.position.z - riderPos.z);
         r.hops = 3 + Math.floor(Math.random() * 3);

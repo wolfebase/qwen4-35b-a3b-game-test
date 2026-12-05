@@ -196,7 +196,9 @@ const ACHIEVEMENTS = [
   { id: 'starherder',    name: 'Star Herder',       desc: 'Ride through a meadow of falling stars at midnight.' },
   { id: 'fullmoon',      name: 'Silver Path',       desc: 'Gallop under a full moon.' },
   { id: 'wintertrail',   name: 'Winter Trail',      desc: 'Leave a trail of hoofprints across fresh snow.' },
-  { id: 'oldfriend',     name: 'A Friend in the Field', desc: 'Find Robin the cartographer at her survey post.' }
+  { id: 'oldfriend',     name: 'A Friend in the Field', desc: 'Find Robin the cartographer at her survey post.' },
+  { id: 'wolfbrother',   name: 'Wolf Brother',          desc: 'Become the grey wolf. (V)' },
+  { id: 'packhunting',   name: 'The Pack Hunts',        desc: 'Take three hares in a single night.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
