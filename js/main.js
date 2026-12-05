@@ -383,6 +383,52 @@
   }
   document.getElementById('hs-cancel').addEventListener('click', () => endHs());
 
+  // ---------- the carried lantern (G) ----------
+  let lanternOn = false;
+  try { lanternOn = localStorage.getItem('longRideHome.lantern') === '1'; } catch (e) {}
+  const lanternGroup = new THREE.Group();
+  const lanternStick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.6, 5), new THREE.MeshLambertMaterial({ color: 0x4a3a28 }));
+  lanternStick.position.y = 0.3;
+  lanternGroup.add(lanternStick);
+  const lanternGlassMat = new THREE.MeshLambertMaterial({ color: 0x554433, emissive: 0xffa050, emissiveIntensity: 0 });
+  const lanternGlass = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.16), lanternGlassMat);
+  lanternGlass.position.y = 0.68;
+  lanternGroup.add(lanternGlass);
+  const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.1, 4), new THREE.MeshLambertMaterial({ color: 0x3a3226 }));
+  lanternCap.position.y = 0.82;
+  lanternGroup.add(lanternCap);
+  const lanternLight = new THREE.PointLight(0xffa050, 0, 15);
+  lanternLight.position.y = 0.68;
+  lanternGroup.add(lanternLight);
+  lanternGroup.visible = false;
+  scene.add(lanternGroup);
+  let lanternToasted = false;
+  function toggleLantern() {
+    lanternOn = !lanternOn;
+    try { localStorage.setItem('longRideHome.lantern', lanternOn ? '1' : '0'); } catch (e) {}
+    if (lanternOn && !lanternToasted) {
+      lanternToasted = true;
+      showToast('The lantern clicks awake. The night keeps its distance.', 3500);
+    }
+  }
+  function updateLantern(dt, t) {
+    const on = lanternOn && !wolfMode;
+    lanternGroup.visible = on;
+    const target = on ? 1.3 : 0;
+    lanternLight.intensity += (target - lanternLight.intensity) * Math.min(1, dt * 6);
+    lanternGlassMat.emissiveIntensity = lanternLight.intensity / 1.3;
+    if (!on) return;
+    const h = active().heading || 0;
+    const spN = Math.min(1, Math.abs(active().speed) / 22);
+    const rx = Math.cos(h), rz = -Math.sin(h);
+    lanternGroup.position.set(
+      active().pos.x + rx * 0.55,
+      active().pos.y + 1.0 + Math.sin(t * 3.1) * 0.04 * (0.3 + spN),
+      active().pos.z + rz * 0.55
+    );
+    lanternGroup.rotation.z = Math.sin(t * 2.6) * 0.08 * (0.3 + spN);
+  }
+
   // ---------- petting the village cat ----------
   const CAT_LINES = [
     'The cat leans into your hand, then pretends it was for warmth.',
@@ -1001,10 +1047,11 @@
     if (e.code === 'KeyV' && state.mode !== 'title') toggleWolfMode();
     if (e.code === 'KeyH' && state.mode !== 'title') doHowl();
     if (e.code === 'Space' && state.mode !== 'title' && wolfMode) tryWolfPounce();
+    if (e.code === 'KeyG' && state.mode !== 'title') toggleLantern();
     if (e.code === 'KeyF' && photoMode) { pendingCapture = true; }
     // F: fast travel — from a camp, or anywhere once the hideout is found (hideout = menu hub)
     if (e.code === 'KeyF' && !photoMode && state.mode !== 'title' && ((state.interactTarget && state.interactTarget.kind === 'camp') || hideout.discovered)) campFastTravel();
-    if (e.code === 'KeyG' && state.mode !== 'title') toggleGallery();
+    if (e.code === 'KeyY' && state.mode !== 'title') toggleGallery();
     if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
@@ -3118,6 +3165,7 @@
     dew.update(dt, dayNight.time, active().pos);
     cat.update(dt, active().pos, t);
     festoon.update(dt, nightFactor, t);
+    updateLantern(dt, t);
     otters.update(dt, active().pos, t);
     for (const o of otters.list) {
       if (!o.justSurfaced) continue;
@@ -3749,5 +3797,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, forceComet: () => comet.launch() };
 })();
