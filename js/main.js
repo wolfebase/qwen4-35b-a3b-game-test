@@ -3150,7 +3150,13 @@
   });
   $('set-weather').addEventListener('change', e => {
     if (e.target.value === 'fog') {
-      // fog is an event, not a weather type — summon the calm, snap the select back
+      // fog is an event, not a weather type — the calm supersedes any standing
+      // rain, snow or blizzard, so clear them first or the roll-in skips silently
+      if (weather.type !== 'none') weather.setType('none');
+      if (blizzard.active > 0) {
+        blizzard.active = 0;
+        weather.setType('none');
+      }
       fogbank.wait = 0.01;
       e.target.value = 'none';
     } else weather.setType(e.target.value);

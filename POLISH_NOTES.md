@@ -2,6 +2,21 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-05 audit (post fog bank / motes & pill fixes)
+
+**Fixed this pass:**
+- ~~Summoning the fog bank from the weather select did nothing while rain, snow or a blizzard stood~~ — the director's roll-in gate wants calm air, so the manual summon skipped silently and the select snapped back to Clear as if it had worked. The select now clears standing weather (and stands a blizzard down) before arming the roll-in. Verified: rain standing + Fog bank selected → weather none and phase 1 within a second.
+
+**Verified healthy this pass:**
+- Story chapter I start-to-finish: intro dialogue → 3/3 lanterns collected (gating holds: the marker won't complete until all three are in) → goto arrival → outro → chapter II opens with its own objective pill ("Find Mara's cabin in the Wolfwood").
+- Save/load: `longRideHome.save.v1` written at each chapter transition; in-place reload → Continue Ride restores chapter, phase and position; the auxiliary `longRideHome.*` keys (ach, stats, discovered, season, horseName in the dump; wishes, stash, sidequest, coat, blanket, mane, lantern written when their events fire) ride along with the save across reloads.
+- Performance: **60.2 FPS** with full night + rain at intensity 1 + an active meteor shower + aurora simultaneously.
+- Panels J/M/T/Y open and close cleanly; photo mode P → capture F puts a downloadable photo in the gallery; minimap disc and objective pill render correctly (pill hidden while empty, populated while an objective lives).
+
+**Open (non-critical):**
+- Resume replays the chapter intro dialogue instead of dropping straight into the objective. Deliberate (re-reads the setup after a break), but a "skip to objective" affordance is worth considering if it ever feels tedious.
+- Harness notes, not game bugs: synthetic KeyboardEvents must carry `code` (handlers read `e.code`, not `e.key`); a fresh `open` is a new browser profile, so localStorage does not survive across opens — reload in place when testing saves.
+
 ## 2026-12-05 (motes tick)
 
 **Fixed:**
