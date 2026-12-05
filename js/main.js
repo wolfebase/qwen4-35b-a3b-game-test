@@ -1631,6 +1631,9 @@
     };
     tap('t-act', 'KeyE');
     tap('t-cam', 'KeyC');
+    tap('t-map', 'KeyM');
+    tap('t-photo', 'KeyP');
+    tap('t-gallery', 'KeyY');
   }
   window.addEventListener('keydown', e => {
     keys[e.code] = true;
@@ -3628,6 +3631,12 @@
       const px = cx + lm.x * MM_SCALE, py = cy + lm.z * MM_SCALE;
       mmCtx.fillStyle = discovered.has(lm.name) ? '#e8b04a' : 'rgba(232,176,74,0.35)';
       mmCtx.beginPath(); mmCtx.arc(px, py, 2.5, 0, Math.PI * 2); mmCtx.fill();
+      // a discovered place is worth naming: small type beside its dot
+      if (discovered.has(lm.name)) {
+        mmCtx.fillStyle = 'rgba(240,232,216,0.75)';
+        mmCtx.font = '7px sans-serif';
+        mmCtx.fillText(lm.name, px + 4, py + 2.5);
+      }
     }
     // wishing stones (tiny gold dots once found)
     for (const s of wishStones) {

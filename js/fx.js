@@ -1783,7 +1783,9 @@ function buildHearth(scene, housePos) {
 
 function updateHearth(hearth, particles, dt, nightFactor) {
   // hearth glow stronger at night
-  hearth.hearthLight.intensity = Math.max(0, nightFactor - 0.1) * 1.4;
+  // a fire breathes: the hearth light flickers the way the window lights do
+  const hflick = 0.9 + Math.sin(performance.now() * 0.0073) * 0.07 + Math.sin(performance.now() * 0.0137) * 0.05;
+  hearth.hearthLight.intensity = Math.max(0, nightFactor - 0.1) * 1.4 * hflick;
   // chimney smoke puffs, more when cold/night (a fire is going)
   hearth.smokeAcc += dt;
   const rate = 0.5;   // seconds between puffs
