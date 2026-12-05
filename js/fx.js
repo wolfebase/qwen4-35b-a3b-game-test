@@ -19,7 +19,7 @@ class Particles {
     geo.setAttribute('color', new THREE.BufferAttribute(this.colors, 3));
     const mat = new THREE.PointsMaterial({
       size: 0.35, vertexColors: true, transparent: true, opacity: 0.9,
-      depthWrite: false, blending: THREE.AdditiveBlending
+      depthWrite: false, blending: THREE.AdditiveBlending, alphaMap: makeShadowTexture()
     });
     this.points = new THREE.Points(geo, mat);
     this.points.frustumCulled = false;
@@ -610,7 +610,7 @@ class Fireflies {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.mat = new THREE.PointsMaterial({
       color: 0xd8e878, size: 0.5, transparent: true, opacity: 0,
-      depthWrite: false, blending: THREE.AdditiveBlending
+      depthWrite: false, blending: THREE.AdditiveBlending, alphaMap: makeShadowTexture()
     });
     this.points = new THREE.Points(geo, this.mat);
     this.points.frustumCulled = false;
@@ -3573,6 +3573,9 @@ class FestoonLights {
     }
     this.inst = new THREE.InstancedMesh(bulbGeo, this.bulbMat, this.spans.length);
     this.inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // matrices are first written in update(), so a cached bounding sphere from
+    // frame one (identity matrices at the origin) would cull every bulb forever
+    this.inst.frustumCulled = false;
     scene.add(this.inst);
     this.glow = new THREE.PointLight(0xffb066, 0, 20);
     const cx = pts.reduce((s, p) => s + p[0], 0) / n;

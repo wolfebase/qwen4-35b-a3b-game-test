@@ -2586,7 +2586,7 @@ function buildEldestTree(scene, x, z) {
   }
   const fgeo = new THREE.BufferGeometry();
   fgeo.setAttribute('position', new THREE.BufferAttribute(fpos, 3));
-  const swarmMat = new THREE.PointsMaterial({ color: 0xd8ff8a, size: 0.34, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const swarmMat = new THREE.PointsMaterial({ color: 0xd8ff8a, size: 0.34, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, alphaMap: makeShadowTexture() });
   const swarm = new THREE.Points(fgeo, swarmMat);
   swarm.frustumCulled = false;
   group.add(swarm);
@@ -2696,7 +2696,7 @@ function buildCrystalHollow(scene, x, z) {
   }
   const wgeo = new THREE.BufferGeometry();
   wgeo.setAttribute('position', new THREE.BufferAttribute(wpos, 3));
-  const wormMat = new THREE.PointsMaterial({ color: 0xaef4e0, size: 0.2, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const wormMat = new THREE.PointsMaterial({ color: 0xaef4e0, size: 0.2, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, alphaMap: makeShadowTexture() });
   const worms = new THREE.Points(wgeo, wormMat);
   worms.frustumCulled = false;
   group.add(worms);
