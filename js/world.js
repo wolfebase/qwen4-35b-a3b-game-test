@@ -2291,7 +2291,13 @@ function updateDog(dog, dt, riderPos, nightFactor) {
   const wagRate = dRider < 12 && riderSlow ? 14 : (dRider < 25 ? 8 : 3);
   dog.tailPivot.rotation.y = Math.sin(t * wagRate) * (dRider < 25 ? 0.5 : 0.25);
 
-  if (nightFactor > 0.6) {
+  // a dog on commission stays with you — even past dark
+  if (dog.following && dRider > 60) {
+    // outrun him and he catches up off-screen rather than giving up
+    g.position.set(riderPos.x + 2, terrainHeight(riderPos.x + 2, riderPos.z + 2), riderPos.z + 2);
+  }
+
+  if (nightFactor > 0.6 && !dog.following) {
     // night: amble home and settle
     if (dHome > 3) {
       const want = Math.atan2(dog.home.x - g.position.x, dog.home.z - g.position.z);
@@ -2325,7 +2331,7 @@ function updateDog(dog, dt, riderPos, nightFactor) {
   } else if (dRider <= 2.5 || dHome > 40) {
     // close enough to pet, or strayed too far: settle / turn home
     dog.legs.forEach(p => { p.rotation.x *= 0.85; });
-    if (dHome > 40) {
+    if (dHome > 40 && !dog.following) {
       const want = Math.atan2(dog.home.x - g.position.x, dog.home.z - g.position.z);
       g.rotation.y += (want - g.rotation.y) * dt * 3;
     }
