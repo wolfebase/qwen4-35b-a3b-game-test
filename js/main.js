@@ -4102,7 +4102,14 @@
       stats.topSpeed = Math.max(stats.topSpeed, Math.abs(active().speed));
       stats.time += dt;
       statAcc += dt;
-      if (statAcc > 5) { statAcc = 0; saveStats(); }
+      if (statAcc > 5) {
+        statAcc = 0;
+        saveStats();
+        // free roam has no chapter beats to hang a save on: keep the rider's
+        // position fresh so Continue resumes where they rode to, not where
+        // they entered
+        if (state.mode === 'freeroam') save();
+      }
     }
     updateFishing(dt);
     updateHs(dt);
