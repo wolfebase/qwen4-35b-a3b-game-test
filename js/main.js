@@ -652,6 +652,7 @@
   const fallenStar = buildFallenStar(scene, -160, -250);
   const eldest = buildEldestTree(scene, -215, 150);
   const peaks = buildDistantPeaks(scene);
+  const hollow = buildCrystalHollow(scene, 100, -260);
   // horizon-haze palette for the distant peaks (tinted per-frame behind the fog line)
   const PEAK_DAY = new THREE.Color(0xc8d8e4), PEAK_DUSK = new THREE.Color(0xe8935a), PEAK_NIGHT = new THREE.Color(0x151d33);
   const PEAK_ROCK = new THREE.Color(0x5a6472), PEAK_SNOW = new THREE.Color(0xeef2f8);
@@ -734,7 +735,8 @@
     { name: 'The Wayshrine', x: shrine.x, z: shrine.z, r: 16 },
     { name: 'The Sky Mirror', x: skyMirror.x, z: skyMirror.z, r: 16 },
     { name: 'The Fallen Star', x: fallenStar.x, z: fallenStar.z, r: 16 },
-    { name: 'The Eldest Tree', x: eldest.x, z: eldest.z, r: 24 }
+    { name: 'The Eldest Tree', x: eldest.x, z: eldest.z, r: 24 },
+    { name: 'The Crystal Hollow', x: hollow.x, z: hollow.z, r: 20 }
   ];
   const discovered = new Set();
   let discoveryTimer = null;
@@ -757,6 +759,7 @@
         if (lm.name === 'The Sky Mirror') discoverSkyMirror();
         if (lm.name === 'The Fallen Star') discoverFallenStar();
         if (lm.name === 'The Eldest Tree') discoverEldest();
+        if (lm.name === 'The Crystal Hollow') discoverCrystalHollow();
       }
     }
   }
@@ -782,6 +785,7 @@
   }
   try {
     if (localStorage.getItem('longRideHome.starTaken') === '1') fallenStar.shardTaken = true;
+    if (localStorage.getItem('longRideHome.geodeTouched') === '1') hollow.touched = true;
   } catch (e) {}
 
   // ---------- goal beacon (floating light column at current objective) ----------
@@ -1694,6 +1698,39 @@
     ], 'Beneath the Eldest Tree');
   }
 
+  // ---------- The Crystal Hollow: the hill keeps a light, and the sky's iron answers it ----------
+  function discoverCrystalHollow() {
+    if (hollow.discovered) return;
+    hollow.discovered = true;
+    audio.chime();
+    showToast('The Crystal Hollow — a geode open to the sky, and singing after dark. (E — touch the crystals)', 6000);
+    unlockAch('geode');
+  }
+
+  function crystalTouch() {
+    audio.chime();
+    setTimeout(() => audio.chime(), 260);
+    touchPulse = 1;
+    particles.burst(new THREE.Vector3(hollow.x, hollow.y + 2.5, hollow.z), new THREE.Color(0x66e8d8), 26, 4, 1.5, 0.8);
+    if (!hollow.touched) {
+      hollow.touched = true;
+      try { localStorage.setItem('longRideHome.geodeTouched', '1'); } catch (e) {}
+      const lines = [
+        "Your palm meets the nearest shard and the whole hollow answers — one low, clean note, like a wet finger round the rim of a glass the size of a house."
+      ];
+      if ((stats.shards || 0) > 0) {
+        lines.push("The star-iron in your saddlebag hums in the same key. The crystals lean toward it, and for a moment the bowl holds two lights: the one the hill has always kept, and the one the sky left you.");
+      } else {
+        lines.push("Glowworms scatter off the crystals and re-form, offended and delighted. The hill is keeping something here, and it has decided to keep it a very long time.");
+      }
+      showDialogue(lines, 'The Singing Crystals');
+    } else {
+      showDialogue([
+        "You touch a crystal again. It rings — the same note, or one whole tone above it. The glowworms settle around your shoulders like an audience taking its seats."
+      ], 'The Singing Crystals');
+    }
+  }
+
   // ---------- Fen the Trapper: the pelt economy ----------
   const PELT_PRICE = 12;   // coin per pelt
   const SHARD_PRICE = 25;  // star-iron pays double what a pelt does
@@ -1845,6 +1882,8 @@
       fallenStarTouch();
     } else if (t.kind === 'eldest') {
       eldestRest();
+    } else if (t.kind === 'crystal') {
+      crystalTouch();
     } else if (t.kind === 'bell') {
       bellTower.ringT = 3;
       audio.bell();
@@ -1896,6 +1935,8 @@
       if (dfs < 8) { bestD = dfs; best = { kind: 'fallenstar' }; }
       const det = active().distanceTo(eldest.x, eldest.z);
       if (det < 10) { bestD = det; best = { kind: 'eldest' }; }
+      const dch = active().distanceTo(hollow.x, hollow.z);
+      if (dch < 9) { bestD = dch; best = { kind: 'crystal' }; }
     }
 
     state.interactTarget = best;
@@ -1917,6 +1958,7 @@
         best.kind === 'skymirror' ? 'Press E to lean over the sky-mirror' :
         best.kind === 'fallenstar' ? 'Press E to touch the fallen star' :
         best.kind === 'eldest' ? 'Press E to rest beneath the Eldest Tree' :
+        best.kind === 'crystal' ? 'Press E to touch the singing crystals' :
         'Press E to pay respects';
     } else {
       promptEl.classList.add('hidden');
@@ -2509,6 +2551,29 @@
         eldest.swarm.geometry.attributes.position.needsUpdate = true;
       }
     }
+    // ----- the Crystal Hollow: singing shards, glowworms, and a teal breath of light -----
+    {
+      touchPulse = Math.max(0, touchPulse - dt * 0.45);
+      const cbase = (hollow.touched ? 0.28 : 0.1) + nightFactor * 1.05 + touchPulse * 1.4;
+      for (const c of hollow.crystals) {
+        c.mat.emissiveIntensity = cbase * (0.75 + Math.sin(t * 1.3 + c.phase) * 0.25);
+      }
+      hollow.pool.material.emissiveIntensity = 0.2 + nightFactor * 0.5 + touchPulse * 0.8;
+      hollow.light.intensity = (nightFactor * 1.5 + touchPulse * 2.0) * (0.85 + Math.sin(t * 1.7) * 0.15);
+      const wtarget = nightFactor > 0.3 ? 0.75 : 0;
+      hollow.wormMat.opacity += (wtarget * (0.7 + Math.sin(t * 2.1) * 0.3) - hollow.wormMat.opacity) * Math.min(1, dt * 1.2);
+      hollow.worms.visible = hollow.wormMat.opacity > 0.02;
+      if (hollow.worms.visible) {
+        const wp = hollow.wormPos;
+        for (let i = 0; i < hollow.wormSeeds.length; i++) {
+          const s = hollow.wormSeeds[i];
+          wp[i * 3] = s.x + Math.sin(t * s.sp + s.ph) * 1.6;
+          wp[i * 3 + 1] = s.y + Math.sin(t * s.sp * 1.4 + s.ph * 2) * 0.8;
+          wp[i * 3 + 2] = s.z + Math.cos(t * s.sp * 0.8 + s.ph) * 1.6;
+        }
+        hollow.worms.geometry.attributes.position.needsUpdate = true;
+      }
+    }
     updateLanterns(dt, t);
     updateGlowShrooms(glowShrooms, dt, nightFactor);
     updateBellTower(bellTower, dt);
@@ -2646,7 +2711,7 @@
     checkDiscovery();
   }
   let dustTimer = 0, thunderTimer = 12, nightFactor = 0, input_gallop_flag = false, trackAcc = 0, lastDayLight = 1, starsSeen = 0, breathAcc = 0, birdTimer = 4, wasRaining = false, horseShakeT = 0, snowTrailDist = 0, stonePulseT = 0, splashAcc = 0;
-  let prevNightFactor = 0, cometNightCooldown = 1;
+  let prevNightFactor = 0, cometNightCooldown = 1, touchPulse = 0;
 
   // ---------- HUD updates ----------
   // ---------- the wanted system: crimes earn stars, the posse comes ----------
@@ -2895,5 +2960,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, horse, audio, fish, stats, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, horse, audio, fish, stats, forceComet: () => comet.launch() };
 })();

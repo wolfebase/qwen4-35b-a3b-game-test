@@ -2153,3 +2153,81 @@ function buildDistantPeaks(scene) {
   ring(16, 720, 850, 90, 190, -18, midRock, midSnow);     // mid ring: lower, darker, nearer
   return { farRock, farSnow, midRock, midSnow };
 }
+
+// ---------- The Crystal Hollow: a geode basin where the hill keeps a light ----------
+// A broken rim of rock spires around a bowl of singing crystals, a still pool, and
+// glowworms drifting in the dark. After first touch the crystals keep a faint day-glow.
+function buildCrystalHollow(scene, x, z) {
+  const h = terrainHeight(x, z);
+  const group = new THREE.Group();
+  group.position.set(x, h, z);
+
+  // scarred ground inside the bowl
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(10.5, 20), new THREE.MeshLambertMaterial({ color: 0x3a3a42 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.06;
+  group.add(floor);
+
+  // broken rim: rock spires leaning outward, gap-free enough to read as a crater
+  const rockMat = new THREE.MeshLambertMaterial({ color: 0x6a6a72 });
+  for (let i = 0; i < 13; i++) {
+    const a = (i / 13) * Math.PI * 2 + Math.sin(i * 7.3) * 0.1;
+    const r = 9.5 + Math.sin(i * 3.7) * 1.2;
+    const sh = 4 + ((i * 37) % 5);
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(1.5 + (i % 3) * 0.4, sh, 5), rockMat);
+    spire.position.set(Math.cos(a) * r, sh / 2 - 0.4, Math.sin(a) * r);
+    spire.rotation.z = Math.cos(a) * 0.22;
+    spire.rotation.x = -Math.sin(a) * 0.22;
+    group.add(spire);
+  }
+
+  // the crystals: teal and violet shards, taller toward the middle
+  const crystals = [];
+  const tealMat = () => new THREE.MeshLambertMaterial({ color: 0x1e5a4e, emissive: 0x66e8d8, emissiveIntensity: 0.4 });
+  const violetMat = () => new THREE.MeshLambertMaterial({ color: 0x3a2e5e, emissive: 0x9a7ae8, emissiveIntensity: 0.4 });
+  const spots = [
+    [0, 0, 3.6, 0], [2.6, 1.4, 2.6, 1], [-2.8, 1.0, 2.9, 0], [1.2, -2.9, 2.4, 1],
+    [-1.6, -2.6, 2.2, 0], [4.8, -1.2, 1.8, 1], [-4.9, -1.6, 1.7, 0], [3.4, 3.8, 1.6, 0], [-3.6, 3.9, 1.5, 1]
+  ];
+  for (const s of spots) {
+    const mat = s[3] ? violetMat() : tealMat();
+    const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), mat);
+    c.scale.set(1, s[2], 1);
+    c.position.set(s[0], s[2] * 0.55, s[1]);
+    c.rotation.y = s[0] * 1.7 + s[1];
+    c.rotation.z = s[0] * 0.06;
+    group.add(c);
+    crystals.push({ mat, phase: s[0] * 2.3 + s[1] * 1.7 });
+  }
+
+  // still pool at the heart of the bowl
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(2.0, 16),
+    new THREE.MeshLambertMaterial({ color: 0x16324a, emissive: 0x2a6a8a, emissiveIntensity: 0.25 }));
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(-5.6, 0.1, 4.6);
+  group.add(pool);
+
+  // the hill's light: a teal glow that breathes after dark
+  const light = new THREE.PointLight(0x66e8d8, 0, 34);
+  light.position.set(0, 3.5, 0);
+  group.add(light);
+
+  // glowworms drifting over the bowl
+  const N = 60;
+  const wpos = new Float32Array(N * 3);
+  const seeds = [];
+  for (let i = 0; i < N; i++) {
+    const a = Math.random() * Math.PI * 2, r = Math.random() * 8;
+    seeds.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, y: 1 + Math.random() * 4.5, ph: Math.random() * 6.28, sp: 0.2 + Math.random() * 0.5 });
+    wpos[i * 3] = seeds[i].x; wpos[i * 3 + 1] = seeds[i].y; wpos[i * 3 + 2] = seeds[i].z;
+  }
+  const wgeo = new THREE.BufferGeometry();
+  wgeo.setAttribute('position', new THREE.BufferAttribute(wpos, 3));
+  const wormMat = new THREE.PointsMaterial({ color: 0xaef4e0, size: 0.2, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const worms = new THREE.Points(wgeo, wormMat);
+  worms.frustumCulled = false;
+  group.add(worms);
+
+  scene.add(group);
+  return { group, x, z, y: h, crystals, pool, light, worms, wormMat, wormPos: wpos, wormSeeds: seeds, discovered: false, touched: false };
+}
