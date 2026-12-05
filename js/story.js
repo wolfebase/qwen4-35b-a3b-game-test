@@ -285,7 +285,8 @@ const ACHIEVEMENTS = [
   { id: 'fullbasket', name: 'The Full Basket', desc: 'Log every catch of the Blue Spring — silver fish, boot, golden trout and moon carp — in your journal.' },
   { id: 'springchorus', name: 'The Spring Chorus', desc: 'Stand still and quiet at Blue Spring after dark until the whole pool answers in frogs.' },
   { id: 'goodboy', name: 'Good Boy, Biscuit', desc: 'Throw a stick for Biscuit and watch him bring it back — then throw it again.' },
-  { id: 'planter', name: 'The Patient Planter', desc: 'Plant a sapling in open earth and come back in a few days to find it has grown.' }
+  { id: 'planter', name: 'The Patient Planter', desc: 'Plant a sapling in open earth and come back in a few days to find it has grown.' },
+  { id: 'stillwater', name: 'Still Water', desc: 'Stand quiet at the Blue Spring on a clear night and count the stars the pool keeps.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

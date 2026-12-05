@@ -1427,6 +1427,25 @@
     }
   }
 
+  // ----- the pool keeps its own sky: star reflections on still water -----
+  const STARREF_N = 42;
+  const starRefGeo = new THREE.BufferGeometry();
+  const srPos = new Float32Array(STARREF_N * 3);
+  for (let i = 0; i < STARREF_N; i++) {
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 1.9;
+    srPos[i * 3] = POND.x + Math.cos(a) * r;
+    srPos[i * 3 + 1] = POND.y - 0.04;
+    srPos[i * 3 + 2] = POND.z + Math.sin(a) * r;
+  }
+  starRefGeo.setAttribute('position', new THREE.BufferAttribute(srPos, 3));
+  const starRefMat = new THREE.PointsMaterial({
+    color: 0xcfe0f4, size: 0.05, transparent: true, opacity: 0,
+    depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+  });
+  const starRefs = new THREE.Points(starRefGeo, starRefMat);
+  scene.add(starRefs);
+  let stillT = 0, stillDone = false;
+
   // ----- deep winter: icicles under the eaves, drifts in the corners -----
   {
     const iceMat = new THREE.MeshLambertMaterial({ color: 0x9fc4d8, transparent: true, opacity: 0.95 });
@@ -3829,6 +3848,9 @@
     const mmOff = document.getElementById('set-minimap').value === 'off';
     mmWrap.style.display = mmOff ? 'none' : '';
     if (mmOff) return;
+    // the dialogue box sits right over the disc — fade the map out underneath
+    // it instead of letting two panels fight for the same corner of the eye
+    mmWrap.style.opacity = dialogueEl.offsetParent !== null ? '0.15' : '';
     const cx = 85, cy = 85;
     mmCtx.clearRect(0, 0, 170, 170);
     // terrain tint
@@ -4923,6 +4945,27 @@
       if (nightFactor > 0.6 && weather.type !== 'rain' && Math.random() < dt * 0.12) audio.cricket();
       frogChorus.update(dt, nightFactor, season, rider.pos, rider.speed, weather.type);
       updateSaplings(dt, nightFactor);
+      // the pool's own sky: only on clear still nights, and it shimmers
+      {
+        const srVis = nightFactor > 0.55 && weather.type === 'none';
+        starRefMat.opacity += ((srVis ? 0.75 : 0) - starRefMat.opacity) * Math.min(1, dt * 1.5);
+        starRefs.visible = starRefMat.opacity > 0.02;
+        if (srVis) {
+          const pos = starRefGeo.attributes.position.array;
+          for (let i = 0; i < STARREF_N; i++) {
+            pos[i * 3 + 1] = POND.y - 0.04 + Math.sin(performance.now() * 0.002 + i * 1.7) * 0.012;
+          }
+          starRefGeo.attributes.position.needsUpdate = true;
+          if (!stillDone && active().distanceTo(POND.x, POND.z) < 12 && rider.speed < 2.5) {
+            stillT += dt;
+            if (stillT > 20) {
+              stillDone = true;
+              unlockAch('stillwater');
+              showToast('The pool keeps its own sky — every star in the valley has a twin under the water.', 5200, true);
+            }
+          } else stillT = Math.max(0, stillT - dt * 0.5);
+        }
+      }
       if (prevDayLight < 0.25 && lastDayLight >= 0.25) { audio.birdChirp(); setTimeout(() => audio.birdChirp(), 750); }
       if (lastDayLight > 0.55 && Math.random() < dt * 0.012) audio.birdChirp();
       prevDayLight = lastDayLight;
