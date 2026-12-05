@@ -2691,8 +2691,10 @@ class WaterGlints {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
     this.mat = new THREE.PointsMaterial({
-      color: 0xfff8e0, size: 0.5, transparent: true, opacity: 0,
+      color: 0xffffff, size: 0.5, transparent: true, opacity: 0,
+      vertexColors: true,
       depthWrite: false, blending: THREE.AdditiveBlending
     });
     this.points = new THREE.Points(geo, this.mat);
@@ -2701,26 +2703,49 @@ class WaterGlints {
     this.geo = geo;
   }
 
-  // glints ride the sun: strongest at low golden angles on clear days
-  update(dt, dayLight, duskFactor) {
-    const vis = dayLight > 0.15;
-    const target = vis ? (0.35 + duskFactor * 0.5) : 0;
+  // glints ride the light: the low golden sun by day, the moon by night
+  update(dt, dayLight, duskFactor, nightFactor = 0, moon = null, moonPhase = 0) {
+    const t = performance.now() * 0.001;
+    const dayVis = dayLight > 0.15;
+    const moonUp = !!moon && moon.position.y > 60;
+    const nightVis = !dayVis && nightFactor > 0.3 && moonUp;
+    const target = dayVis ? (0.35 + duskFactor * 0.5)
+      : (nightVis ? 0.3 * nightFactor * (0.45 + 0.55 * moonPhase) : 0);
     this.mat.opacity += (target - this.mat.opacity) * Math.min(1, dt * 2);
     if (this.mat.opacity <= 0.02) { this.points.visible = false; return; }
     this.points.visible = true;
-    const t = performance.now() * 0.001;
     const arr = this.geo.attributes.position.array;
+    const col = this.geo.attributes.color.array;
+    const base = dayVis ? [1.0, 0.96, 0.85] : [0.62, 0.76, 1.0];
+    // the bank side facing the moon shimmers a shade brighter
+    let mx = 0;
+    if (!dayVis && moonUp) {
+      const ml = Math.hypot(moon.position.x, moon.position.z) || 1;
+      mx = moon.position.x / ml;
+    }
     for (let i = 0; i < this.count; i++) {
       const s = this.seeds[i];
-      // twinkle: each glint flares on its own rhythm; slight drift on the water
-      const tw = Math.max(0, Math.sin(t * s.speed + s.phase));
+      const tw = Math.max(0, Math.sin(t * (dayVis ? s.speed : s.speed * 0.45) + s.phase));
       arr[i * 3] = s.x + Math.sin(t * 0.4 + s.phase) * 0.8;
       arr[i * 3 + 1] = s.y + 0.05;
       arr[i * 3 + 2] = s.z + Math.cos(t * 0.3 + s.phase) * 0.8;
+      let b;
+      if (dayVis) {
+        b = tw;
+      } else {
+        // sparse, slower shimmer than the sun's, brighter on the moon's side
+        const gate = tw > 0.45 ? 1 : 0.1;
+        const ox = (s.x - (-10 + Math.sin(s.z * 0.01) * 30)) / 15;
+        const dirF = 0.55 + 0.45 * Math.max(-1, Math.min(1, ox * mx));
+        b = tw * gate * dirF * (0.5 + 0.5 * moonPhase);
+      }
+      col[i * 3] = base[0] * b;
+      col[i * 3 + 1] = base[1] * b;
+      col[i * 3 + 2] = base[2] * b;
     }
     this.geo.attributes.position.needsUpdate = true;
-    // size pulses with the average twinkle so the whole river seems to breathe light
-    this.mat.size = 0.4 + Math.max(0, Math.sin(t * 1.3)) * 0.25;
+    this.geo.attributes.color.needsUpdate = true;
+    this.mat.size = dayVis ? 0.4 + Math.max(0, Math.sin(t * 1.3)) * 0.25 : 0.34;
   }
 }
 
