@@ -3226,3 +3226,85 @@ class CloudShadows {
     }
   }
 }
+
+// ---------- Dawn dew: every blade near the rider tipped with a small light ----------
+// A ring of twinkling points that follows the rider, alive only in the first hour
+// of daylight — the valley's way of saying the night left something behind.
+class DewSparkle {
+  constructor(scene, count = 240) {
+    this.count = count;
+    this.center = new THREE.Vector2(1e9, 1e9);
+    this.pts = [];
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 3 + Math.sqrt(Math.random()) * 24;
+      this.pts.push({
+        ox: Math.cos(a) * r, oz: Math.sin(a) * r,
+        yOff: 0.12 + Math.random() * 0.45,
+        ph: Math.random() * Math.PI * 2,
+        sp: 5 + Math.random() * 9
+      });
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    // round soft sprite: white core fading to black (additive — black adds nothing),
+    // or the points render as hard little squares
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 32;
+    const ctx = cv.getContext('2d');
+    const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, 'rgb(255,255,255)');
+    grad.addColorStop(0.4, 'rgb(120,120,120)');
+    grad.addColorStop(1, 'rgb(0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 32, 32);
+    this.mat = new THREE.PointsMaterial({
+      size: 0.22, map: new THREE.CanvasTexture(cv), vertexColors: true, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    this.points = new THREE.Points(geo, this.mat);
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+    scene.add(this.points);
+    this.geo = geo;
+    this.win = 0;
+  }
+
+  update(dt, time, riderPos) {
+    // the dew window: a triangle peaking at mid-morning-light, 0.20 -> 0.42
+    const w = Math.max(0, 1 - Math.abs(time - 0.31) / 0.11);
+    this.win = w;
+    if (w <= 0.01) { this.points.visible = false; return; }
+    this.points.visible = true;
+    // re-seed the ring when the rider has moved on
+    const cx = riderPos.x, cz = riderPos.z;
+    if (Math.hypot(cx - this.center.x, cz - this.center.y) > 9) {
+      this.center.set(cx, cz);
+      const pa = this.geo.attributes.position.array;
+      for (let i = 0; i < this.count; i++) {
+        const p = this.pts[i];
+        const x = cx + p.ox, z = cz + p.oz;
+        pa[i * 3] = x;
+        pa[i * 3 + 1] = terrainHeight(x, z) + p.yOff;
+        pa[i * 3 + 2] = z;
+      }
+      this.geo.attributes.position.needsUpdate = true;
+    }
+    // twinkle: a slow sine sharpened to a spark, carried by the window
+    const t = performance.now() * 0.001;
+    const ca = this.geo.attributes.color.array;
+    for (let i = 0; i < this.count; i++) {
+      const p = this.pts[i];
+      const s = Math.sin(t * p.sp + p.ph);
+      const tw = s > 0 ? s * s * s : 0;
+      const c = tw * w * 0.85;
+      ca[i * 3] = c * 0.72;
+      ca[i * 3 + 1] = c * 0.88;
+      ca[i * 3 + 2] = c;
+    }
+    this.geo.attributes.color.needsUpdate = true;
+  }
+}
