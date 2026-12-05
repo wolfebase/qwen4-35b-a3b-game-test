@@ -4845,7 +4845,7 @@ class Kingfisher {
 //  The Singing Falls — water pouring off a stone back into the
 //  river: streaked sheet, foam, rising spray, a low constant roar.
 // ============================================================
-const WF_ICE = new THREE.Color(0xdfeef6);
+const WF_ICE = new THREE.Color(0xa6c2d2);   // muted ice: a frozen sheet must not glow like a lamp
 
 class Waterfall {
   constructor(scene) {
@@ -4893,15 +4893,32 @@ class Waterfall {
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(1, 2);
     this.tex = tex;
+    // soft-edge alpha map: the streak canvas fills edge to edge, so without
+    // this a still (frozen) sheet reads as a hard bright rectangle in the sky
+    const ac = document.createElement('canvas');
+    ac.width = 64; ac.height = 256;
+    const actx = ac.getContext('2d');
+    const aimg = actx.createImageData(64, 256);
+    for (let y = 0; y < 256; y++) {
+      const vFade = Math.min(1, y / 20) * Math.min(1, (255 - y) / 14);
+      for (let x = 0; x < 64; x++) {
+        const hFade = Math.min(1, x / 7) * Math.min(1, (63 - x) / 7);
+        const v = Math.round(255 * Math.min(1, vFade * hFade));
+        const i = (y * 64 + x) * 4;
+        aimg.data[i] = v; aimg.data[i + 1] = v; aimg.data[i + 2] = v; aimg.data[i + 3] = 255;
+      }
+    }
+    actx.putImageData(aimg, 0, 0);
+    this.alphaTex = new THREE.CanvasTexture(ac);
     const sheetGeo = new THREE.PlaneGeometry(6, 8.8);
     const sheet = new THREE.Mesh(sheetGeo, new THREE.MeshBasicMaterial({
-      map: tex, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false
+      map: tex, alphaMap: this.alphaTex, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false
     }));
     sheet.position.set(this.x - 2.9, this.topY - 4.4, this.z);   // clear of the rock face
     sheet.rotation.y = Math.PI / 2;
     g.add(sheet);
     const inner = new THREE.Mesh(sheetGeo, new THREE.MeshBasicMaterial({
-      map: tex, color: 0x9fc4d8, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false
+      map: tex, alphaMap: this.alphaTex, color: 0x9fc4d8, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false
     }));
     inner.position.set(this.x - 2.4, this.topY - 4.4, this.z);
     inner.rotation.y = Math.PI / 2;
@@ -4967,6 +4984,9 @@ class Waterfall {
     this.iceMix = m;
     this.innerMat.color.setHex(0x9fc4d8).lerp(WF_ICE, m * 0.85);
     this.sheetMat.color.setHex(0xffffff).lerp(WF_ICE, m * 0.55);
+    // frozen water reads matte: a little less bright, a little more transparent
+    this.sheetMat.opacity = 0.85 - m * 0.22;
+    this.innerMat.opacity = 0.4 - m * 0.14;
   }
 
   update(dt, t) {

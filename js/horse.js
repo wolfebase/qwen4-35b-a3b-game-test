@@ -129,6 +129,13 @@ function buildHorse(scene) {
     new THREE.MeshLambertMaterial({ color: 0x4a3a2a }));
   hatTop.position.y = 1.68;
   rider.add(hatTop);
+  // winter scarf: appears when the cold does (main toggles with the season)
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.06, 6, 12),
+    new THREE.MeshLambertMaterial({ color: 0xa84a42 }));
+  scarf.rotation.x = Math.PI / 2;
+  scarf.position.y = 1.42;
+  scarf.visible = false;
+  rider.add(scarf);
 
   // ---- rain gear: waxed-canvas hood and cape, pulled on when it rains ----
   const hoodMat = new THREE.MeshLambertMaterial({ color: 0x5f4c36 });
@@ -156,7 +163,7 @@ function buildHorse(scene) {
   }
 
   scene.add(group);
-  return { group, neckPivot, tailPivot, manePivot, legs, rider, hood, cape, jacketMats, hat, hatTop };
+  return { group, neckPivot, tailPivot, manePivot, legs, rider, hood, cape, jacketMats, hat, hatTop, scarf };
 }
 
 // ---------- Horse controller ----------

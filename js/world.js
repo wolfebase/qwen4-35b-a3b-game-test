@@ -2845,3 +2845,78 @@ function buildSpectralStag(scene) {
   scene.add(g);
   return { group: g, legs };
 }
+
+// ---------- seasonal dressing: props that belong to one season ----------
+function buildSeasonDressing(scene) {
+  const autumn = new THREE.Group();
+  const spring = new THREE.Group();
+  const summer = new THREE.Group();
+  const winter = new THREE.Group();
+  // autumn: wheat sheaves and pumpkins in the farm fields, a scarecrow keeping them
+  const sheafMat = new THREE.MeshLambertMaterial({ color: 0xd8b060 });
+  const sheafGeo = new THREE.ConeGeometry(0.5, 1.3, 7);
+  for (const [sx, sz] of [[96, 206], [100, 212], [105, 208], [92, 212], [108, 214], [99, 217], [104, 203], [94, 203]]) {
+    const m = new THREE.Mesh(sheafGeo, sheafMat);
+    m.position.set(sx, terrainHeight(sx, sz) + 0.65, sz);
+    m.scale.setScalar(0.85 + Math.random() * 0.4);
+    autumn.add(m);
+  }
+  const pumpMat = new THREE.MeshLambertMaterial({ color: 0xc86020 });
+  const stemMat = new THREE.MeshLambertMaterial({ color: 0x4a6a30 });
+  for (const [px, pz] of [[116, 184], [121, 182], [114, 181]]) {
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), pumpMat);
+    p.position.set(px, terrainHeight(px, pz) + 0.3, pz);
+    p.scale.y = 0.75;
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.22, 6), stemMat);
+    st.position.set(px, terrainHeight(px, pz) + 0.62, pz);
+    autumn.add(p, st);
+  }
+  const sc = new THREE.Group();
+  const postMat = new THREE.MeshLambertMaterial({ color: 0x5a4230 });
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.4, 6), postMat);
+  post.position.y = 1.2;
+  const armBar = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.09, 0.09), postMat);
+  armBar.position.y = 1.7;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), new THREE.MeshLambertMaterial({ color: 0xd8c080 }));
+  head.position.y = 2.5;
+  const shat = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.4, 8), new THREE.MeshLambertMaterial({ color: 0x8a3a30 }));
+  shat.position.y = 2.8;
+  sc.add(post, armBar, head, shat);
+  sc.position.set(100, terrainHeight(100, 210), 210);
+  autumn.add(sc);
+  // spring: a row of blossom trees along the village lane
+  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6a4a38 });
+  const bl1 = new THREE.MeshLambertMaterial({ color: 0xe8a0b8 });
+  const bl2 = new THREE.MeshLambertMaterial({ color: 0xf0b8c8 });
+  let bi = 0;
+  for (const [bx, bz] of [[-16, 270], [-8, 274], [0, 270], [8, 274], [16, 270], [-24, 274]]) {
+    const h = terrainHeight(bx, bz);
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 2.2, 6), trunkMat);
+    tr.position.set(bx, h + 1.1, bz);
+    const cn = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.6, 7), bi++ % 2 ? bl1 : bl2);
+    cn.position.set(bx, h + 3.2, bz);
+    spring.add(tr, cn);
+  }
+  // summer: hay bales lying in the fields
+  const hayMat = new THREE.MeshLambertMaterial({ color: 0xd8c080 });
+  for (const [hx2, hz2, ry] of [[95, 225, 0.4], [99, 229, 1.2], [140, 190, 0.8], [144, 194, 2.1]]) {
+    const hay = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.9, 10), hayMat);
+    hay.rotation.z = Math.PI / 2;
+    hay.rotation.y = ry;
+    hay.position.set(hx2, terrainHeight(hx2, hz2) + 0.55, hz2);
+    summer.add(hay);
+  }
+  // winter: an ice-fishing hut on the river bend, a warm light over the door
+  const hutMat = new THREE.MeshLambertMaterial({ color: 0xeef4f8 });
+  const hutX = 15, hutZ = 40;   // east bank below the Singing Falls; the channel floor sits at -6.8
+  const hut = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.3, 1.7), hutMat);
+  hut.position.set(hutX, terrainHeight(hutX, hutZ) + 0.65, hutZ);
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.3, 12), new THREE.MeshBasicMaterial({ color: 0x1a2a38 }));
+  hole.rotation.x = -Math.PI / 2;
+  hole.position.set(hutX, terrainHeight(hutX, hutZ) + 1.31, hutZ);
+  const hutLight = new THREE.PointLight(0xffa050, 0.9, 14);
+  hutLight.position.set(hutX + 1.1, terrainHeight(hutX, hutZ) + 1.0, hutZ);
+  winter.add(hut, hole, hutLight);
+  scene.add(autumn, spring, summer, winter);
+  return { autumn, spring, summer, winter };
+}
