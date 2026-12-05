@@ -215,7 +215,8 @@ const ACHIEVEMENTS = [
   { id: 'murmuration', name: 'The Evening Murmur', desc: 'Witness starlings wheeling in a living storm above the valley at dusk.' },
   { id: 'wispfinder', name: 'Led by Moonfire', desc: "Follow a will-o'-the-wisp through three leaps to its hidden hoard." },
   { id: 'eldest', name: 'Older Than Roads', desc: 'Find the Eldest Tree keeping its light in the deep Wolfwood.' },
-  { id: 'geode', name: 'The Heart of the Hill', desc: 'Find the Crystal Hollow singing beneath the cliffs.' }
+  { id: 'geode', name: 'The Heart of the Hill', desc: 'Find the Crystal Hollow singing beneath the cliffs.' },
+  { id: 'dashwin', name: 'Speed of the South Wind', desc: 'Win the Village Dash — beat Rowan home down the long road.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

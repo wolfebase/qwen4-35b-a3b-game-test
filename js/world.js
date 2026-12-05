@@ -2231,3 +2231,37 @@ function buildCrystalHollow(scene, x, z) {
   scene.add(group);
   return { group, x, z, y: h, crystals, pool, light, worms, wormMat, wormPos: wpos, wormSeeds: seeds, discovered: false, touched: false };
 }
+
+// ---------- The Dash Board: where the village races the long road ----------
+function buildDashBoard(scene) {
+  const x = 25, z = 285;
+  const h = terrainHeight(x, z);
+  const group = new THREE.Group();
+  group.position.set(x, h, z);
+  const woodMat = new THREE.MeshLambertMaterial({ color: 0x5a4230 });
+  const plankMat = new THREE.MeshLambertMaterial({ color: 0x7a5c3e });
+  for (const side of [-1.4, 1.4]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 3.2, 6), woodMat);
+    post.position.set(side, 1.6, 0);
+    group.add(post);
+  }
+  const board = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.7, 0.14), plankMat);
+  board.position.set(0, 2.2, 0.1);
+  board.rotation.x = -0.12;
+  group.add(board);
+  // painted "text" lines
+  const lineMat = new THREE.MeshLambertMaterial({ color: 0xd8c8a0 });
+  for (let i = 0; i < 3; i++) {
+    const line = new THREE.Mesh(new THREE.BoxGeometry(2.3 - i * 0.5, 0.12, 0.05), lineMat);
+    line.position.set(-0.2 + i * 0.1, 2.6 - i * 0.42, 0.2);
+    line.rotation.x = -0.12;
+    group.add(line);
+  }
+  // little roof against the weather
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.12, 0.9), woodMat);
+  roof.position.set(0, 3.25, 0.15);
+  roof.rotation.x = 0.18;
+  group.add(roof);
+  scene.add(group);
+  return { group, x, z, y: h };
+}

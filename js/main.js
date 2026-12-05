@@ -653,6 +653,7 @@
   const eldest = buildEldestTree(scene, -215, 150);
   const peaks = buildDistantPeaks(scene);
   const hollow = buildCrystalHollow(scene, 100, -260);
+  const dashBoard = buildDashBoard(scene);
   // horizon-haze palette for the distant peaks (tinted per-frame behind the fog line)
   const PEAK_DAY = new THREE.Color(0xc8d8e4), PEAK_DUSK = new THREE.Color(0xe8935a), PEAK_NIGHT = new THREE.Color(0x151d33);
   const PEAK_ROCK = new THREE.Color(0x5a6472), PEAK_SNOW = new THREE.Color(0xeef2f8);
@@ -1731,6 +1732,120 @@
     }
   }
 
+  // ---------- The Village Dash: race Rowan down the long road ----------
+  const DASH_ROUTE = [
+    { x: 25, z: 285 },    // the board — start & finish
+    { x: 60, z: -140 },   // Grandpa's marker
+    { x: -120, z: -40 },  // the standing stones
+    { x: -180, z: 60 },   // the Wolfwood edge
+    { x: -60, z: 100 },   // the wayshrine hill
+    { x: 25, z: 285 }     // home
+  ];
+  const DASH_SPEED = 15.5;   // Rowan's steady pace, m/s (~70 s for the full route)
+  const dashSegs = [];
+  let dashRouteLen = 0;
+  for (let i = 1; i < DASH_ROUTE.length; i++) {
+    const a = DASH_ROUTE[i - 1], b = DASH_ROUTE[i];
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const len = Math.hypot(dx, dz);
+    dashSegs.push({ ax: a.x, az: a.z, dx: dx / len, dz: dz / len, len, start: dashRouteLen });
+    dashRouteLen += len;
+  }
+  function dashPointAt(d) {
+    d = Math.max(0, Math.min(dashRouteLen - 0.001, d));
+    for (const s of dashSegs) {
+      if (d <= s.start + s.len) {
+        const tt = d - s.start;
+        return { x: s.ax + s.dx * tt, z: s.az + s.dz * tt, hx: s.dx, hz: s.dz };
+      }
+    }
+    const s = dashSegs[dashSegs.length - 1];
+    return { x: s.ax + s.dx * s.len, z: s.az + s.dz * s.len, hx: s.dx, hz: s.dz };
+  }
+
+  let race = null;         // { cp, t, rivalDist, over } while a dash is running
+  let rivalG = null;
+  let raceHud = null;
+  function ensureRaceHud() {
+    if (raceHud) return raceHud;
+    raceHud = document.createElement('div');
+    raceHud.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);background:rgba(10,8,6,0.62);color:#ffd76a;font:600 14px system-ui,sans-serif;padding:7px 16px;border-radius:9px;letter-spacing:0.4px;pointer-events:none;display:none;z-index:40;border:1px solid rgba(255,215,106,0.35)';
+    document.body.appendChild(raceHud);
+    return raceHud;
+  }
+  function buildRival() {
+    const g = new THREE.Group();
+    const coat = new THREE.MeshLambertMaterial({ color: 0x2a2a30 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 2.3), coat);
+    body.position.y = 1.35;
+    g.add(body);
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.1, 0.5), coat);
+    neck.position.set(0, 1.95, 1.15);
+    neck.rotation.x = 0.5;
+    g.add(neck);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.45, 0.9), coat);
+    head.position.set(0, 2.5, 1.7);
+    g.add(head);
+    for (const lp of [[-0.35, 0.8], [0.35, 0.8], [-0.35, -0.8], [0.35, -0.8]]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 1.35, 5), coat);
+      leg.position.set(lp[0], 0.68, lp[1]);
+      g.add(leg);
+    }
+    const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.5, 0.8), new THREE.MeshLambertMaterial({ color: 0x8a2a2a }));
+    cloth.position.set(0, 1.3, -0.1);
+    g.add(cloth);
+    const riderBody = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.85, 0.4), new THREE.MeshLambertMaterial({ color: 0x3a4a5a }));
+    riderBody.position.set(0, 2.3, -0.15);
+    g.add(riderBody);
+    const riderHead = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), new THREE.MeshLambertMaterial({ color: 0xc8a080 }));
+    riderHead.position.set(0, 2.9, -0.15);
+    g.add(riderHead);
+    const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 8), new THREE.MeshLambertMaterial({ color: 0x2a2018 }));
+    hat.position.set(0, 3.05, -0.15);
+    g.add(hat);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.9), coat);
+    tail.position.set(0, 1.5, -1.5);
+    tail.rotation.x = 0.6;
+    g.add(tail);
+    g.visible = false;
+    scene.add(g);
+    return g;
+  }
+  function startRace() {
+    if (race && !race.over) { showToast('The dash is already running — Rowan is counting on you.', 3000); return; }
+    if (!rivalG) rivalG = buildRival();
+    race = { cp: 1, t: 0, rivalDist: 0, over: false };
+    rivalG.visible = true;
+    const p0 = dashPointAt(0);
+    rivalG.position.set(p0.x, terrainHeight(p0.x, p0.z), p0.z);
+    rivalG.rotation.y = Math.atan2(p0.hx, p0.hz);
+    ensureRaceHud().style.display = 'block';
+    audio.chime();
+    showToast("GO! Ride the markers in order — beat Rowan home. (First stop: Grandpa's Marker)", 5000);
+  }
+  function endRace(won) {
+    const hud = ensureRaceHud();
+    hud.style.display = 'none';
+    if (rivalG) rivalG.visible = false;
+    race = null;
+    if (won) {
+      const prize = 30;
+      stats.money = (stats.money || 0) + prize; saveStats();
+      audio.fanfare();
+      const p = active().pos;
+      particles.burst(new THREE.Vector3(p.x, p.y + 2, p.z), new THREE.Color(0xffd76a), 36, 5, 1.6, -1.5);
+      showDialogue([
+        'You come off the last bend into the village green a length in front, and Rowan pulls up alongside, grinning, hat in hand.',
+        '"Seventy seconds flat on a warm evening. Alright — the road is yours, and the thirty coin is yours. Same time tomorrow?"'
+      ], 'The Village Dash — won! +' + prize + ' ⬡', () => { unlockAch('dashwin'); });
+    } else {
+      showDialogue([
+        'Rowan crosses the finish first, gallops one more circuit to let the village cheer, then rides up and dangles a waterskin.',
+        '"You were cutting the bends too wide. Tighten your line and the road is yours. Anytime."'
+      ], 'The Village Dash — Rowan wins this one');
+    }
+  }
+
   // ---------- Fen the Trapper: the pelt economy ----------
   const PELT_PRICE = 12;   // coin per pelt
   const SHARD_PRICE = 25;  // star-iron pays double what a pelt does
@@ -1884,6 +1999,9 @@
       eldestRest();
     } else if (t.kind === 'crystal') {
       crystalTouch();
+    } else if (t.kind === 'dashboard') {
+      if (race && !race.over) showToast('The dash is running — Rowan is out on the road right now.', 3000);
+      else startRace();
     } else if (t.kind === 'bell') {
       bellTower.ringT = 3;
       audio.bell();
@@ -1937,6 +2055,8 @@
       if (det < 10) { bestD = det; best = { kind: 'eldest' }; }
       const dch = active().distanceTo(hollow.x, hollow.z);
       if (dch < 9) { bestD = dch; best = { kind: 'crystal' }; }
+      const dbd = active().distanceTo(dashBoard.x, dashBoard.z);
+      if (dbd < 6) { bestD = dbd; best = { kind: 'dashboard' }; }
     }
 
     state.interactTarget = best;
@@ -1959,6 +2079,7 @@
         best.kind === 'fallenstar' ? 'Press E to touch the fallen star' :
         best.kind === 'eldest' ? 'Press E to rest beneath the Eldest Tree' :
         best.kind === 'crystal' ? 'Press E to touch the singing crystals' :
+        best.kind === 'dashboard' ? (race && !race.over ? 'The dash is running — ride!' : 'Press E to start the Village Dash — beat Rowan home') :
         'Press E to pay respects';
     } else {
       promptEl.classList.add('hidden');
@@ -2471,6 +2592,32 @@
         audio.chime();
       }
     }
+    // ----- the Village Dash: Rowan runs his pace down the route -----
+    if (race && !race.over) {
+      race.t += dt;
+      race.rivalDist += DASH_SPEED * dt;
+      if (race.rivalDist >= dashRouteLen) {
+        endRace(false);
+      } else {
+        const rp = dashPointAt(race.rivalDist);
+        rivalG.position.set(rp.x, terrainHeight(rp.x, rp.z) + Math.abs(Math.sin(race.t * 9)) * 0.25, rp.z);
+        rivalG.rotation.y = Math.atan2(rp.hx, rp.hz);
+        const cp = DASH_ROUTE[race.cp];
+        if (active().distanceTo(cp.x, cp.z) < 13) {
+          race.cp++;
+          audio.chime();
+          if (race.cp >= DASH_ROUTE.length) {
+            endRace(true);
+          } else {
+            showToast('Checkpoint ' + race.cp + ' of ' + (DASH_ROUTE.length - 1) + ' — keep riding.', 2500);
+          }
+        }
+        if (race) {
+          const left = Math.max(0, Math.ceil((dashRouteLen - race.rivalDist) / DASH_SPEED));
+          ensureRaceHud().textContent = 'DASH · CP ' + Math.min(race.cp, DASH_ROUTE.length - 1) + '/' + (DASH_ROUTE.length - 1) + ' · Rowan home in ' + left + 's';
+        }
+      }
+    }
     shootingStars.update(dt, nightFactor);
     // ----- meteor shower: rare midnight spectacle -----
     if (meteors.update(dt, nightFactor, active().pos)) {
@@ -2960,5 +3107,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, horse, audio, fish, stats, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, horse, audio, fish, stats, forceComet: () => comet.launch() };
 })();
