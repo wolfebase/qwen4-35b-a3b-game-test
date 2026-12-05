@@ -649,6 +649,115 @@ class ShootingStars {
   }
 }
 
+// ---------- The Comet: a rare night visitor with a long glowing tail ----------
+class Comet {
+  constructor(scene) {
+    this.group = new THREE.Group();
+    // head: bright core + soft additive glow, placed far out at sky distance like the moon
+    this.head = new THREE.Mesh(new THREE.SphereGeometry(6, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xeaf4ff, fog: false }));
+    this.glow = new THREE.Mesh(new THREE.SphereGeometry(14, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0x88c8ff, transparent: true, opacity: 0.35, fog: false, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.group.add(this.head, this.glow);
+    this.group.visible = false;
+    scene.add(this.group);
+
+    // tail: a trail of additive points that fade to black (invisible) along their length
+    this.N = 90;
+    this.hist = [];
+    const pos = new Float32Array(this.N * 3);
+    const col = new Float32Array(this.N * 3);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    this.mat = new THREE.PointsMaterial({
+      size: 2.6, vertexColors: true, transparent: true, opacity: 0.95,
+      depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: false, fog: false
+    });
+    this.points = new THREE.Points(geo, this.mat);
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+    scene.add(this.points);
+
+    this.state = 'idle';       // idle | flying | fading
+    this.t = 0;
+    this.dur = 26;
+    this.p0 = new THREE.Vector3(); this.p1 = new THREE.Vector3(); this.p2 = new THREE.Vector3();
+    this.startedFired = false;
+  }
+
+  launch() {
+    if (this.state !== 'idle') return false;
+    // rise in the east-ish, arc overhead, set in the west-ish — azimuth randomized each time
+    const a = Math.random() * Math.PI * 2;
+    const R = 820;
+    this.p0.set(Math.cos(a) * R, 40, Math.sin(a) * R);
+    this.p2.set(Math.cos(a + Math.PI) * R, 60, Math.sin(a + Math.PI) * R);
+    // apex high over the middle, biased to one side so it crosses the zenith region
+    this.p1.set((this.p0.x + this.p2.x) * 0.5 + (Math.random() - 0.5) * 200, 480, (this.p0.z + this.p2.z) * 0.5 + (Math.random() - 0.5) * 200);
+    this.t = 0;
+    this.state = 'flying';
+    this.startedFired = false;
+    // pre-fill the trail at the start point so it doesn't streak in from nowhere
+    this.hist = [];
+    for (let i = 0; i < this.N; i++) this.hist.push(this.p0.clone());
+    this.group.visible = true;
+    this.points.visible = true;
+    return true;
+  }
+
+  // returns 'started' on the first frame of a launch (for toast/achievement), else null
+  update(dt, nightFactor) {
+    if (this.state === 'idle') return null;
+    // day or storm swallows it
+    if (nightFactor < 0.25 && this.state === 'flying') { this.end(); return null; }
+    this.t += dt / this.dur;
+    if (this.t >= 1) { this.state = 'fading'; }
+    const t = Math.min(1, this.t);
+    // quadratic bezier
+    const it = 1 - t;
+    const x = it * it * this.p0.x + 2 * it * t * this.p1.x + t * t * this.p2.x;
+    const y = it * it * this.p0.y + 2 * it * t * this.p1.y + t * t * this.p2.y;
+    const z = it * it * this.p0.z + 2 * it * t * this.p1.z + t * t * this.p2.z;
+    this.group.position.set(x, y, z);
+
+    // fade in at rise, fade out at the end of the arc
+    let vis = 1;
+    if (t < 0.08) vis = t / 0.08;
+    if (this.state === 'fading') vis = Math.max(0, 1 - (this.t - 1) * this.dur / 3);
+    this.glow.material.opacity = 0.35 * vis;
+    this.head.material.opacity = vis;
+    this.head.material.transparent = true;
+
+    // trail history + per-point fade colors
+    this.hist.unshift(new THREE.Vector3(x, y, z));
+    if (this.hist.length > this.N) this.hist.pop();
+    const pos = this.points.geometry.attributes.position.array;
+    const col = this.points.geometry.attributes.color.array;
+    for (let i = 0; i < this.N; i++) {
+      const h = this.hist[Math.min(i, this.hist.length - 1)];
+      pos[i * 3] = h.x; pos[i * 3 + 1] = h.y; pos[i * 3 + 2] = h.z;
+      const b = Math.pow(1 - i / this.N, 1.7) * vis;
+      col[i * 3] = 0.62 * b; col[i * 3 + 1] = 0.8 * b; col[i * 3 + 2] = 1.0 * b;
+    }
+    this.points.geometry.attributes.position.needsUpdate = true;
+    this.points.geometry.attributes.color.needsUpdate = true;
+
+    if (!this.startedFired && this.state === 'flying' && t > 0.02) {
+      this.startedFired = true;
+      return 'started';
+    }
+    if (this.state === 'fading' && vis <= 0) this.end();
+    return null;
+  }
+
+  end() {
+    this.state = 'idle';
+    this.group.visible = false;
+    this.points.visible = false;
+  }
+}
+
 // ---------- Campfire (particle fire + light) ----------
 function buildCampfires(scene) {
   const spots = [

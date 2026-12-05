@@ -623,6 +623,7 @@
   const glints = new WaterGlints(scene);
   const foxes = new Foxes(scene, FOX_SPAWNS);
   const meteors = new MeteorShower(scene);
+  const comet = new Comet(scene);
   const wishStones = buildWishingStones(scene, WISHING_STONES);
   try {
     const found = JSON.parse(localStorage.getItem('longRideHome.wishes') || '[]');
@@ -2179,6 +2180,25 @@
       showToast('The sky opens — a shower of falling stars!', 5000);
       unlockAch('starherder');
     }
+    // ----- the comet: a rare night visitor, at most once every few nights -----
+    {
+      // detect the rising edge of full night: roll once per night
+      if (prevNightFactor <= 0.55 && nightFactor > 0.55) {
+        cometNightCooldown--;
+        if (cometNightCooldown <= 0 && weather.type === 'none' && Math.random() < 0.4) {
+          cometNightCooldown = 2 + Math.floor(Math.random() * 3);   // next window is 2-4 nights away
+          comet.launch();
+        }
+      }
+      prevNightFactor = nightFactor;
+      const cometEvent = comet.update(dt, nightFactor);
+      if (cometEvent === 'started') {
+        showToast('A comet crosses the night sky — its tail longer than the road home.', 6000);
+        unlockAch('cometwatch');
+      }
+    }
+    // ----- the glowfield: the wolfwood's mushroom meadow breathes light after dark -----
+    if (nightFactor > 0.5 && active().distanceTo(-180, 60) < 70) unlockAch('glowfield');
     updateCampfires(campsys, particles, dt, nightFactor);
     // the Wanderer's Camp great fire: banked glow by day, living blaze at night
     {
@@ -2327,6 +2347,7 @@
     checkDiscovery();
   }
   let dustTimer = 0, thunderTimer = 12, nightFactor = 0, input_gallop_flag = false, trackAcc = 0, lastDayLight = 1, starsSeen = 0, breathAcc = 0, birdTimer = 4, wasRaining = false, horseShakeT = 0, snowTrailDist = 0, stonePulseT = 0;
+  let prevNightFactor = 0, cometNightCooldown = 1;
 
   // ---------- HUD updates ----------
   // ---------- the wanted system: crimes earn stars, the posse comes ----------
@@ -2575,5 +2596,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, horse, audio, fish, stats };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, horse, audio, fish, stats, forceComet: () => comet.launch() };
 })();

@@ -206,7 +206,9 @@ const ACHIEVEMENTS = [
   { id: 'wayside',       name: 'A Fire That Waits',     desc: "Find the Wanderer's Camp between the mill and the spring." },
   { id: 'pathwalker',    name: 'The Short Road',        desc: 'Fast travel between two discovered camps.' },
   { id: 'eagleseye',     name: "The Eagle's Road",  desc: 'Ride beneath the golden eagle’s circuit and watch it bank away.' },
-  { id: 'wayshrine',     name: 'The Stone Remembers', desc: 'Find the Wayshrine on the hill between the village and the Wolfwood.' }
+  { id: 'wayshrine',     name: 'The Stone Remembers', desc: 'Find the Wayshrine on the hill between the village and the Wolfwood.' },
+  { id: 'cometwatch',    name: "The Night's Visitor", desc: 'Watch a comet cross the sky on a clear night.' },
+  { id: 'glowfield',     name: 'The Meadow Breathes', desc: 'Ride through the glowing mushroom field of the Wolfwood after dark.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
