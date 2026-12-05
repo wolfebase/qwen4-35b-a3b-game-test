@@ -133,6 +133,8 @@ class Weather {
 }
 
 // ---------- Day/night cycle ----------
+const TW_HEMI = new THREE.Color(0xc98a7a);   // twilight rose for the hemisphere light
+
 class DayNight {
   constructor(scene, skyMesh, sun, hemi, fog) {
     this.scene = scene;
@@ -359,7 +361,14 @@ class DayNight {
     this.fog.color.copy(this._c2).lerp(new THREE.Color(0x0a1024), this.nightFactor * 0.5);
 
     // hemisphere light dims at night
-    this.hemi.intensity = 0.25 + dayLight * 0.55;
+    // twilight floor: with the sun on the horizon the sky glows while the
+    // valley would otherwise render pitch black — lift just enough to read
+    // as silhouette instead of a hole in the world
+    const tw = Math.max(0, 1 - Math.abs(sunY) * 5);
+    this.hemi.intensity = 0.25 + dayLight * 0.55 + tw * 0.28;
+    if (!this._hemiBase) this._hemiBase = new THREE.Color(0xbfd4e8);
+    if (tw > 0) this.hemi.color.copy(this._hemiBase).lerp(TW_HEMI, tw * 0.55);
+    else this.hemi.color.copy(this._hemiBase);
 
     // stars & moon — the dome slowly wheels around the pole at night
     this.starMat.opacity = this.nightFactor * 0.9;
@@ -4598,6 +4607,50 @@ class Rooster {
         const p = Math.sin((0.5 - this.peckT) * Math.PI * 2);
         this.head.position.y = 0.55 - Math.max(0, p) * 0.18;
       }
+    }
+  }
+}// ============================================================
+//  WashLine — the village keeps its washing up in the wind
+// ============================================================
+class WashLine {
+  constructor(scene, x, z) {
+    this.x = x; this.z = z;
+    const hy0 = terrainHeight(x - 6, z);
+    const hy1 = terrainHeight(x + 6, z);
+    this.y = Math.min(hy0, hy1);
+    const g = new THREE.Group();
+    const woodMat = new THREE.MeshLambertMaterial({ color: 0x5a4230 });
+    const postGeo = new THREE.CylinderGeometry(0.07, 0.09, 1.8, 6);
+    for (const side of [-1, 1]) {
+      const p = new THREE.Mesh(postGeo, woodMat);
+      const py = side < 0 ? hy0 : hy1;
+      p.position.set(side * 6, py + 0.9, 0);
+      g.add(p);
+    }
+    const lineY = (hy0 + hy1) / 2 + 1.68;
+    const line = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 12, 4), woodMat);
+    line.rotation.z = Math.PI / 2;
+    line.position.y = lineY;
+    g.add(line);
+    this.cloths = [];
+    const cols = [0xd8cfc0, 0x7a9ab8, 0xc07a6a, 0xe4e0d2];
+    for (let i = 0; i < 4; i++) {
+      const geo = new THREE.PlaneGeometry(0.85, 1.05);
+      geo.translate(0, -0.525, 0);            // pivot at the top edge
+      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: cols[i], side: THREE.DoubleSide }));
+      m.position.set(-4.5 + i * 3, lineY - 0.02, 0);
+      g.add(m);
+      this.cloths.push({ m, ph: i * 1.7 });
+    }
+    g.position.set(x, 0, z);
+    scene.add(g);
+    this.group = g;
+  }
+  update(dt, wind, t) {
+    const a = 0.12 + wind * 0.5;
+    for (const c of this.cloths) {
+      c.m.rotation.x = Math.sin(t * 3.2 + c.ph) * a;
+      c.m.rotation.y = Math.sin(t * 2.1 + c.ph * 1.3) * a * 0.5;
     }
   }
 }

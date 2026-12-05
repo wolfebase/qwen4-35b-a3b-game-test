@@ -24,6 +24,7 @@
   const trees = buildTrees(scene);
   buildScatter(scene);
   const village = buildVillage(scene);
+  const washline = new WashLine(scene, 28, 300);
   const cabin = buildCabin(scene);
   const chimneySmoke = new ChimneySmoke(scene, CHIMNEY_SPOTS);
   // roofs take the snow with the terrain: remember each material's clear-weather colour
@@ -3243,7 +3244,17 @@
       unlockAch('eveningstar');
       showToast('One star keeps its own hours: the morning star, low and steady, going ahead of the sun the whole day long.', 4500);
     }
-    rooster.update(dt, dayNight.time, () => audio.roosterCrow());
+    rooster.update(dt, dayNight.time, () => {
+      if (active().distanceTo(rooster.x, rooster.z) < 90) audio.roosterCrow();
+    });
+    washline.update(dt, windStrength, t);
+    if (windStrength > 0.65 && !achUnlocked.has('washday')) {
+      const dwx = active().distanceTo(washline.x, washline.z);
+      if (dwx < 14) {
+        unlockAch('washday');
+        showToast('Three shirts and a sheet snap hard to the east — the village washing line doing its loud, daily work.', 4500);
+      }
+    }
     if (rooster.crowT > 0 && !achUnlocked.has('firstcrow') && active().distanceTo(rooster.x, rooster.z) < 60) {
       unlockAch('firstcrow');
       showToast('The rooster throws its head back and calls the farm awake. Everything in the yard pretends it was already up.', 4500);
@@ -3899,5 +3910,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, snowRoofMats, puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, snowRoofMats, puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, forceComet: () => comet.launch() };
 })();
