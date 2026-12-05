@@ -237,7 +237,8 @@ const ACHIEVEMENTS = [
   { id: 'firstcrow', name: 'The Farm Wakes', desc: 'Hear the rooster call the farmstead awake at first light.' },
   { id: 'washday', name: 'Washing Day', desc: 'Galloping past the village washing line when the wind is up.' },
   { id: 'kingfisher', name: "The River's Jewel", desc: 'Watch a kingfisher dive and come up with a fish.' },
-  { id: 'bellring', name: 'The Bell Keeps the Hours', desc: 'Hear the village bell ring itself at first light or last.' }
+  { id: 'bellring', name: 'The Bell Keeps the Hours', desc: 'Hear the village bell ring itself at first light or last.' },
+  { id: 'wildherd', name: 'Shadows in the Meadow', desc: 'Spend a quiet, walking moment among the wild horses without scattering them.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

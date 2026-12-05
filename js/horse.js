@@ -299,4 +299,183 @@ class HorseController {
   distanceTo(x, z) {
     return Math.hypot(this.pos.x - x, this.pos.z - z);
   }
+}// ============================================================
+//  Wild horses of the south meadow — a herd that grazes,
+//  wanders, and bolts when something gallops at them.
+// ============================================================
+class WildHorse {
+  constructor(scene, x, z, coat, maneC, scale) {
+    this.homeX = x; this.homeZ = z;
+    this.pos = new THREE.Vector3(x, terrainHeight(x, z), z);
+    this.heading = Math.random() * Math.PI * 2;
+    this.speed = 0;
+    this.state = 'graze';
+    this.timer = 2 + Math.random() * 6;
+    this.phase = Math.random() * 10;
+    this.wx = x; this.wz = z;
+
+    const g = new THREE.Group();
+    const coatMat = new THREE.MeshLambertMaterial({ color: coat });
+    const darkMat = new THREE.MeshLambertMaterial({ color: 0x2a1a10 });
+    const maneMat = new THREE.MeshLambertMaterial({ color: maneC });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.3, 2.2), coatMat);
+    body.position.y = 1.45; g.add(body);
+    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.62, 8, 6), coatMat);
+    chest.position.set(0, 1.5, 1.05); g.add(chest);
+    const rump = new THREE.Mesh(new THREE.SphereGeometry(0.64, 8, 6), coatMat);
+    rump.position.set(0, 1.5, -1.0); g.add(rump);
+    const neckPivot = new THREE.Group(); neckPivot.position.set(0, 1.85, 1.05); g.add(neckPivot);
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.2, 0.55), coatMat);
+    neck.position.set(0, 0.45, 0.22); neck.rotation.x = 0.5; neckPivot.add(neck);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.44, 0.9), coatMat);
+    head.position.set(0, 1.0, 0.7); head.rotation.x = 0.35; neckPivot.add(head);
+    const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.3), darkMat);
+    muzzle.position.set(0, 0.88, 1.12); neckPivot.add(muzzle);
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 4), maneMat);
+      ear.position.set(s * 0.14, 1.3, 0.5); neckPivot.add(ear);
+    }
+    const mane = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.6), maneMat);
+    mane.position.set(0, 0.6, 0.05); neckPivot.add(mane);
+    const tailPivot = new THREE.Group(); tailPivot.position.set(0, 1.7, -1.55); g.add(tailPivot);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.2, 0.24), maneMat);
+    tail.position.set(0, -0.5, -0.12); tail.rotation.x = 0.3; tailPivot.add(tail);
+    const legs = [];
+    const defs = [[-0.42, 0.8, 0], [0.42, 0.8, Math.PI], [-0.42, -0.85, Math.PI], [0.42, -0.85, 0]];
+    for (const [lx, lz, off] of defs) {
+      const pivot = new THREE.Group(); pivot.position.set(lx, 1.3, lz); g.add(pivot);
+      const up = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.7, 0.3), coatMat);
+      up.position.y = -0.35; pivot.add(up);
+      const lo = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.55, 0.2), darkMat);
+      lo.position.y = -0.95; pivot.add(lo);
+      const hoof = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.22), maneMat);
+      hoof.position.y = -1.25; pivot.add(hoof);
+      legs.push({ pivot, off });
+    }
+    g.scale.setScalar(scale || 1);
+    scene.add(g);
+    this.group = g; this.neckPivot = neckPivot; this.tailPivot = tailPivot; this.legs = legs;
+  }
+
+  turnToward(want, dt, rate) {
+    let dh = want - this.heading;
+    while (dh > Math.PI) dh -= Math.PI * 2;
+    while (dh < -Math.PI) dh += Math.PI * 2;
+    this.heading += dh * Math.min(1, dt * rate);
+  }
+
+  pickWander() {
+    const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 14;
+    this.wx = this.homeX + Math.cos(a) * r;
+    this.wz = this.homeZ + Math.sin(a) * r;
+  }
+
+  update(dt, riderPos, riderSpeed, audio, now) {
+    const dx = riderPos.x - this.pos.x, dz = riderPos.z - this.pos.z;
+    const d = Math.hypot(dx, dz) || 0.001;
+    this.timer -= dt;
+
+    if (this.state !== 'flee' && d < 26 && riderSpeed > 10) {
+      this.state = 'flee';
+      this.timer = 4 + Math.random() * 3;
+      if (audio && d < 90) audio.whinny();
+    }
+
+    let targetSpeed = 0, neckT = 0.15;
+    if (this.state === 'graze') {
+      targetSpeed = 0; neckT = 0.9;
+      if (this.timer <= 0) { this.state = 'wander'; this.timer = 6 + Math.random() * 8; this.pickWander(); }
+    } else if (this.state === 'wander') {
+      targetSpeed = 2.1; neckT = 0.15;
+      this.turnToward(Math.atan2(this.wx - this.pos.x, this.wz - this.pos.z), dt, 2.5);
+      if (this.timer <= 0 || Math.hypot(this.wx - this.pos.x, this.wz - this.pos.z) < 2) {
+        this.state = 'graze'; this.timer = 4 + Math.random() * 7;
+      }
+    } else {
+      // flee: straight away from the threat, then wander back home
+      targetSpeed = 21; neckT = -0.1;
+      this.turnToward(Math.atan2(-dx, -dz), dt, 4);
+      if (this.timer <= 0) {
+        this.state = 'wander'; this.timer = 8 + Math.random() * 6;
+        this.wx = this.homeX + (Math.random() - 0.5) * 10;
+        this.wz = this.homeZ + (Math.random() - 0.5) * 10;
+      }
+    }
+
+    this.speed += (targetSpeed - this.speed) * Math.min(1, dt * (this.state === 'flee' ? 2.2 : 1.4));
+    this.pos.x += Math.sin(this.heading) * this.speed * dt;
+    this.pos.z += Math.cos(this.heading) * this.speed * dt;
+    const rc = riverCenterX(this.pos.z);
+    if (this.pos.x < rc + 6) this.pos.x = rc + 6;      // they will not drink in the river
+    const lim = WORLD.HALF - 10;
+    this.pos.x = Math.max(-lim, Math.min(lim, this.pos.x));
+    this.pos.z = Math.max(-lim, Math.min(lim, this.pos.z));
+    this.pos.y = terrainHeight(this.pos.x, this.pos.z);
+
+    const absS = this.speed;
+    if (absS > 0.3) {
+      this.phase += dt * (3.5 + absS * 0.55);
+      const amp = Math.min(0.75, 0.22 + absS * 0.028);
+      for (const leg of this.legs) leg.pivot.rotation.x = Math.sin(this.phase + leg.off) * amp;
+    } else {
+      for (const leg of this.legs) leg.pivot.rotation.x *= 0.88;
+    }
+    const grazeBob = this.state === 'graze' ? Math.sin(now * 0.7 + this.phase) * 0.06 : 0;
+    this.neckPivot.rotation.x += (neckT + grazeBob - this.neckPivot.rotation.x) * Math.min(1, dt * 3);
+    this.tailPivot.rotation.z = Math.sin(now * 2.1 + this.phase) * 0.14;
+    this.tailPivot.rotation.x = (this.state === 'flee' ? -0.55 : 0.1) - Math.min(0.4, absS * 0.02);
+    this.group.position.copy(this.pos);
+    this.group.rotation.y = this.heading;
+  }
+}
+
+class WildHerd {
+  constructor(scene, cx, cz) {
+    const coats = [0x6b4226, 0x2e2620, 0xb8a88a, 0x8a5a3a, 0x4a3a30, 0xd8d0c0];
+    const manes = [0x241610, 0x16120c, 0x8a7a5a, 0x3a2a1a, 0x241610, 0xa89880];
+    this.horses = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.4;
+      const r = 5 + (i % 3) * 5;
+      this.horses.push(new WildHorse(scene, cx + Math.cos(a) * r, cz + Math.sin(a) * r, coats[i], manes[i], 1));
+    }
+    this.foal = new WildHorse(scene, cx + 2, cz + 3, 0x9a6a42, 0x3a2a1a, 0.6);
+    this.mom = this.horses[0];
+    this.list = this.horses.concat([this.foal]);
+    this.calm = 0;
+    this.seen = false;
+  }
+
+  update(dt, riderPos, riderSpeed, audio, now) {
+    for (const h of this.horses) h.update(dt, riderPos, riderSpeed, audio, now);
+
+    // the foal never strays far from its mother
+    const f = this.foal, m = this.mom;
+    const fdx = m.pos.x + 2.5 - f.pos.x, fdz = m.pos.z - 2.5 - f.pos.z;
+    const fd = Math.hypot(fdx, fdz);
+    if (fd > 3) {
+      f.turnToward(Math.atan2(fdx, fdz), dt, 3);
+      const cap = m.state === 'flee' ? 19 : (fd > 10 ? 9 : 4.5);
+      f.speed = Math.min(cap, f.speed + dt * 8);
+      f.pos.x += Math.sin(f.heading) * f.speed * dt;
+      f.pos.z += Math.cos(f.heading) * f.speed * dt;
+      f.pos.y = terrainHeight(f.pos.x, f.pos.z);
+      f.phase += dt * (4 + f.speed * 0.6);
+      for (const leg of f.legs) leg.pivot.rotation.x = Math.sin(f.phase + leg.off) * 0.3;
+    } else {
+      f.speed *= 0.9;
+      for (const leg of f.legs) leg.pivot.rotation.x *= 0.88;
+    }
+    f.group.position.copy(f.pos);
+    f.group.rotation.y = f.heading;
+
+    // a quiet moment among them (walking, not galloping) earns their trust
+    let near = 0;
+    for (const h of this.list) {
+      if (Math.hypot(h.pos.x - riderPos.x, h.pos.z - riderPos.z) < 16) near++;
+    }
+    if (near >= 2 && riderSpeed < 8) this.calm += dt;
+    else this.calm = Math.max(0, this.calm - dt * 2);
+    if (this.calm > 8) this.seen = true;
+  }
 }
