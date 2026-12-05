@@ -4343,3 +4343,106 @@ class AuroraGlow {
     this.mat.opacity = this.level * 0.21 * (0.75 + 0.25 * Math.sin(this.tt * 0.5));
   }
 }
+
+// ---------- Village Well: draw a bucket of cold water from the green ----------
+class VillageWell {
+  constructor(scene, x, z) {
+    this.x = x; this.z = z;
+    const y = terrainHeight(x, z);
+    this.g = new THREE.Group();
+    this.g.position.set(x, y, z);
+    const stone = new THREE.MeshLambertMaterial({ color: 0x9a9a94 });
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.3, 0.85, 12, 1, true), stone);
+    ring.position.y = 0.42;
+    ring.material.side = THREE.DoubleSide;
+    this.g.add(ring);
+    const water = new THREE.Mesh(
+      new THREE.CircleGeometry(1.05, 16).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x14324a }));
+    water.position.y = 0.5;
+    this.g.add(water);
+    const wood = new THREE.MeshLambertMaterial({ color: 0x6a4a2a });
+    for (const s of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.3, 0.14), wood);
+      post.position.set(s * 1.05, 1.15, 0);
+      this.g.add(post);
+    }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.16, 0.16), wood);
+    beam.position.y = 2.3;
+    this.g.add(beam);
+    const crank = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 6), wood);
+    crank.rotation.z = Math.PI / 2;
+    crank.position.set(1.3, 2.3, 0);
+    this.g.add(crank);
+    this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 4),
+      new THREE.MeshBasicMaterial({ color: 0x3a2a1a }));
+    this.g.add(this.rope);
+    this.bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.19, 0.32, 10), wood);
+    this.g.add(this.bucket);
+    this.state = 'idle';
+    this.t = 0;
+    this.busy = false;
+    this.justDone = false;
+    this.setBucket(1.55);
+    scene.add(this.g);
+  }
+  setBucket(y) {
+    this.bucket.position.y = y;
+    const top = 2.28;
+    const len = Math.max(0.05, top - y - 0.16);
+    this.rope.scale.y = len;
+    this.rope.position.y = y + 0.16 + len / 2;
+  }
+  draw() {
+    if (this.busy) return;
+    this.busy = true;
+    this.state = 'drop';
+    this.t = 0;
+  }
+  update(dt) {
+    if (!this.busy) return;
+    this.t += dt;
+    if (this.state === 'drop') {
+      this.setBucket(1.55 - Math.min(1, this.t / 0.9) * 0.95);
+      if (this.t > 1.0) { this.state = 'hang'; this.t = 0; }
+    } else if (this.state === 'hang') {
+      this.setBucket(0.6 + Math.sin(this.t * 9) * 0.03);
+      if (this.t > 0.8) { this.state = 'rise'; this.t = 0; }
+    } else if (this.state === 'rise') {
+      this.setBucket(0.6 + Math.min(1, this.t / 1.1) * 0.95);
+      if (this.t > 1.2) {
+        this.busy = false;
+        this.state = 'idle';
+        this.justDone = true;
+        this.setBucket(1.55);
+      }
+    }
+  }
+}
+
+// ---------- Spring Lilies: pads and blossoms on the blue spring ----------
+class SpringLilies {
+  constructor(scene, cx, cz, py) {
+    const g = new THREE.Group();
+    const padMat = new THREE.MeshLambertMaterial({ color: 0x4a8a42, side: THREE.DoubleSide });
+    const bloomMat = new THREE.MeshLambertMaterial({ color: 0xf0a0c0 });
+    for (let i = 0; i < 9; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 3 + Math.random() * 6.5;
+      const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+      const pad = new THREE.Mesh(
+        new THREE.CircleGeometry(0.7 + Math.random() * 0.6, 14, 0, 5.5).rotateX(-Math.PI / 2),
+        padMat);
+      pad.position.set(x, py + 0.03, z);
+      pad.rotation.y = Math.random() * Math.PI * 2;
+      g.add(pad);
+      if (i % 4 === 0) {
+        const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), bloomMat);
+        bloom.position.set(x, py + 0.12, z);
+        g.add(bloom);
+      }
+    }
+    scene.add(g);
+    this.group = g;
+  }
+}
