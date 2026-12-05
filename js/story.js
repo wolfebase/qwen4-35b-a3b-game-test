@@ -217,7 +217,8 @@ const ACHIEVEMENTS = [
   { id: 'eldest', name: 'Older Than Roads', desc: 'Find the Eldest Tree keeping its light in the deep Wolfwood.' },
   { id: 'geode', name: 'The Heart of the Hill', desc: 'Find the Crystal Hollow singing beneath the cliffs.' },
   { id: 'dashwin', name: 'Speed of the South Wind', desc: 'Win the Village Dash — beat Rowan home down the long road.' },
-  { id: 'stagroad', name: 'Where the Light Went', desc: 'Witness the spectral stag reach the starlit glade — ride slow enough to be allowed.' }
+  { id: 'stagroad', name: 'Where the Light Went', desc: 'Witness the spectral stag reach the starlit glade — ride slow enough to be allowed.' },
+  { id: 'owlthree', name: 'The Wood Answers', desc: 'Hear the wolfwood owl call three times in a single night.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

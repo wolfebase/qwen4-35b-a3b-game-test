@@ -631,10 +631,19 @@
     showToast('Starlings wheel above ' + roostName + ' — a living storm of wings.', 6000);
     unlockAch('murmuration');
   };
+  murmur.onGather = (roost) => {
+    showToast('Starlings are gathering over ' + roost.name + ' tonight — the sky will murmur at dusk.', 5000);
+  };
   const wisps = new Wisps(scene);
   wisps.onFlee = (n) => {
     if (n === 1) showToast("A will-o'-the-wisp darts away, relighting farther off. Folklore says: follow it.", 5000);
     else if (n === 2) showToast('The light leaps again — closer to whatever it is guarding.', 4000);
+  };
+  const owls = new Owls(scene);
+  owls.onHoot = (n) => {
+    audio.hoot();
+    if (n === 1) showToast('An owl calls from the wolfwood dark — two amber eyes, unblinking.', 4500);
+    else if (n === 3) unlockAch('owlthree');
   };
   const wishStones = buildWishingStones(scene, WISHING_STONES);
   try {
@@ -1869,6 +1878,7 @@
   try { gladeBloomed = localStorage.getItem('longRideHome.gladeBloomed') === '1'; } catch (e) {}
   let gladeGlow = gladeBloomed ? 0.5 : 0.12;
   let bloomBoost = 0;
+  let auroraResNotified = false;
 
   function discoverStarlitGlade() {
     audio.chime();
@@ -2645,16 +2655,21 @@
     aurora.update(dt, nightFactor, t);
     murmur.update(dt, nightFactor, t, active().pos);
     wisps.update(dt, nightFactor, t, active().pos);
+    owls.update(dt, nightFactor, active().pos);
     if (wisps.cache) {
       const hoard = wisps.tryCollect(active().pos);
       if (hoard) {
-        stats.money = (stats.money || 0) + hoard.coins; saveStats();
+        stats.money = (stats.money || 0) + hoard.coins;
+        if (hoard.shard) stats.shards = (stats.shards || 0) + 1;
+        saveStats();
         const hy = terrainHeight(hoard.x, hoard.z);
         for (let i = 0; i < 26; i++) {
           const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2.5;
           particles.emit(hoard.x, hy + 0.6, hoard.z, Math.cos(a) * sp, 1.5 + Math.random() * 2.5, Math.sin(a) * sp, new THREE.Color(0xffd76a), 1.2 + Math.random() * 0.6, -3);
         }
-        showToast('The wisp settles over a hidden hoard — ' + hoard.coins + ' coin, glinting under the leaves.', 6000);
+        showToast(hoard.shard
+          ? "The wisp's hoard glitters — " + hoard.coins + ' coin, and a shard of star-iron among them. Fen will pay for it.'
+          : 'The wisp settles over a hidden hoard — ' + hoard.coins + ' coin, glinting under the leaves.', 6000);
         unlockAch('wispfinder');
         audio.chime();
       }
@@ -2691,6 +2706,7 @@
       stagPrevNF = nightFactor;
       if (nightFactor < 0.3) {
         stagNight = false;
+        auroraResNotified = false;
         if (stagState) { stag.group.visible = false; stagState = null; }
       }
       if (stagState) {
@@ -2807,7 +2823,16 @@
     // ----- the Crystal Hollow: singing shards, glowworms, and a teal breath of light -----
     {
       touchPulse = Math.max(0, touchPulse - dt * 0.45);
-      const cbase = (hollow.touched ? 0.28 : 0.1) + nightFactor * 1.05 + touchPulse * 1.4;
+      // under a high aurora the crystals answer: brighter, slower, shedding sparks
+      const auroraUp = nightFactor > 0.6;
+      const cbase = (hollow.touched ? 0.28 : 0.1) + nightFactor * 1.05 + touchPulse * 1.4 + (auroraUp ? 0.3 + Math.sin(t * 0.9) * 0.12 : 0);
+      if (auroraUp && !auroraResNotified) {
+        auroraResNotified = true;
+        showToast("The northern lights are up — the hollow's crystals answer, brighter and slower.", 5000);
+      }
+      if (auroraUp && Math.random() < dt * 1.5) {
+        particles.emit(hollow.x + (Math.random() - 0.5) * 6, hollow.y + 1, hollow.z + (Math.random() - 0.5) * 6, 0, 0.8 + Math.random(), 0, new THREE.Color(0x8affd8), 1.6, -0.3);
+      }
       for (const c of hollow.crystals) {
         c.mat.emissiveIntensity = cbase * (0.75 + Math.sin(t * 1.3 + c.phase) * 0.25);
       }
@@ -3213,5 +3238,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, horse, audio, fish, stats, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, horse, audio, fish, stats, forceComet: () => comet.launch() };
 })();

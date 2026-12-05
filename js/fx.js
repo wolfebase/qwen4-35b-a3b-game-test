@@ -646,6 +646,7 @@ class Murmuration {
     this.vis = 0;            // 0..1 visibility factor (fades in/out with the dusk window)
     this.witnessed = false;  // one toast + achievement per evening
     this.onWitness = null;
+    this.onGather = null;    // fired once when the flock picks its roost at dusk
   }
 
   // Dusk window: starlings gather in the half-light and scatter by full night.
@@ -655,6 +656,7 @@ class Murmuration {
       this.active = true;
       this.roost = this.roosts[Math.floor(Math.random() * this.roosts.length)];
       this.witnessed = false;
+      if (this.onGather) this.onGather(this.roost);
     } else if (!inWindow && this.active) {
       this.active = false;
       this.roost = null;
@@ -796,16 +798,65 @@ class Wisps {
     this.cache = { g, gem, x, z, spin: 0 };
   }
 
-  // rider over the hoard → take it. Returns { coins, x, z } or null.
+  // rider over the hoard → take it. Returns { coins, shard, x, z } or null.
   tryCollect(playerPos) {
     if (!this.cache) return null;
     if (Math.hypot(playerPos.x - this.cache.x, playerPos.z - this.cache.z) < 3.5) {
-      const out = { coins: 8 + Math.floor(Math.random() * 9), x: this.cache.x, z: this.cache.z };
+      const out = { coins: 8 + Math.floor(Math.random() * 9), shard: Math.random() < 0.2, x: this.cache.x, z: this.cache.z };
       this.scene.remove(this.cache.g);
       this.cache = null;
       return out;
     }
     return null;
+  }
+}
+
+// ---------- Owls: amber eyes in the wolfwood dark, and the calls that answer ----------
+class Owls {
+  constructor(scene) {
+    this.owls = [];
+    const spots = [{ x: -200, z: 100 }, { x: -140, z: 20 }];
+    for (const s of spots) {
+      const gy = terrainHeight(s.x, s.z);
+      const g = new THREE.Group();
+      const mkEye = () => new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 5),
+        new THREE.MeshBasicMaterial({ color: 0xffc860, transparent: true, opacity: 0, fog: false }));
+      const e1 = mkEye(), e2 = mkEye();
+      e1.position.set(-0.24, 0, 0);
+      e2.position.set(0.24, 0, 0);
+      g.add(e1, e2);
+      g.position.set(s.x, gy + 9, s.z);
+      scene.add(g);
+      this.owls.push({ g, eyes: [e1, e2], blinkT: 1.5 + Math.random() * 3, hootT: 7 + Math.random() * 14 });
+    }
+    this.hoots = 0;       // calls heard tonight, counted while the rider is close
+    this.onHoot = null;
+  }
+
+  update(dt, nightFactor, playerPos) {
+    if (nightFactor < 0.3) this.hoots = 0;   // dawn: the count starts over
+    const vis = nightFactor > 0.5 ? Math.min(1, (nightFactor - 0.5) * 2.5) : 0;
+    for (const o of this.owls) {
+      const dx = playerPos.x - o.g.position.x, dz = playerPos.z - o.g.position.z;
+      o.g.rotation.y = Math.atan2(dx, dz);   // the eyes follow you
+      o.blinkT -= dt;
+      let eyeOp = vis;
+      if (o.blinkT <= 0) {
+        eyeOp = vis * 0.07;                  // eyes shut — just dark
+        if (o.blinkT < -0.18) o.blinkT = 2 + Math.random() * 4;
+      }
+      o.eyes[0].material.opacity = eyeOp;
+      o.eyes[1].material.opacity = eyeOp;
+      o.hootT -= dt;
+      if (o.hootT <= 0) {
+        o.hootT = 9 + Math.random() * 16;
+        const d = Math.hypot(dx, dz);
+        if (vis > 0.5 && d < 130 && this.onHoot) {
+          this.hoots++;
+          this.onHoot(this.hoots);
+        }
+      }
+    }
   }
 }
 
@@ -1797,6 +1848,24 @@ class GameAudio {
       g.gain.exponentialRampToValueAtTime(0.0001, t + delay + 0.5);
       o.connect(g).connect(this.master);
       o.start(t + delay); o.stop(t + delay + 0.55);
+    }
+  }
+
+  // owl call: two soft descending hoots
+  hoot() {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime;
+    for (const call of [[430, 300, 0, 0.09], [390, 270, 0.55, 0.07]]) {
+      const o = this.ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(call[0], t + call[2]);
+      o.frequency.exponentialRampToValueAtTime(call[1], t + call[2] + 0.28);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t + call[2]);
+      g.gain.exponentialRampToValueAtTime(call[3], t + call[2] + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + call[2] + 0.42);
+      o.connect(g).connect(this.master);
+      o.start(t + call[2]); o.stop(t + call[2] + 0.5);
     }
   }
 
