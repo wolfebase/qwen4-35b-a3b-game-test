@@ -2607,3 +2607,96 @@ class WaterGlints {
     this.mat.size = 0.4 + Math.max(0, Math.sin(t * 1.3)) * 0.25;
   }
 }
+
+// ---------- Dawn mist: a low veil drifting through the valley at first light ----------
+class MistField {
+  constructor(scene, count = 34) {
+    this.scene = scene;
+    this.sprites = [];
+    this.factor = 0;        // 0 = clear air, 1 = peak of the dawn veil
+    this.notified = false;  // toast fires once per dawn
+
+    // one soft radial blob, drawn once and shared by every veil
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 128;
+    const c2 = cv.getContext('2d');
+    const grad = c2.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+    grad.addColorStop(0.5, 'rgba(255,255,255,0.35)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    c2.fillStyle = grad;
+    c2.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(cv);
+
+    // zones: the low ground where mist pools — central valley, south fields,
+    // Wolfwood edge, east meadows, south hills, and the spring hollow
+    const zones = [
+      { x: 0, z: 120, r: 150, n: 8 },
+      { x: 60, z: 255, r: 110, n: 6 },
+      { x: -160, z: 40, r: 110, n: 6 },
+      { x: 175, z: -55, r: 100, n: 6 },
+      { x: -60, z: -195, r: 110, n: 5 },
+      { x: 215, z: 175, r: 70, n: 3 }
+    ];
+    let placed = 0;
+    for (const zn of zones) {
+      for (let i = 0; i < zn.n && placed < count; i++, placed++) {
+        const a = Math.random() * Math.PI * 2;
+        const d = Math.sqrt(Math.random()) * zn.r;
+        const x = zn.x + Math.cos(a) * d;
+        const z = zn.z + Math.sin(a) * d;
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, fog: true, color: 0xeef2f6 });
+        const s = new THREE.Sprite(mat);
+        const w = 26 + Math.random() * 34;
+        s.scale.set(w, w * 0.4, 1);
+        s.position.set(x, terrainHeight(x, z) + 1.2 + Math.random() * 2.4, z);
+        scene.add(s);
+        this.sprites.push({
+          s, mat, zone: zn,
+          vx: 0.5 + Math.random() * 0.9,          // a slow wind from the west
+          vz: (Math.random() - 0.5) * 0.5,
+          gain: 0.5 + Math.random() * 0.45,
+          ph: Math.random() * Math.PI * 2,
+          sp: 0.1 + Math.random() * 0.2
+        });
+      }
+    }
+    this._cool = new THREE.Color(0xdde6f2);
+    this._warm = new THREE.Color(0xf8e6c8);
+    this._tint = new THREE.Color();
+  }
+
+  // time: DayNight's 0..1 clock (0.25 = sunrise). Returns the current mist factor.
+  update(dt, time) {
+    // a dawn bell: the veil peaks a little after first light and is gone by mid-morning
+    let d = Math.abs(time - 0.28);
+    d = Math.min(d, 1 - d);                        // wrap around midnight
+    const bell = Math.max(0, 1 - (d / 0.115) * (d / 0.115));
+    this.factor += (bell - this.factor) * Math.min(1, dt * 0.5);
+    const f = this.factor;
+    const vis = f > 0.02;
+    // golden just after sunrise, cooling toward white as the morning grows
+    const warm = Math.max(0, 1 - Math.abs(time - 0.3) / 0.09);
+    this._tint.copy(this._cool).lerp(this._warm, warm * 0.85);
+    const t = performance.now() * 0.001;
+    for (const p of this.sprites) {
+      p.s.visible = vis;
+      if (!vis) continue;
+      p.mat.color.copy(this._tint);
+      // drift with the wind; wrap back to the upwind side when the veil leaves its zone
+      p.s.position.x += p.vx * dt;
+      p.s.position.z += p.vz * dt;
+      const dx = p.s.position.x - p.zone.x, dz = p.s.position.z - p.zone.z;
+      const lim = p.zone.r + 24;
+      if (dx * dx + dz * dz > lim * lim) {
+        p.s.position.x = p.zone.x - p.zone.r * (0.6 + Math.random() * 0.4);
+        p.s.position.z = p.zone.z + (Math.random() - 0.5) * p.zone.r * 1.4;
+        p.s.position.y = terrainHeight(p.s.position.x, p.s.position.z) + 1.2 + Math.random() * 2.4;
+      }
+      // each veil breathes on its own rhythm
+      const breathe = 0.55 + 0.45 * Math.sin(t * p.sp + p.ph);
+      p.mat.opacity = f * p.gain * breathe * 0.34;
+    }
+    return f;
+  }
+}
