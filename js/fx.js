@@ -2968,3 +2968,62 @@ class RipplePool {
     }
   }
 }
+
+// ---------- Rain rings: where storm rain strikes the river and the spring ----------
+class RainRings {
+  constructor(scene, n = 26) {
+    this.items = [];
+    const geo = new THREE.RingGeometry(0.26, 0.4, 20);
+    geo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < n; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xbcd6e4, transparent: true, opacity: 0,
+        depthWrite: false, side: THREE.DoubleSide
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.visible = false;
+      scene.add(m);
+      this.items.push({ mesh: m, t: 0 });
+    }
+    this.cursor = 0;
+    this.acc = 0;
+  }
+
+  spawn(x, y, z) {
+    const it = this.items[this.cursor];
+    this.cursor = (this.cursor + 1) % this.items.length;
+    it.mesh.position.set(x, y, z);
+    it.mesh.scale.setScalar(0.5);
+    it.mesh.material.opacity = 0.5;
+    it.mesh.visible = true;
+    it.t = 0;
+  }
+
+  // intensity 0..1 of falling rain; rings only where the water is
+  update(dt, riderPos, intensity) {
+    if (intensity > 0.25) {
+      this.acc += dt * intensity * 14;
+      while (this.acc >= 1) {
+        this.acc -= 1;
+        if (Math.random() < 0.3 && Math.abs(riderPos.x - 220) < 70 && Math.abs(riderPos.z - 180) < 70) {
+          const a = Math.random() * Math.PI * 2, r = Math.random() * 10;
+          this.spawn(220 + Math.cos(a) * r, terrainHeight(220, 180) + 0.68, 180 + Math.sin(a) * r);
+        } else {
+          const z = riderPos.z + (Math.random() - 0.5) * 100;
+          const x = riverCenterX(z) + (Math.random() - 0.5) * 34;
+          this.spawn(x, WORLD.WATER_LEVEL + 0.06, z);
+        }
+      }
+    } else {
+      this.acc = 0;
+    }
+    for (const it of this.items) {
+      if (!it.mesh.visible) continue;
+      it.t += dt;
+      const p = it.t / 0.7;
+      if (p >= 1) { it.mesh.visible = false; continue; }
+      it.mesh.scale.setScalar(0.5 + p * 2.6);
+      it.mesh.material.opacity = 0.5 * (1 - p) * (1 - p);
+    }
+  }
+}
