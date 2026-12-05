@@ -230,7 +230,8 @@ const ACHIEVEMENTS = [
   { id: 'otterwatch', name: "The River's Ghost", desc: 'Be close when an otter surfaces a bend ahead.' },
   { id: 'shaftwood', name: 'The Wood Lets Light In', desc: 'Ride under the light shafts of the Wolfwood at dawn or dusk.' },
   { id: 'moonriver', name: 'The Silver Road', desc: 'Ride beside the river when the full moon lays its road on the water.' },
-  { id: 'bluefire', name: 'Blue Fire in the Water', desc: 'Stir the night river and let the blue fire follow your wake.' }
+  { id: 'bluefire', name: 'Blue Fire in the Water', desc: 'Stir the night river and let the blue fire follow your wake.' },
+  { id: 'aurorariver', name: 'The Sky Lies Down in the River', desc: "Watch the aurora's reflection move on the water at night." }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

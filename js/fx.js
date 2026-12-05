@@ -661,6 +661,7 @@ class Aurora {
 
   update(dt, nightFactor, t) {
     const vis = Math.max(0, nightFactor - 0.45) * 1.8;
+    this.level = vis;
     this.group.visible = vis > 0.02;
     if (!this.group.visible) return;
     for (const rb of this.ribbons) {
@@ -4273,5 +4274,72 @@ class SnowTracks {
     }
     this.mesh.instanceMatrix.needsUpdate = true;
     this.mesh.visible = any;
+  }
+}
+
+// ---------- Aurora Glow: the sky's green light lying on the river at night ----------
+class AuroraGlow {
+  constructor(scene, z0 = -440, z1 = 440, step = 12, width = 13) {
+    this.tt = 0;
+    this.level = 0;
+    const rows = Math.floor((z1 - z0) / step) + 1;
+    const pos = new Float32Array(rows * 2 * 3);
+    const uv = new Float32Array(rows * 2 * 2);
+    const idx = [];
+    for (let r = 0; r < rows; r++) {
+      const z = z0 + r * step;
+      const cx = riverCenterX(z);
+      pos[r * 6 + 0] = cx - width / 2; pos[r * 6 + 1] = WORLD.WATER_LEVEL + 0.05; pos[r * 6 + 2] = z;
+      pos[r * 6 + 3] = cx + width / 2; pos[r * 6 + 4] = WORLD.WATER_LEVEL + 0.05; pos[r * 6 + 5] = z;
+      const v = r / (rows - 1);
+      uv[r * 4 + 0] = 0; uv[r * 4 + 1] = v * 10;
+      uv[r * 4 + 2] = 1; uv[r * 4 + 3] = v * 10;
+      if (r < rows - 1) {
+        const a = r * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    // soft band: faded banks, slow vertical ripple via uv scroll
+    const cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 64;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 64, 0);
+    g.addColorStop(0, '#000000'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, '#000000');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    // vertical bands so the uv scroll reads as light moving on the water
+    const gv = ctx.createLinearGradient(0, 0, 0, 64);
+    gv.addColorStop(0, '#9a9a9a'); gv.addColorStop(0.35, '#ffffff');
+    gv.addColorStop(0.7, '#8a8a8a'); gv.addColorStop(1, '#d0d0d0');
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = gv;
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.globalCompositeOperation = 'source-over';
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    this.tex = tex;
+    this.mat = new THREE.MeshBasicMaterial({
+      color: 0x46e0b0, alphaMap: tex, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+    });
+    this.mesh = new THREE.Mesh(geo, this.mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 4;
+    this.mesh.visible = false;
+    scene.add(this.mesh);
+  }
+  update(dt, level, t) {
+    this.tt += dt;
+    this.level += (level - this.level) * Math.min(1, dt * 1.2);
+    const show = this.level > 0.03;
+    this.mesh.visible = show;
+    if (!show) return;
+    this.tex.offset.y = (this.tex.offset.y + dt * 0.05) % 1;
+    this.mat.opacity = this.level * 0.21 * (0.75 + 0.25 * Math.sin(this.tt * 0.5));
   }
 }
