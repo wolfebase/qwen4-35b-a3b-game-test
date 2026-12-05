@@ -279,7 +279,9 @@ const ACHIEVEMENTS = [
   { id: 'treasurehunter', name: 'Six Small Treasures', desc: 'Gather everything Biscuit has ever dug up for you.' },
   { id: 'skipstone', name: 'One Skip', desc: 'Skip a flat stone across the Blue Spring.' },
   { id: 'skimmer', name: 'The Skimmer', desc: 'Skip a stone five times across the Blue Spring pool.' },
-  { id: 'longroad', name: 'The Long Road', desc: 'Ride fifty kilometres — the valley knows your horse by heart.' }
+  { id: 'longroad', name: 'The Long Road', desc: 'Ride fifty kilometres — the valley knows your horse by heart.' },
+  { id: 'campchef', name: 'Supper on the Fire', desc: 'Cook a fish from your own catch over the wayside camp fire.' },
+  { id: 'fairyring', name: 'The Fairy Ring', desc: 'Stand in the circle of mushrooms at the heart of the Wolfwood after dark.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

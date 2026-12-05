@@ -278,7 +278,7 @@
   })();
 
   // ---------- ride statistics ----------
-  const stats = { distance: 0, topSpeed: 0, time: 0, fish: 0, pelts: 0, money: 0 };
+  const stats = { distance: 0, topSpeed: 0, time: 0, fish: 0, pelts: 0, money: 0, cooked: 0 };
   try { Object.assign(stats, JSON.parse(localStorage.getItem('longRideHome.stats') || '{}')); } catch (e) {}
   // ride milestones: every five kilometres the road says something back.
   // Seeded from the saved distance so a reload never re-toasts a milestone.
@@ -318,6 +318,7 @@
       ['Achievements', achUnlocked.size + ' / ' + ACHIEVEMENTS.length],
       ['Wishing stones', wishStones.filter(s => s.found).length + ' / ' + wishStones.length],
       ['Fish caught', stats.fish + (stats.moonCarp ? ' (' + stats.moonCarp + ' moon carp)' : '')],
+      ['Fish cooked', stats.cooked || 0],
       ['Pelts gathered', stats.pelts || 0],
       ['Star-iron shards', stats.shards || 0],
       ['Coin', (stats.money || 0) + ' ⬡']
@@ -404,6 +405,49 @@
     const dy = Math.cos(Math.PI * k) * fishJump.arc * Math.PI / fishJump.dur;
     fishJumpMesh.rotation.y = Math.atan2(dx, dz);
     fishJumpMesh.rotation.x = -Math.atan2(dy, Math.hypot(dx, dz));
+  }
+  // ---------- fairy ring: a circle of mushrooms that keeps its own hours ----------
+  // Deep in the Wolfwood, away from the cabin and the hide. By day just fungi;
+  // after dark the caps breathe a slow green glow and the ground under the ring
+  // holds a faint light of its own.
+  const fairyRing = (() => {
+    const cx = -196, cz = 78;
+    const capMat = new THREE.MeshLambertMaterial({ color: 0xc8504a, emissive: 0x140404 });
+    const stemMat = new THREE.MeshLambertMaterial({ color: 0xe8dcc8 });
+    const stemGeo = new THREE.CylinderGeometry(0.05, 0.08, 0.24, 6);
+    const capGeo = new THREE.SphereGeometry(0.16, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + Math.random() * 0.3;
+      const r = 3.1 + Math.random() * 0.7;
+      const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+      const y = terrainHeight(x, z);
+      const stem = new THREE.Mesh(stemGeo, stemMat);
+      stem.position.set(x, y + 0.12, z);
+      const cap = new THREE.Mesh(capGeo, capMat);
+      cap.position.set(x, y + 0.22, z);
+      cap.scale.setScalar(0.8 + Math.random() * 0.6);
+      scene.add(stem, cap);
+    }
+    const glow = new THREE.Mesh(
+      new THREE.CircleGeometry(4.2, 32).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x9fe8a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    glow.position.set(cx, terrainHeight(cx, cz) + 0.25, cz);
+    scene.add(glow);
+    return { x: cx, z: cz, glow, capMat };
+  })();
+  function updateFairyRing(dt, nightFactor) {
+    const t = performance.now() * 0.001;
+    const nf = Math.max(0, nightFactor - 0.25) * 1.33;
+    fairyRing.capMat.emissive.setRGB(0.08 + nf * 0.35, 0.02 + nf * 0.42, 0.02 + nf * 0.18);
+    let near = 1;
+    const d = camera.position.distanceTo(fairyRing.glow.position);
+    near = Math.min(1, Math.max(0, (d - 1.5) / 3));
+    fairyRing.glow.material.opacity = nf * 0.14 * (0.8 + Math.sin(t * 1.3) * 0.2) * near;
+    fairyRing.glow.visible = fairyRing.glow.material.opacity > 0.005;
+    if (nf > 0.5 && active().distanceTo(fairyRing.x, fairyRing.z) < 2.6 && !achUnlocked.has('fairyring')) {
+      unlockAch('fairyring');
+      showToast('The fairy ring keeps its own time — something small and quick nods to you as you pass.', 5200, true);
+    }
   }
   let skipStone = null;
   let bestSkip = 0;
@@ -1539,6 +1583,7 @@
     if (e.code === 'KeyF' && photoMode) { pendingCapture = true; }
     // F: fast travel — from a camp, or anywhere once the hideout is found (hideout = menu hub)
     if (e.code === 'KeyF' && !photoMode && state.mode !== 'title' && ((state.interactTarget && state.interactTarget.kind === 'camp') || hideout.discovered)) campFastTravel();
+    if (e.code === 'KeyQ' && !photoMode && state.mode !== 'title' && state.interactTarget && state.interactTarget.kind === 'camp') cookFish();
     if (e.code === 'KeyY' && state.mode !== 'title') toggleGallery();
     if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   });
@@ -2300,6 +2345,27 @@
     ], "A rest at the Wanderer's Camp");
   }
 
+  // ---------- supper: cook a fish from your own catch at the great fire ----------
+  const COOK_LINES = [
+    'Supper. The fish hisses, blisters, then smells like home. (+35 stamina)',
+    'You cook the fish whole and eat it hot, salt from the saddlebag. The fire agrees it was a good catch. (+35 stamina)',
+    'Fish over the fire, turned once, no hurry. It is the best thing you have eaten all week. (+35 stamina)'
+  ];
+  function cookFish() {
+    if (stats.fish <= 0) {
+      showToast('No fish in the saddlebags — the Blue Spring keeps a good mind of them.', 3800);
+      return;
+    }
+    stats.fish--;
+    stats.cooked = (stats.cooked || 0) + 1;
+    saveStats();
+    stamina = Math.min(STAMINA_MAX, stamina + 35);
+    particles.burst(new THREE.Vector3(camp.x, terrainHeight(camp.x, camp.z) + 1.2, camp.z),
+      new THREE.Color(0xffb060), 16, 2.6, 0.9, -1.5);
+    audio.chime();
+    showToast(COOK_LINES[Math.floor(Math.random() * COOK_LINES.length)], 4600, true);
+    unlockAch('campchef');
+  }
   function campFastTravel() {
     const sites = CAMP_SITES.filter(s => (s.name === "The Wanderer's Camp" ? camp.discovered : hideout.discovered));
     if (sites.length < 2) {
@@ -3193,7 +3259,7 @@
         best.kind === 'dog' ? 'Press E to ask Biscuit to walk with you' :
         best.kind === 'well' ? 'Press E to draw a bucket from the well' :
         best.kind === 'hideout' ? 'Press E to visit the hideout (stash coin & pelts)' :
-        best.kind === 'camp' ? 'Press E to rest by the fire · F — fast travel between camps' :
+        best.kind === 'camp' ? 'Press E to rest by the fire · F — fast travel between camps' + (stats.fish > 0 ? ' · Q — cook a fish' : '') :
         best.kind === 'shrine' ? 'Press E to leave an offering at the wayshrine' :
         best.kind === 'lantern' ? 'Press E to release a lantern into the night sky' :
         best.kind === 'skymirror' ? 'Press E to lean over the sky-mirror' :
@@ -4390,6 +4456,7 @@
     eagle.update(dt, nightFactor, active().pos, active().speed);
     updateNPCs(dt);
     fireflies.update(dt, nightFactor, camera.position);
+    updateFairyRing(dt, nightFactor);
     aurora.update(dt, nightFactor, t, 1 + seasonSnowMix * 0.7);
     murmur.update(dt, nightFactor, t, active().pos);
     wisps.update(dt, nightFactor, t, active().pos);
