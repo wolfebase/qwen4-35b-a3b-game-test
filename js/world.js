@@ -197,6 +197,7 @@ function buildTrees(scene) {
   }
 
   const group = new THREE.Group();
+  const swayList = [];
   for (const [x, z] of spots) {
     const h = terrainHeight(x, z);
     if (h < WORLD.WATER_LEVEL + 1) continue;
@@ -209,9 +210,15 @@ function buildTrees(scene) {
     leaves.position.set(x, h + (6 + 4) * s, z);
     leaves.scale.setScalar(s);
     group.add(leaves);
+    swayList.push({
+      m: leaves,
+      ph: Math.random() * Math.PI * 2,
+      sp: 0.7 + Math.random() * 0.6,
+      amp: 0.02 + Math.random() * 0.025
+    });
   }
   scene.add(group);
-  return group;
+  return { group, swayList };
 }
 
 // ---------- Rocks & grass tufts ----------
