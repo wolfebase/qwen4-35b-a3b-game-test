@@ -993,6 +993,154 @@ function updateSheep(list, dt, riderPos) {
   }
 }
 
+// ---------- Herons: wading in the river shallows, lifting off when approached ----------
+// They make good on an old ambient line: "A heron lifts off the river, unhurried."
+function buildHeron(scene, x, z) {
+  const g = new THREE.Group();
+  const plumeMat = new THREE.MeshLambertMaterial({ color: 0x9aa8b8 });
+  const wingMat = new THREE.MeshLambertMaterial({ color: 0x7c8a9c });
+  const darkMat = new THREE.MeshLambertMaterial({ color: 0x33383e });
+  const beakMat = new THREE.MeshLambertMaterial({ color: 0xd8c06a });
+
+  // long thin legs — they stand in the shallows
+  const legs = [];
+  for (const lx of [-0.14, 0.14]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 1.7, 5), darkMat);
+    leg.position.set(lx, 0.85, 0);
+    g.add(leg); legs.push(leg);
+  }
+  // body
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 7), plumeMat);
+  body.scale.set(0.85, 0.8, 1.5);
+  body.position.y = 1.95;
+  g.add(body);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.66, 5), wingMat);
+  tail.rotation.x = Math.PI / 2 + 0.4;
+  tail.position.set(0, 2.0, -0.8);
+  g.add(tail);
+  // neck + head — neckG swings for the preen and the flight posture
+  const neckG = new THREE.Group();
+  neckG.position.set(0, 2.2, 0.5);
+  g.add(neckG);
+  const neckLow = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.9, 6), plumeMat);
+  neckLow.position.set(0, 0.4, 0.1);
+  neckLow.rotation.x = -0.2;
+  neckG.add(neckLow);
+  const neckUp = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.72, 6), plumeMat);
+  neckUp.position.set(0, 1.0, 0.26);
+  neckUp.rotation.x = 0.34;
+  neckG.add(neckUp);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 7, 6), plumeMat);
+  head.position.set(0, 1.3, 0.42);
+  neckG.add(head);
+  const crest = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.34), darkMat);
+  crest.position.set(0, 1.42, 0.3);
+  crest.rotation.x = 0.5;
+  neckG.add(crest);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.6, 5), beakMat);
+  beak.rotation.x = Math.PI / 2;
+  beak.position.set(0, 1.28, 0.78);
+  neckG.add(beak);
+  // wings folded against the flanks; they spread and flap in flight
+  const wings = [];
+  for (const side of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 1.45), wingMat);
+    wing.position.set(side * 0.42, 2.0, -0.05);
+    g.add(wing); wings.push(wing);
+  }
+  g.position.set(x, terrainHeight(x, z), z);
+  g.rotation.y = Math.random() * Math.PI * 2;
+  scene.add(g);
+  return { group: g, legs, neckG, wings, body, state: 'perch', timer: 2 + Math.random() * 5, grace: 0, preenT: 0, runT: 0, target: null, flyY: 0, landY: 0, home: { x, z }, onTakeoff: null };
+}
+
+function updateHeron(h, dt, riderPos) {
+  const t = performance.now() * 0.001;
+  const g = h.group;
+  const dist = Math.hypot(g.position.x - riderPos.x, g.position.z - riderPos.z);
+  const clampW = v => Math.max(-430, Math.min(430, v));
+
+  if (h.state === 'perch') {
+    h.grace = Math.max(0, h.grace - dt);
+    h.timer -= dt;
+    if (h.timer <= 0) { h.preenT = 1.8; h.timer = 4 + Math.random() * 7; }
+    if (h.preenT > 0) {
+      h.preenT -= dt;
+      h.neckG.rotation.x = Math.sin(h.preenT * 7) * 0.4 - 0.3;   // head down among the flank feathers
+      h.neckG.rotation.z = Math.sin(h.preenT * 5) * 0.14;
+    } else {
+      h.neckG.rotation.x = Math.sin(t * 0.8 + h.home.x) * 0.06;   // idle, unhurried sway
+      h.neckG.rotation.z *= 0.9;
+    }
+    h.legs.forEach(l => { l.rotation.x *= 0.9; });
+    h.wings.forEach((w, i) => {
+      const s = i === 0 ? -1 : 1;
+      w.rotation.z *= 0.85;
+      w.position.x += (s * 0.42 - w.position.x) * Math.min(1, dt * 4);
+    });
+    g.position.y = terrainHeight(g.position.x, g.position.z);
+    if (dist < 11 && h.grace <= 0) { h.state = 'run'; h.runT = 0.7; h.body.rotation.x = -0.25; }
+  } else if (h.state === 'run') {
+    // a short scrambling hop before liftoff, away from the rider
+    h.runT -= dt;
+    const away = Math.atan2(g.position.x - riderPos.x, g.position.z - riderPos.z);
+    g.rotation.y = away;
+    g.position.x += Math.sin(away) * 5.5 * dt;
+    g.position.z += Math.cos(away) * 5.5 * dt;
+    g.position.y = terrainHeight(g.position.x, g.position.z) + Math.abs(Math.sin(t * 16)) * 0.22;
+    h.legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 18 + i * Math.PI) * 0.55; });
+    h.neckG.rotation.x = -0.35;   // neck stretched out beside the body
+    if (h.runT <= 0) {
+      h.state = 'fly';
+      h.body.rotation.x = 0;
+      const a = away + (Math.random() - 0.5) * 0.9;
+      const d = 55 + Math.random() * 40;
+      h.target = { x: clampW(g.position.x + Math.sin(a) * d), z: clampW(g.position.z + Math.cos(a) * d) };
+      h.flyY = terrainHeight(h.target.x, h.target.z) + 13 + Math.random() * 5;
+      if (h.onTakeoff) h.onTakeoff();
+    }
+  } else if (h.state === 'fly') {
+    const dx = h.target.x - g.position.x, dz = h.target.z - g.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 1.6) {
+      h.state = 'land';
+      h.landY = terrainHeight(h.target.x, h.target.z);
+    } else {
+      const sp = 11;
+      g.rotation.y = Math.atan2(dx, dz);
+      g.position.x += (dx / d) * sp * dt;
+      g.position.z += (dz / d) * sp * dt;
+      g.position.y += (h.flyY - g.position.y) * Math.min(1, dt * 1.1);
+      const flap = Math.sin(t * 9) * 0.55;
+      h.wings.forEach((w, i) => {
+        const s = i === 0 ? -1 : 1;
+        w.rotation.z = s * (0.4 + flap * 0.5);
+        w.position.x = s * 0.78;
+      });
+      h.legs.forEach(l => { l.rotation.x = 0.55; });   // trailing behind
+      h.neckG.rotation.x = 0.25;                        // neck stretched forward
+    }
+  } else if (h.state === 'land') {
+    g.position.y += (h.landY - g.position.y) * Math.min(1, dt * 2.4);
+    const flap = Math.sin(t * 11) * 0.35;
+    h.wings.forEach((w, i) => {
+      const s = i === 0 ? -1 : 1;
+      w.rotation.z = s * (0.55 + flap);
+      w.position.x = s * 0.6;
+    });
+    h.neckG.rotation.x = 0.1;
+    if (Math.abs(g.position.y - h.landY) < 0.12) {
+      g.position.y = h.landY;
+      h.state = 'perch';
+      h.preenT = 0;
+      h.timer = 3 + Math.random() * 6;
+      h.grace = 5;   // a settled heron isn't spooked again for a few seconds
+      h.home.x = g.position.x; h.home.z = g.position.z;
+      h.body.rotation.x = 0;
+    }
+  }
+}
+
 // ---------- Rabbits (hop away from the rider) ----------
 function buildRabbits(scene, count = 6) {
   const mat = new THREE.MeshLambertMaterial({ color: 0x9a8a72 });

@@ -1982,6 +1982,35 @@ class GameAudio {
     }
   }
 
+  heronCall() {
+    if (!this.enabled || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    // a low, reedy scream: sawtooth falling through a lowpass, with a thin square overtone
+    const o = this.ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(330, t);
+    o.frequency.exponentialRampToValueAtTime(150, t + 0.3);
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 1100;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.05, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
+    o.connect(f).connect(g).connect(this.master);
+    o.start(t); o.stop(t + 0.4);
+    const o2 = this.ctx.createOscillator();
+    o2.type = 'square';
+    o2.frequency.setValueAtTime(660, t + 0.05);
+    o2.frequency.exponentialRampToValueAtTime(320, t + 0.3);
+    const g2 = this.ctx.createGain();
+    g2.gain.setValueAtTime(0.0001, t + 0.05);
+    g2.gain.exponentialRampToValueAtTime(0.012, t + 0.09);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    o2.connect(g2).connect(this.master);
+    o2.start(t + 0.05); o2.stop(t + 0.36);
+  }
+
   // cricket: a dry three-pulse chirp, barely there
   cricket() {
     if (!this.enabled) return;
