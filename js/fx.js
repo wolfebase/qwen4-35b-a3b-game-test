@@ -5632,3 +5632,122 @@ class BreathPuffs {
     }
   }
 }
+
+// ---------- the beaver: a lodge of crossed branches at the river bend ----------
+// One resident with a day job: swims a tight circle off the bank, and warns
+// off visitors with the only announcement it has — a flat tail-slap on the water.
+class RiverBeaver {
+  constructor(scene, ripples, bx, bz) {
+    this.ripples = ripples;
+    const fur = new THREE.MeshLambertMaterial({ color: 0x5a4632 });
+    const darkMat = new THREE.MeshLambertMaterial({ color: 0x2e2418 });
+    const mudMat = new THREE.MeshLambertMaterial({ color: 0x4a3a28 });
+    const woodMat = new THREE.MeshLambertMaterial({ color: 0x6a5138 });
+    // the lodge: a mud dome with branches crossed over it
+    const lodge = new THREE.Group();
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), mudMat);
+    dome.scale.set(1.25, 0.7, 1.25);
+    lodge.add(dome);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + Math.random() * 0.4;
+      const br = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.9, 5), woodMat);
+      br.position.set(Math.cos(a) * 0.5, 0.55, Math.sin(a) * 0.5);
+      br.rotation.z = Math.cos(a) * 0.9;
+      br.rotation.x = -Math.sin(a) * 0.9;
+      lodge.add(br);
+    }
+    lodge.position.set(bx, terrainHeight(bx, bz) + 0.15, bz);
+    scene.add(lodge);
+    this.lodge = lodge;
+    // the beaver
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.36, 9, 7), fur);
+    body.scale.set(1.5, 0.9, 1.0);
+    g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), fur);
+    head.position.set(0.5, 0.14, 0);
+    g.add(head);
+    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), fur);
+    snout.position.set(0.66, 0.08, 0);
+    g.add(snout);
+    const teethMat = new THREE.MeshLambertMaterial({ color: 0xe8d8b0 });
+    for (const s of [-1, 1]) {
+      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.07, 0.03), teethMat);
+      tooth.position.set(0.72, 0.0, s * 0.035);
+      g.add(tooth);
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.05, 5, 4), fur);
+      ear.position.set(0.44, 0.3, s * 0.1);
+      g.add(ear);
+    }
+    this.tailPivot = new THREE.Group();
+    this.tailPivot.position.set(-0.5, 0.1, 0);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 0.36), darkMat);
+    tail.position.x = -0.31;
+    this.tailPivot.add(tail);
+    g.add(this.tailPivot);
+    scene.add(g);
+    this.group = g;
+    this.cx = bx - 7;   // swim circle out in the water, off the bank
+    this.cz = bz;
+    this.a = Math.random() * Math.PI * 2;
+    this.state = 'swim';
+    this.slapT = 3 + Math.random() * 5;
+    this.slapK = 0;
+    this.struck = false;
+    this.diveT = 0;
+    this.met = false;
+    g.position.set(this.cx + 3, WORLD.WATER_LEVEL - 0.08, this.cz);
+  }
+
+  update(dt, riderPos, t, onSlap) {
+    const g = this.group;
+    const wy = WORLD.WATER_LEVEL - 0.08;
+    const dRider = Math.hypot(riderPos.x - g.position.x, riderPos.z - g.position.z);
+    if (this.state !== 'dive' && dRider < 7) {
+      this.state = 'dive';
+      this.diveT = 2.4 + Math.random() * 1.2;
+      this.tailPivot.rotation.z = 0;
+    }
+    if (this.state === 'swim') {
+      this.a += dt * 0.55;
+      const x = this.cx + Math.cos(this.a) * 3;
+      const z = this.cz + Math.sin(this.a) * 3;
+      g.position.set(x, wy + Math.sin(t * 2.4) * 0.03, z);
+      // face along the circle's tangent (model's forward is +x)
+      g.rotation.y = Math.atan2(-Math.cos(this.a), -Math.sin(this.a));
+      g.rotation.z = Math.sin(t * 3.1) * 0.05;
+      this.tailPivot.rotation.y = Math.sin(t * 5) * 0.18;
+      this.slapT -= dt;
+      if (this.slapT <= 0) { this.state = 'slap'; this.slapK = 0; this.struck = false; }
+    } else if (this.state === 'slap') {
+      this.slapK += dt;
+      const wind = 0.45, strike = 0.15;
+      if (this.slapK < wind) {
+        this.tailPivot.rotation.z = 1.15 * (this.slapK / wind);   // lift the paddle
+        this.tailPivot.rotation.y = 0;
+      } else {
+        if (!this.struck) {
+          this.struck = true;
+          if (this.ripples) this.ripples.spawn(g.position.x, wy - 0.04, g.position.z, 2.2, 1.0);
+          if (onSlap) onSlap(g.position.x, g.position.z);
+        }
+        const k = Math.min(1, (this.slapK - wind) / strike);
+        this.tailPivot.rotation.z = 1.15 - k * 1.3;               // slam it down
+        if (k >= 1) {
+          this.state = 'swim';
+          this.slapT = 6 + Math.random() * 6;
+          this.tailPivot.rotation.z = 0;
+        }
+      }
+    } else { // dive
+      this.diveT -= dt;
+      const sink = Math.min(1, (2.4 + 1.2 - this.diveT) / 0.4);
+      g.position.y = wy - sink * 0.8;
+      if (this.diveT <= 0) {
+        this.state = 'swim';
+        this.a = Math.random() * Math.PI * 2;
+        this.slapT = 3 + Math.random() * 4;
+      }
+    }
+  }
+}
