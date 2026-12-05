@@ -16,6 +16,10 @@
   // ---------- world ----------
   const terrainMesh = buildTerrain(scene);
   const water = buildWater(scene);
+  // the river wears the sky's colors hour by hour
+  const C_WATER_DAY = new THREE.Color(0x2a6f8f), C_WATER_DAWN = new THREE.Color(0xb97f63),
+        C_WATER_DUSK = new THREE.Color(0xa06048), C_WATER_NIGHT = new THREE.Color(0x142a3e),
+        C_WATER_STORM = new THREE.Color(0x3e5560), waterTint = new THREE.Color();
   const skyParts = buildSky(scene);
   const trees = buildTrees(scene);
   buildScatter(scene);
@@ -2666,6 +2670,16 @@
     if (state.beaconLit) lighthouse.beam.rotation.y += dt * 0.6;
     // spring shimmer
     water.springMat.emissiveIntensity = 0.6 + Math.sin(t * 2) * 0.3;
+    // the river takes the sky's color: rose at dawn, ember at dusk, deep blue at night,
+    // slate under storm — eased so a changing sky bleeds into the water, never snaps
+    const dawnF = Math.max(0, 1 - Math.abs(dayNight.time - 0.27) / 0.09);
+    const duskF = Math.max(0, 1 - Math.abs(dayNight.time - 0.77) / 0.09);
+    waterTint.copy(C_WATER_DAY);
+    if (dawnF > 0) waterTint.lerp(C_WATER_DAWN, dawnF);
+    if (duskF > 0) waterTint.lerp(C_WATER_DUSK, duskF);
+    waterTint.lerp(C_WATER_NIGHT, nightFactor * 0.85);
+    if (weather.type === 'rain' || weather.type === 'snow') waterTint.lerp(C_WATER_STORM, weather.intensity * 0.6);
+    water.waterMat.color.lerp(waterTint, Math.min(1, dt * 0.8));
 
     // lore note pickup + bob
     for (const n of noteMeshes) {
@@ -3506,5 +3520,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, forceComet: () => comet.launch() };
 })();

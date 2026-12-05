@@ -143,7 +143,7 @@ function buildWater(scene) {
   group.add(spring);
 
   scene.add(group);
-  return { group, springMat };
+  return { group, springMat, waterMat };
 }
 
 // ---------- Sky, sun, fog ----------
