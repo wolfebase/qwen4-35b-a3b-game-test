@@ -212,7 +212,8 @@ const ACHIEVEMENTS = [
   { id: 'athousandlights', name: 'A Thousand Lights', desc: 'Release three lanterns into the night sky in a single night.' },
   { id: 'skymirror', name: 'The Pond Holds the Stars', desc: 'Find the Sky Mirror — an ancient font deep in the Wolfwood.' },
   { id: 'starfallen', name: 'What the Sky Left', desc: 'Find the Fallen Star burning in the high moor.' },
-  { id: 'murmuration', name: 'The Evening Murmur', desc: 'Witness starlings wheeling in a living storm above the valley at dusk.' }
+  { id: 'murmuration', name: 'The Evening Murmur', desc: 'Witness starlings wheeling in a living storm above the valley at dusk.' },
+  { id: 'wispfinder', name: 'Led by Moonfire', desc: "Follow a will-o'-the-wisp through three leaps to its hidden hoard." }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

@@ -695,6 +695,120 @@ class Murmuration {
   }
 }
 
+// ---------- Will-o'-the-wisps: false lights that drift through the Wolfwood at night ----------
+// Approach one and it darts away, relighting farther off. Follow the chase through
+// three leaps and the light settles over a hidden hoard of coin, glinting under the leaves.
+class Wisps {
+  constructor(scene, count = 6) {
+    this.scene = scene;
+    this.group = new THREE.Group();
+    scene.add(this.group);
+    this.bounds = { minX: -265, maxX: -105, minZ: -70, maxZ: 175 };   // the Wolfwood
+    this.wisps = [];
+    for (let i = 0; i < count; i++) {
+      const home = this.randomPoint();
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0xe8fff4, transparent: true, opacity: 0, fog: false }));
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0x6fe8c0, transparent: true, opacity: 0, fog: false, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const g = new THREE.Group();
+      g.add(core, glow);
+      g.position.set(home.x, terrainHeight(home.x, home.z) + 1.5, home.z);
+      this.group.add(g);
+      this.wisps.push({
+        g, core, glow,
+        home: { x: home.x, z: home.z },
+        driftPhase: Math.random() * Math.PI * 2,
+        driftR: 1.5 + Math.random() * 2.5,
+        driftSpeed: 0.25 + Math.random() * 0.3,
+        bobPhase: Math.random() * Math.PI * 2
+      });
+    }
+    this.vis = 0;
+    this.follows = 0;         // leaps taken tonight; three reveals the hoard
+    this.fleeCooldown = 0;    // one wisp can flee at a time — no frame-multi-triggers
+    this.cache = null;        // { g, gem, x, z, baseY, spin }
+    this.onFlee = null;       // callback(follows) after each leap
+  }
+
+  randomPoint() {
+    const b = this.bounds;
+    return { x: b.minX + Math.random() * (b.maxX - b.minX), z: b.minZ + Math.random() * (b.maxZ - b.minZ) };
+  }
+
+  update(dt, nightFactor, t, playerPos) {
+    // dawn resets the chase — three leaps must happen in one night
+    if (nightFactor < 0.3) this.follows = 0;
+    const target = nightFactor > 0.45 ? Math.min(1, (nightFactor - 0.45) * 2.2) : 0;
+    this.vis += (target - this.vis) * Math.min(1, dt * 1.5);
+    this.group.visible = this.vis > 0.02;
+    this.fleeCooldown = Math.max(0, this.fleeCooldown - dt);
+
+    if (this.cache) {
+      this.cache.spin += dt;
+      this.cache.g.rotation.y = this.cache.spin * 1.4;
+      this.cache.gem.position.y = 0.5 + Math.sin(this.cache.spin * 2.2) * 0.15;
+      this.cache.gem.material.opacity = this.vis * (0.75 + Math.sin(this.cache.spin * 5) * 0.2);
+    }
+    if (!this.group.visible) return;
+
+    for (const w of this.wisps) {
+      const hy = terrainHeight(w.home.x, w.home.z);
+      w.g.position.x = w.home.x + Math.cos(t * w.driftSpeed + w.driftPhase) * w.driftR;
+      w.g.position.z = w.home.z + Math.sin(t * w.driftSpeed * 0.8 + w.driftPhase) * w.driftR;
+      w.g.position.y = hy + 1.5 + Math.sin(t * 1.3 + w.bobPhase) * 0.5;
+      const flick = 0.8 + Math.sin(t * 7 + w.bobPhase * 3) * 0.2;
+      w.core.material.opacity = this.vis * flick;
+      w.glow.material.opacity = this.vis * 0.4 * flick;
+      w.glow.scale.setScalar(1 + Math.sin(t * 3.1 + w.bobPhase) * 0.15);
+
+      // the false light: rider too close → it darts away and relights farther off
+      if (this.fleeCooldown <= 0 && playerPos &&
+          Math.hypot(playerPos.x - w.g.position.x, playerPos.z - w.g.position.z) < 3.4) {
+        this.fleeCooldown = 1.2;
+        const b = this.bounds;
+        for (let tries = 0; tries < 8; tries++) {
+          const a = Math.random() * Math.PI * 2;
+          const d = 14 + Math.random() * 12;
+          const nx = w.g.position.x + Math.cos(a) * d;
+          const nz = w.g.position.z + Math.sin(a) * d;
+          if (nx > b.minX && nx < b.maxX && nz > b.minZ && nz < b.maxZ) {
+            w.home.x = nx; w.home.z = nz;
+            break;
+          }
+        }
+        this.follows++;
+        if (this.onFlee) this.onFlee(this.follows);
+        if (this.follows >= 3 && !this.cache) this.spawnCache(w);
+      }
+    }
+  }
+
+  spawnCache(w) {
+    const x = w.g.position.x, z = w.g.position.z;
+    const g = new THREE.Group();
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0),
+      new THREE.MeshBasicMaterial({ color: 0xffd76a, transparent: true, opacity: 0, fog: false }));
+    gem.position.y = 0.5;
+    g.add(gem);
+    g.position.set(x, terrainHeight(x, z), z);
+    this.scene.add(g);
+    this.cache = { g, gem, x, z, spin: 0 };
+  }
+
+  // rider over the hoard → take it. Returns { coins, x, z } or null.
+  tryCollect(playerPos) {
+    if (!this.cache) return null;
+    if (Math.hypot(playerPos.x - this.cache.x, playerPos.z - this.cache.z) < 3.5) {
+      const out = { coins: 8 + Math.floor(Math.random() * 9), x: this.cache.x, z: this.cache.z };
+      this.scene.remove(this.cache.g);
+      this.cache = null;
+      return out;
+    }
+    return null;
+  }
+}
+
 // ---------- Shooting stars ----------
 class ShootingStars {
   constructor(scene) {
