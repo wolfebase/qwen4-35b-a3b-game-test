@@ -1427,6 +1427,33 @@
     }
   }
 
+  // ----- benches: build one at a vista so the view keeps its visitors -----
+  const BENCH_MAX = 4;
+  const benches = [];
+  try { for (const b of JSON.parse(localStorage.getItem('longRideHome.benches') || '[]')) benches.push(b); } catch (e) {}
+  const benchMat = new THREE.MeshLambertMaterial({ color: 0x7a5a3a });
+  function saveBenches() { try { localStorage.setItem('longRideHome.benches', JSON.stringify(benches)); } catch (e) {} }
+  function buildBench(b) {
+    const g = new THREE.Group();
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.09, 0.45), benchMat);
+    seat.position.y = 0.45;
+    g.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 0.08), benchMat);
+    back.position.set(0, 0.75, -0.2);
+    back.rotation.x = -0.12;
+    g.add(back);
+    for (const sx of [-0.6, 0.6]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.45, 0.4), benchMat);
+      leg.position.set(sx, 0.225, 0);
+      g.add(leg);
+    }
+    g.position.set(b.x, terrainHeight(b.x, b.z), b.z);
+    g.rotation.y = b.yaw;
+    scene.add(g);
+    b.mesh = g;
+  }
+  benches.forEach(buildBench);
+
   // ----- the pool keeps its own sky: star reflections on still water -----
   const STARREF_N = 42;
   const starRefGeo = new THREE.BufferGeometry();
@@ -3213,6 +3240,13 @@
       startHs();
     } else if (t.kind === 'cat') {
       petCat();
+    } else if (t.kind === 'bench') {
+      const b = { x: rider.pos.x, z: rider.pos.z, yaw: rider.heading };
+      benches.push(b);
+      buildBench(b);
+      saveBenches();
+      unlockAch('benchkeeper');
+      showToast('You build a bench facing the view. It will keep its visitors.', 4600, true);
     } else if (t.kind === 'plant') {
       const s = { x: rider.pos.x, z: rider.pos.z, d: rideDays };
       saplings.push(s);
@@ -3547,6 +3581,10 @@
           if (dd < 2.5) { bestD = dd; best = { kind: 'dandelion', idx: di }; break; }
         }
       }
+      // a bench offers itself only where the valley already pauses: the vistas
+      if (vistaActive && !wolfMode && !photoMode && benches.length < BENCH_MAX) {
+        best = { kind: 'bench' };
+      }
       // saplings: the last offer of all — stopped, open earth, nothing else in range
       if (!wolfMode && !best && rider.speed < 1.2 && saplings.length < SAP_MAX) {
         const nearSap = saplings.some(s => Math.hypot(s.x - rider.pos.x, s.z - rider.pos.z) < 4);
@@ -3586,6 +3624,7 @@
         best.kind === 'hs' ? 'Press E to pitch horseshoes' :
         best.kind === 'cat' ? 'Press E to pet the cat' :
         best.kind === 'dog' ? (dogFollowing ? 'Press E to pet Biscuit · X — throw a stick' : 'Press E to ask Biscuit to walk with you') :
+        best.kind === 'bench' ? 'Press E to build a bench here · it faces the view you share' :
         best.kind === 'plant' ? 'Press E to plant a sapling here · it grows while you ride' :
         best.kind === 'well' ? 'Press E to draw a bucket from the well' :
         best.kind === 'hideout' ? 'Press E to visit the hideout (stash coin & pelts)' :
