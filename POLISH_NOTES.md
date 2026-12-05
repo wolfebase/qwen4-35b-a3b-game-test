@@ -2,6 +2,11 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-05 (hideout tick)
+
+**Fixed:**
+- ~~Intermittent `TypeError: fullText.slice` in the dialogue typewriter~~ — hardened both ends: `showDialogue` now filters out non-string/empty lines and still fires the onEnd callback when nothing is left to say (so chapter flow can't stall), and `nextLine` coerces the shifted entry with `String(... || '')` plus a skip-and-recurse guard. Verified: full hideout stash cycle + wolf toggle, zero console errors on local and live builds.
+
 ## 2026-12-05 audit (post wolf/wanted/encounters)
 
 **Fixed this pass:**
