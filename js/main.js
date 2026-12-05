@@ -1473,6 +1473,62 @@
   scene.add(starRefs);
   let stillT = 0, stillDone = false;
 
+  // ----- winter play: snowballs, and ice that catches the light -----
+  const SPARK_N = 120;
+  let snowBall = 0, snowDone = false, ballFlight = null;
+  const snowMesh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6),
+    new THREE.MeshLambertMaterial({ color: 0xf4f8fb }));
+  snowMesh.visible = false;
+  scene.add(snowMesh);
+  const sparkGeo = new THREE.BufferGeometry();
+  const spPos = new Float32Array(SPARK_N * 3);
+  {
+    let i = 0;
+    for (const h of village.houses.slice(0, 6)) {
+      const fp = BUILD_FOOTPRINTS.find(b => Math.abs(b.x - h.x) < 0.01 && Math.abs(b.z - h.z) < 0.01);
+      const rim = 1.104 * (fp ? Math.max(fp.hw, fp.hd) : 2) - 0.15;
+      for (let k = 0; k < 10; k++) {
+        spPos[i * 3] = h.x - 1.2 + Math.random() * 2.4;
+        spPos[i * 3 + 1] = h.y + 4.7 + Math.random() * 0.5;
+        spPos[i * 3 + 2] = h.z + rim - Math.random() * 0.3;
+        i++;
+      }
+      for (let k = 0; k < 10; k++) {
+        spPos[i * 3] = h.x - 1.4 + Math.random() * 2.8;
+        spPos[i * 3 + 1] = h.y + 0.2 + Math.random() * 0.5;
+        spPos[i * 3 + 2] = h.z + (fp ? fp.hd : 2) + 0.2 + Math.random() * 0.3;
+        i++;
+      }
+    }
+  }
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
+  const sparkMat = new THREE.PointsMaterial({
+    color: 0xeaf6ff, size: 0.045, transparent: true, opacity: 0,
+    depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+  });
+  const sparks = new THREE.Points(sparkGeo, sparkMat);
+  scene.add(sparks);
+  window.addEventListener('keydown', e => {
+    if (e.code !== 'KeyO' || e.repeat) return;
+    if (state.mode === 'title' || photoMode || wolfMode) return;
+    if (season !== 'winter') { showToast('The ground is too dry for snowballs — come back in winter.', 2600); return; }
+    if (ballFlight) return;
+    const dg = biscuit.group.position;
+    if (snowBall >= 0.99) {
+      if (Math.hypot(dg.x - rider.pos.x, dg.z - rider.pos.z) > 20) {
+        showToast('Biscuit is too far for a fair fight.', 2200);
+        return;
+      }
+      ballFlight = { from: { x: rider.pos.x, y: rider.pos.y + 1.2, z: rider.pos.z }, to: { x: dg.x, y: terrainHeight(dg.x, dg.z) + 0.2, z: dg.z }, t: 0 };
+      snowBall = 0;
+      snowMesh.visible = true;
+      showToast('You loose the snowball at Biscuit.', 2200);
+    } else {
+      snowBall = Math.min(1, snowBall + 0.34);
+      if (snowBall >= 0.99) showToast('A snowball the size of your fist — throw it at someone who loves you.', 3200, true);
+    }
+  });
+
   // ----- deep winter: icicles under the eaves, drifts in the corners -----
   {
     const iceMat = new THREE.MeshLambertMaterial({ color: 0x9fc4d8, transparent: true, opacity: 0.95 });
@@ -4984,6 +5040,44 @@
       if (nightFactor > 0.6 && weather.type !== 'rain' && Math.random() < dt * 0.12) audio.cricket();
       frogChorus.update(dt, nightFactor, season, rider.pos, rider.speed, weather.type);
       updateSaplings(dt, nightFactor);
+      // winter play: the ice only glitters in daylight, and the ball only flies when thrown
+      {
+        const dayK = season === 'winter' ? Math.max(0, 1 - nightFactor * 1.6) : 0;
+        sparkMat.opacity = dayK * (0.3 + 0.22 * Math.sin(performance.now() * 0.0013));
+        sparks.visible = sparkMat.opacity > 0.02;
+        if (snowBall > 0 && !ballFlight) {
+          snowMesh.visible = true;
+          snowMesh.scale.setScalar(0.35 + 0.65 * snowBall);
+          snowMesh.position.set(
+            rider.pos.x + Math.sin(rider.heading) * 0.9,
+            rider.pos.y + 1.0,
+            rider.pos.z + Math.cos(rider.heading) * 0.9);
+        }
+        if (ballFlight) {
+          ballFlight.t += dt / 0.7;
+          const k = Math.min(1, ballFlight.t);
+          snowMesh.position.set(
+            ballFlight.from.x + (ballFlight.to.x - ballFlight.from.x) * k,
+            ballFlight.from.y + (ballFlight.to.y - ballFlight.from.y) * k + 3 * k * (1 - k),
+            ballFlight.from.z + (ballFlight.to.z - ballFlight.from.z) * k);
+          snowMesh.scale.setScalar(0.8);
+          if (ballFlight.t >= 1) {
+            const to = ballFlight.to;
+            ballFlight = null;
+            snowMesh.visible = false;
+            const d = biscuit.group.position;
+            if (Math.hypot(d.x - to.x, d.z - to.z) < 1.1) {
+              audio.bark();
+              biscuit.headPivot.rotation.x = 0.6;
+              if (!snowDone) {
+                snowDone = true;
+                unlockAch('snowballer');
+                showToast('Biscuit shakes himself dry, betrayed and delighted. That is a hit.', 4200, true);
+              }
+            }
+          }
+        }
+      }
       // the pool's own sky: only on clear still nights, and it shimmers
       {
         const srVis = nightFactor > 0.55 && weather.type === 'none';

@@ -287,7 +287,8 @@ const ACHIEVEMENTS = [
   { id: 'goodboy', name: 'Good Boy, Biscuit', desc: 'Throw a stick for Biscuit and watch him bring it back — then throw it again.' },
   { id: 'planter', name: 'The Patient Planter', desc: 'Plant a sapling in open earth and come back in a few days to find it has grown.' },
   { id: 'stillwater', name: 'Still Water', desc: 'Stand quiet at the Blue Spring on a clear night and count the stars the pool keeps.' },
-  { id: 'benchkeeper', name: 'The Bench That Keeps the View', desc: 'Build a bench at a vista so the view keeps its visitors, and they keep theirs.' }
+  { id: 'benchkeeper', name: 'The Bench That Keeps the View', desc: 'Build a bench at a vista so the view keeps its visitors, and they keep theirs.' },
+  { id: 'snowballer', name: 'Snowball Season', desc: 'Scoop a snowball in winter and land it on Biscuit. He will forgive you before you can throw again.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
