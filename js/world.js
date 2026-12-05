@@ -1477,3 +1477,127 @@ function buildSurveyPost(scene, x, z) {
   scene.add(g);
   return { group: g, x, z };
 }
+
+// ---------- Biscuit: the old village dog who follows riders she half remembers ----------
+function buildDog(scene) {
+  const g = new THREE.Group();
+  const furMat = new THREE.MeshLambertMaterial({ color: 0x9a7a52 });
+  const darkMat = new THREE.MeshLambertMaterial({ color: 0x5a4230 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.4, 0.85), furMat);
+  body.position.y = 0.5;
+  g.add(body);
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.24, 7, 6), furMat);
+  chest.position.set(0, 0.48, 0.35);
+  g.add(chest);
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 0.72, 0.5);
+  g.add(headPivot);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.28, 0.34), furMat);
+  head.position.set(0, 0.05, 0.08);
+  headPivot.add(head);
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.13, 0.2), darkMat);
+  snout.position.set(0, 0.0, 0.3);
+  headPivot.add(snout);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, 0.05),
+    new THREE.MeshLambertMaterial({ color: 0x1a1410 }));
+  nose.position.set(0, 0.03, 0.41);
+  headPivot.add(nose);
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.18, 0.05), darkMat);
+    ear.position.set(side * 0.11, 0.2, -0.02);
+    ear.rotation.z = side * 0.3;   // floppy ears
+    headPivot.add(ear);
+  }
+  // tail on a pivot for wagging
+  const tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0.62, -0.42);
+  g.add(tailPivot);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.35), furMat);
+  tail.position.set(0, 0.1, -0.14);
+  tail.rotation.x = -0.7;
+  tailPivot.add(tail);
+  // legs
+  const legs = [];
+  for (const d of [[-0.13, 0.3], [0.13, 0.3], [-0.13, -0.3], [0.13, -0.3]]) {
+    const p = new THREE.Group();
+    p.position.set(d[0], 0.32, d[1]);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.32, 0.11), darkMat);
+    leg.position.y = -0.16;
+    p.add(leg);
+    g.add(p);
+    legs.push(p);
+  }
+  // old-man grey muzzle: a lighter patch on the snout
+  const grey = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.08, 0.1),
+    new THREE.MeshLambertMaterial({ color: 0xd8d0c0 }));
+  grey.position.set(0, 0.08, 0.32);
+  headPivot.add(grey);
+
+  const hx = -2, hz = 305;   // grandpa's house
+  g.position.set(hx + 4, terrainHeight(hx + 4, hz + 5), hz + 5);
+  scene.add(g);
+  return { group: g, headPivot, tailPivot, legs, home: new THREE.Vector3(hx + 4, 0, hz + 5) };
+}
+
+// Biscuit's day: naps by the porch by day, trots to greet riders who come near,
+// wags hard for anyone who stops, wanders back at night.
+function updateDog(dog, dt, riderPos, nightFactor) {
+  const t = performance.now() * 0.001;
+  const g = dog.group;
+  const dHome = Math.hypot(g.position.x - dog.home.x, g.position.z - dog.home.z);
+  const dRider = Math.hypot(g.position.x - riderPos.x, g.position.z - riderPos.z);
+  const riderSlow = Math.abs(window.__game ? window.__game.rider.speed : 0) < 3;
+
+  // tail: always somewhat happy, full wag when the rider is close and stopped
+  const wagRate = dRider < 12 && riderSlow ? 14 : (dRider < 25 ? 8 : 3);
+  dog.tailPivot.rotation.y = Math.sin(t * wagRate) * (dRider < 25 ? 0.5 : 0.25);
+
+  if (nightFactor > 0.6) {
+    // night: amble home and settle
+    if (dHome > 3) {
+      const want = Math.atan2(dog.home.x - g.position.x, dog.home.z - g.position.z);
+      let da = want - g.rotation.y;
+      while (da > Math.PI) da -= Math.PI * 2;
+      while (da < -Math.PI) da += Math.PI * 2;
+      g.rotation.y += da * Math.min(1, dt * 4);
+      g.position.x += Math.sin(g.rotation.y) * 1.6 * dt;
+      g.position.z += Math.cos(g.rotation.y) * 1.6 * dt;
+      dog.legs.forEach((p, i) => { p.rotation.x = Math.sin(t * 8 + (i % 2) * Math.PI) * 0.4; });
+    } else {
+      // lying down: sink the body, tuck the head
+      dog.headPivot.rotation.x += (0.5 - dog.headPivot.rotation.x) * dt * 2;
+    }
+    g.position.y = terrainHeight(g.position.x, g.position.z);
+    return;
+  }
+  dog.headPivot.rotation.x += (0 - dog.headPivot.rotation.x) * dt * 2;
+
+  if (dRider < 30 && dRider > 2.5) {
+    // greet: trot toward the rider, then sit and watch
+    const want = Math.atan2(riderPos.x - g.position.x, riderPos.z - g.position.z);
+    let da = want - g.rotation.y;
+    while (da > Math.PI) da -= Math.PI * 2;
+    while (da < -Math.PI) da += Math.PI * 2;
+    g.rotation.y += da * Math.min(1, dt * 5);
+    const sp = dRider > 8 ? 4.5 : 2;
+    g.position.x += Math.sin(g.rotation.y) * sp * dt;
+    g.position.z += Math.cos(g.rotation.y) * sp * dt;
+    dog.legs.forEach((p, i) => { p.rotation.x = Math.sin(t * 12 + (i % 2) * Math.PI) * 0.55; });
+  } else if (dRider <= 2.5 || dHome > 40) {
+    // close enough to pet, or strayed too far: settle / turn home
+    dog.legs.forEach(p => { p.rotation.x *= 0.85; });
+    if (dHome > 40) {
+      const want = Math.atan2(dog.home.x - g.position.x, dog.home.z - g.position.z);
+      g.rotation.y += (want - g.rotation.y) * dt * 3;
+    }
+  } else {
+    // idle by the porch: slow wander near home, occasional head lift
+    dog.legs.forEach(p => { p.rotation.x *= 0.85; });
+    if (Math.sin(t * 0.3 + dog.home.x) > 0.95) {
+      g.position.x += Math.sin(t * 2) * dt * 0.4;
+      g.position.z += Math.cos(t * 2) * dt * 0.4;
+    }
+    dog.headPivot.rotation.y = Math.sin(t * 0.7) * 0.3;
+  }
+  g.position.y = terrainHeight(g.position.x, g.position.z);
+}

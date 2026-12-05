@@ -602,6 +602,7 @@
   const storm = new Storm(scene);
   const bolt = new LightningBolt(scene);
   const ducks = buildDucks(scene, 6);
+  const biscuit = buildDog(scene);
   const campsys = buildCampfires(scene);
   const rainbow = new Rainbow(scene);
   const petals = new PetalDrift(scene);
@@ -1602,6 +1603,7 @@
       horse._matCoat.emissive.setScalar(wetLevel * 0.06);
     }
     updateDucks(ducks, dt);
+    updateDog(biscuit, dt, rider.pos, nightFactor);
     particles.update(dt);
     audio.updateHooves(dt, rider.speed, input_gallop_flag);
     audio.setWind(rider.speed, input_gallop_flag);
