@@ -5773,7 +5773,7 @@ class PondShimmer {
     this.seeds = [];
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = Math.sqrt(Math.random()) * 9.5;
+      const r = Math.sqrt(Math.random()) * 6.0;
       const x = this.cx + Math.cos(a) * r, z = this.cz + Math.sin(a) * r;
       pos[i * 3] = x; pos[i * 3 + 1] = this.y; pos[i * 3 + 2] = z;
       this.seeds.push({ ph: Math.random() * Math.PI * 2, sp: 0.6 + Math.random() * 1.4, hue: Math.random() });
@@ -5812,11 +5812,13 @@ class PondShimmer {
       map: new THREE.CanvasTexture(gcv), transparent: true, opacity: 0,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     });
-    this.glow = new THREE.Mesh(new THREE.CircleGeometry(10.5, 40).rotateX(-Math.PI / 2), this.glowMat);
+    // kept inside the visible pool (~4 m across): a wider disc rides up the
+    // rim slope and the terrain clips its edge into a hard bright rectangle
+    this.glow = new THREE.Mesh(new THREE.CircleGeometry(4.6, 40).rotateX(-Math.PI / 2), this.glowMat);
     // floats a little above the bowl: the rim slope is higher than the water
     // plane, and the gradient fades to nothing at the edge so the lift reads
     // as light hovering over the pond, not a disc stuck in the mud
-    this.glow.position.set(this.cx, this.y + 1.2, this.cz);
+    this.glow.position.set(this.cx, this.y + 0.45, this.cz);
     this.glow.visible = false;
     scene.add(this.glow);
     this.geo = geo;
