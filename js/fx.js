@@ -135,6 +135,8 @@ class Weather {
 // ---------- Day/night cycle ----------
 const TW_HEMI = new THREE.Color(0xc98a7a);   // twilight rose for the hemisphere light
 
+const C_BLOOD = new THREE.Color(0xb04030);        // blood-moon face at peak
+const C_BLOOD_HALO = new THREE.Color(0xd4704c);   // its ember halo
 class DayNight {
   constructor(scene, skyMesh, sun, hemi, fog) {
     this.scene = scene;
@@ -311,18 +313,37 @@ class DayNight {
     );
     scene.add(this.moon);
     // halo: additive sprite-like disc that always faces the camera
+    // soft radial falloff: without an alphaMap the additive halo reads as a
+    // flat disc with a hard edge, worst under the blood-moon tint. The falloff
+    // goes in RGB because three's alphaMap samples the green channel, not alpha.
+    const hcv = document.createElement('canvas');
+    hcv.width = hcv.height = 128;
+    const hc = hcv.getContext('2d');
+    const hg = hc.createRadialGradient(64, 64, 8, 64, 64, 64);
+    hg.addColorStop(0, '#ffffff');
+    hg.addColorStop(0.5, '#757575');
+    hg.addColorStop(1, '#000000');
+    hc.fillStyle = hg; hc.fillRect(0, 0, 128, 128);
+    const haloAlpha = new THREE.CanvasTexture(hcv);
     this.moonHalo = new THREE.Mesh(
       new THREE.CircleGeometry(34, 24),
-      new THREE.MeshBasicMaterial({ color: 0xbcc8e8, transparent: true, opacity: 0.16, fog: false, depthWrite: false, blending: THREE.AdditiveBlending })
+      new THREE.MeshBasicMaterial({ color: 0xbcc8e8, transparent: true, opacity: 0.16, fog: false, depthWrite: false, blending: THREE.AdditiveBlending, alphaMap: haloAlpha })
     );
     scene.add(this.moonHalo);
     // phase shadow: a dark disc that slides over the moon face
     this.moonShadow = new THREE.Mesh(
       new THREE.CircleGeometry(18.5, 24),
+      // depthWrite off: it rides just in front of the moon sphere (see update)
+      // so it paints the face while clouds in front of it still occlude it
       new THREE.MeshBasicMaterial({ color: 0x0a1024, fog: false, depthWrite: false, transparent: true })
     );
     scene.add(this.moonShadow);
     this.lunarDay = Math.random();        // 0..1 through the month, advances slowly
+    this.eclipse = 0;                     // 0..1 blood-moon eclipse progress
+    this.eclipseState = 0;                // 0 idle, 1 rising, 2 peak, 3 setting
+    this.eclipseHold = 0;
+    this.eclipseCool = 100;               // seconds of night before the first one
+    this.bloodToasted = false;
 
     // rebuild sky gradient texture on demand
     this.skyCanvas = document.createElement('canvas');
@@ -413,19 +434,58 @@ class DayNight {
       this.moonHalo.position.copy(moonPos);
       this.moonShadow.position.copy(moonPos);
       const cam = this._camera;
-      if (cam) { this.moonHalo.lookAt(cam.position); this.moonShadow.lookAt(cam.position); }
-      // phase: shadow offset sweeps from -2R (new) through 0 (full) to +2R
+      if (cam) {
+        this.moonHalo.lookAt(cam.position);
+        this.moonShadow.lookAt(cam.position);
+        // sit the shadow disc just in front of the sphere so it paints the face
+        // with depth testing on, while anything closer still occludes it
+        const toCam = new THREE.Vector3().subVectors(cam.position, moonPos);
+        if (toCam.lengthSq() > 0) this.moonShadow.position.addScaledVector(toCam.normalize(), 20);
+      }
+      // phase: the shadow disc slides off the face as the moon waxes; waxing and
+      // waning slide to opposite sides so the crescent flips through the month
       const ph = this.lunarDay * Math.PI * 2;
-      const off = Math.sin(ph) * 30;               // horizontal slide
-      const squeeze = Math.cos(ph);                // how much of the face is lit
+      const lit = (1 + Math.cos(ph)) / 2;          // 1 full, 0 new
+      const off = lit * 40;
+      const side = Math.sin(ph) >= 0 ? 1 : -1;
       // orient the slide perpendicular to the camera's view of the moon
       const right = new THREE.Vector3().subVectors(moonPos, cam ? cam.position : new THREE.Vector3()).cross(new THREE.Vector3(0, 1, 0)).normalize();
-      this.moonShadow.position.addScaledVector(right, off);
-      this.moonShadow.scale.x = Math.max(0.15, Math.abs(squeeze));   // crescent narrowing
-      this.moonShadow.material.opacity = 0.92;
+      this.moonShadow.position.addScaledVector(right, off * side);
+      this.moonShadow.scale.x = 1;
+      this.moonShadow.visible = haloVis && lit < 0.97;
       // halo swells near full moon
-      this.moonHalo.material.opacity = (0.1 + Math.max(0, squeeze) * 0.14) * this.nightFactor;
-      this.moonHalo.scale.setScalar(1 + Math.max(0, squeeze) * 0.35);
+      this.moonHalo.material.opacity = (0.1 + lit * 0.14) * this.nightFactor;
+      this.moonHalo.scale.setScalar(1 + lit * 0.35);
+    }
+
+    // blood moon: a rare eclipse at deep night — the face reddens from within,
+    // holds at the peak, then cools back to silver
+    if (this.eclipseState === 0) {
+      this.eclipseCool -= dt;
+      if (this.eclipseCool <= 0 && this.nightFactor > 0.6) this.eclipseState = 1;
+    } else if (this.eclipseState === 1) {
+      this.eclipse = Math.min(1, this.eclipse + dt / 34);
+      if (this.eclipse >= 1) this.eclipseState = 2;
+    } else if (this.eclipseState === 2) {
+      this.eclipseHold += dt;
+      if (this.eclipseHold > 50) this.eclipseState = 3;
+    } else {
+      this.eclipse = Math.max(0, this.eclipse - dt / 34);
+      if (this.eclipse <= 0) {
+        this.eclipseState = 0; this.eclipseHold = 0;
+        this.eclipseCool = 260 + Math.random() * 240;
+      }
+    }
+    const e = this.eclipse;
+    if (haloVis) {
+      // the phase shadow lifts as the eclipse rises, so the blood moon blooms
+      // into a full red disc at the peak instead of a sliced crescent
+      this.moonShadow.material.opacity = 1 - e;
+    }
+    if (e > 0 && haloVis) {
+      this.moon.material.color.setHex(0xe8ecf4).lerp(C_BLOOD, e);
+      this.moonHalo.material.color.setHex(0xbcc8e8).lerp(C_BLOOD_HALO, e);
+      this.moonHalo.material.opacity += e * 0.12;
     }
 
     return { dayLight, duskFactor, nightFactor: this.nightFactor, moonPhase: this.lunarDay };
