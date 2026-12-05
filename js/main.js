@@ -109,10 +109,17 @@
       new THREE.MeshLambertMaterial({ color: 0xc98d6b }));
     head.position.y = 1.95;
     g.add(head);
+    // winter scarf: every resident dresses for the Wolfwood wind
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.08, 6, 12),
+      new THREE.MeshLambertMaterial({ color: 0x9a4a3a }));
+    scarf.position.y = 1.78;
+    scarf.rotation.x = Math.PI / 2;
+    scarf.visible = false;
+    g.add(scarf);
     const y = terrainHeight(x, z);
     g.position.set(x, y, z);
     scene.add(g);
-    return { group: g, x, z, body, head, anchor: { x, z }, ph: Math.random() * 6.28, t: 2 + Math.random() * 8, tx: null, tz: null };
+    return { group: g, x, z, body, head, scarf, anchor: { x, z }, ph: Math.random() * 6.28, t: 2 + Math.random() * 8, tx: null, tz: null };
   }
   const npcs = {
     mara: makeNPC(cabin.x + 6, cabin.z + 4, 0x4a5a6a),
@@ -163,6 +170,8 @@
       }
       npc.body.position.y = 1.15 + bob;
       npc.head.position.y = 1.95 + bob;
+      npc.scarf.visible = season === 'winter';
+      npc.scarf.position.y = 1.78 + bob;
     }
   }
 
@@ -336,6 +345,10 @@
 
   // ---------- fishing minigame at the Blue Spring ----------
   const FISH_SPOT = { x: 220, z: 180 };
+  // the mill ford: the river runs shallow past the watermill, and the herons
+  // never mind a line crossing their wading
+  const FORD_SPOT = { x: 20, z: 140 };
+  let fishSpot = FISH_SPOT;
 
   // ----- skip stones off the Blue Spring: Z at the water's edge -----
   const POND = { x: 220, z: 180, y: terrainHeight(220, 180) + 0.6 };
@@ -522,6 +535,8 @@
   const fish = { active: false, phase: 'wait', marker: 0, dir: 1, zoneStart: 0, zoneWidth: 0.22, waitT: 0, resultT: 0 };
   function startFishing() {
     fish.active = true; fish.phase = 'wait'; fish.waitT = 1.5 + Math.random() * 3;
+    // remember which water we're on so the catch burst lands in the right place
+    fishSpot = active().distanceTo(FORD_SPOT.x, FORD_SPOT.z) < active().distanceTo(FISH_SPOT.x, FISH_SPOT.z) ? FORD_SPOT : FISH_SPOT;
     document.getElementById('fishing').classList.remove('hidden');
     document.getElementById('fish-sub').textContent = 'Wait for the fish to rise…';
     document.getElementById('fish-zone').style.width = '0%';
@@ -561,8 +576,8 @@
     }
   }
   const FISH_TYPES = [
-    { name: 'a silver fish', zone: 0.22, msg: '🐟 A silver fish, caught! It wriggles free — but the spring thanks you.' },
-    { name: 'an old boot', zone: 0.22, msg: '🥾 An old boot. Someone\'s lost walk went well, at least. The spring keeps its secret.' },
+    { name: 'a silver fish', zone: 0.22, msg: '🐟 A silver fish, caught! It wriggles free — but the water thanks you.' },
+    { name: 'an old boot', zone: 0.22, msg: '🥾 An old boot. Someone\'s lost walk went well, at least. The water keeps its secret.' },
     { name: 'a golden trout', zone: 0.14, msg: '✨ A golden trout! For one held breath it burns like the spring-water itself — then it\'s gone, and you laugh.' },
     { name: 'a moon carp', zone: 0.12, msg: '🌙 A moon carp, pale as the harvest moon. Mara says seeing one means a good year is coming. It lets you keep looking at it a moment longer than fish usually do.' }
   ];
@@ -595,7 +610,7 @@
       }
       if (pick === FISH_TYPES[3]) { stats.moonCarp = (stats.moonCarp || 0) + 1; saveStats(); }
       audio.chime();
-      particles.burst(new THREE.Vector3(FISH_SPOT.x, terrainHeight(FISH_SPOT.x, FISH_SPOT.z) + 1.5, FISH_SPOT.z), new THREE.Color(pick === FISH_TYPES[2] ? 0xffd878 : 0x55c8e8), 24, 4, 1.2, 1);
+      particles.burst(new THREE.Vector3(fishSpot.x, terrainHeight(fishSpot.x, fishSpot.z) + 1.5, fishSpot.z), new THREE.Color(pick === FISH_TYPES[2] ? 0xffd878 : 0x55c8e8), 24, 4, 1.2, 1);
       endFishing(pick.msg);
     } else {
       endFishing('It slipped off the line. The spring ripples, unimpressed.');
@@ -3202,8 +3217,13 @@
       if (dmi < bestD + 2) { bestD = dmi; best = { kind: 'mill' }; }
       const dfr = active().distanceTo(farmstead.x, farmstead.z);
       if (dfr < bestD + 2) { bestD = dfr; best = { kind: 'farm' }; }
-      const df = active().distanceTo(FISH_SPOT.x, FISH_SPOT.z);
-      if (df < 14 && !fish.active) { bestD = df; best = { kind: 'fish' }; }
+      if (!fish.active) {
+        // two rods in the valley: the spring pool and the mill ford
+        const df = active().distanceTo(FISH_SPOT.x, FISH_SPOT.z);
+        const dw = active().distanceTo(FORD_SPOT.x, FORD_SPOT.z);
+        const dmin = Math.min(df, dw);
+        if (dmin < 14 && dmin < bestD) { bestD = dmin; best = { kind: 'fish' }; }
+      }
       for (let i = 0; i < campsys.fires.length; i++) {
         const f = campsys.fires[i];
         const dc = active().distanceTo(f.x, f.z);
@@ -3292,7 +3312,9 @@
         best.kind === 'bell' ? 'Press E to ring the village bell' :
         best.kind === 'campfire' ? (nightFactor > 0.4 ? 'Press E to set off fireworks' : 'Press E to warm your hands') :
         best.kind === 'stones' ? (nightFactor > 0.5 ? 'Press E to lay a hand on the altar stone' : 'Press E to explore the standing stones') :
-        best.kind === 'fish' ? 'Press E to fish at the Blue Spring · Z — skip a stone' :
+        best.kind === 'fish' ? (active().distanceTo(FORD_SPOT.x, FORD_SPOT.z) < active().distanceTo(FISH_SPOT.x, FISH_SPOT.z)
+          ? 'Press E to fish in the mill ford · the herons pretend not to watch'
+          : 'Press E to fish at the Blue Spring · Z — skip a stone') :
         best.kind === 'hs' ? 'Press E to pitch horseshoes' :
         best.kind === 'cat' ? 'Press E to pet the cat' :
         best.kind === 'dog' ? 'Press E to ask Biscuit to walk with you' :
