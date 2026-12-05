@@ -3542,3 +3542,64 @@ class RiverOtter {
     }
   }
 }
+
+// ---------- Festoon lights across the village green ----------
+// Four poles at the corners of the green and sagging spans of warm bulbs
+// between them, lit after dark with one soft glow over the whole green.
+class FestoonLights {
+  constructor(scene, pts) {
+    const poleMat = new THREE.MeshLambertMaterial({ color: 0x6a5238 });
+    this.poles = [];
+    for (const [x, z] of pts) {
+      const y = terrainHeight(x, z);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 3.2, 6), poleMat);
+      pole.position.set(x, y + 1.6, z);
+      scene.add(pole);
+      this.poles.push(new THREE.Vector3(x, y + 3.1, z));
+    }
+    const bulbGeo = new THREE.SphereGeometry(0.09, 6, 5);
+    this.bulbMat = new THREE.MeshBasicMaterial({ color: 0x3a3226 });
+    this.spans = [];
+    const n = pts.length;
+    for (let i = 0; i < n; i++) {
+      const a = this.poles[i], b = this.poles[(i + 1) % n];
+      const per = 9;
+      for (let k = 1; k < per; k++) {          // bulbs hang between the poles, not on them
+        const t = k / per;
+        const p = a.clone().lerp(b, t);
+        p.y -= Math.sin(t * Math.PI) * 0.9;    // the sag
+        this.spans.push({ p, ph: Math.random() * 7 });
+      }
+    }
+    this.inst = new THREE.InstancedMesh(bulbGeo, this.bulbMat, this.spans.length);
+    this.inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(this.inst);
+    this.glow = new THREE.PointLight(0xffb066, 0, 20);
+    const cx = pts.reduce((s, p) => s + p[0], 0) / n;
+    const cz = pts.reduce((s, p) => s + p[1], 0) / n;
+    this.glow.position.set(cx, terrainHeight(cx, cz) + 2.4, cz);
+    scene.add(this.glow);
+    this.m = new THREE.Matrix4();
+    this.lit = 0;
+  }
+
+  update(dt, nightFactor, t) {
+    const target = nightFactor > 0.35 ? Math.min(1, (nightFactor - 0.35) / 0.4) : 0;
+    this.lit += (target - this.lit) * Math.min(1, dt * 1.5);
+    this.glow.intensity = this.lit * 1.1;
+    const on = this.lit > 0.02;
+    this.inst.visible = on;
+    if (!on) return;
+    // MeshBasicMaterial: the colour IS the brightness, so a slow flicker reads as filament
+    const flick = 0.85 + Math.sin(t * 7.3) * 0.05 + Math.sin(t * 13.1) * 0.04;
+    const c = this.lit * flick;
+    this.bulbMat.color.setRGB(c, 0.72 * c, 0.38 * c);
+    for (let i = 0; i < this.spans.length; i++) {
+      const s = this.spans[i];
+      const sway = Math.sin(t * 1.3 + s.ph) * 0.06;
+      this.m.makeTranslation(s.p.x + sway, s.p.y - 0.08 + Math.sin(t * 1.7 + s.ph) * 0.03, s.p.z);
+      this.inst.setMatrixAt(i, this.m);
+    }
+    this.inst.instanceMatrix.needsUpdate = true;
+  }
+}
