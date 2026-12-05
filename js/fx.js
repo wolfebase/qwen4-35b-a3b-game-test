@@ -860,6 +860,119 @@ class Owls {
   }
 }
 
+// ---------- Ambient music: a quiet pad that follows the sun ----------
+// Slow-swelling chords from two progressions — warmer by day, lower and darker
+// at night — crossfading every 20-28 s. Toggled with L. Deliberately tiny
+// against the SFX: presence, not a soundtrack.
+class AmbientMusic {
+  constructor(audio) {
+    this.audio = audio;
+    this.on = true;
+    this.playing = false;
+    this.acc = 0;
+    this.mood = 'day';
+    this.current = null;
+    this.progs = {
+      day: [
+        [261.63, 329.63, 392.00],   // C
+        [220.00, 261.63, 329.63],   // Am
+        [174.61, 220.00, 261.63],   // F
+        [196.00, 246.94, 293.66]    // G
+      ],
+      night: [
+        [146.83, 174.61, 220.00],   // Dm
+        [116.54, 146.83, 174.61],   // Bb
+        [130.81, 164.81, 196.00],   // C
+        [110.00, 130.81, 164.81]    // Am, low
+      ]
+    };
+    this.idx = { day: 0, night: 0 };
+  }
+
+  begin() {
+    if (this.playing) return;
+    this.playing = true;
+    this.acc = 0.1;
+  }
+
+  stop(fade = 2.5) {
+    this.playing = false;
+    if (this.current && this.audio.ctx) {
+      const t = this.audio.ctx.currentTime;
+      const bus = this.current;
+      const g = bus.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(Math.max(0.0001, g.value), t);
+      g.exponentialRampToValueAtTime(0.0001, t + fade);
+      this.current = null;
+      setTimeout(() => { try { bus.disconnect(); } catch (e) {} }, (fade + 0.5) * 1000);
+    }
+  }
+
+  toggle() {
+    this.on = !this.on;
+    if (this.on) this.begin(); else this.stop();
+    return this.on;
+  }
+
+  update(dt, nightFactor) {
+    const a = this.audio;
+    if (!this.on || !a || !a.ctx || !a.enabled) return;
+    if (!this.playing) { this.begin(); return; }   // waits for the audio context, then starts softly
+    this.mood = nightFactor > 0.5 ? 'night' : 'day';
+    this.acc -= dt;
+    if (this.acc <= 0) {
+      this.acc = 20 + Math.random() * 8;
+      this.playChord(this.mood);
+    }
+  }
+
+  playChord(mood) {
+    const a = this.audio;
+    const ctx = a.ctx;
+    const t = ctx.currentTime;
+    const dur = 27;
+    const freqs = this.progs[mood][this.idx[mood] % this.progs[mood].length];
+    this.idx[mood]++;
+    // fade the previous chord out under this one
+    if (this.current) {
+      const old = this.current;
+      const og = old.gain;
+      og.cancelScheduledValues(t);
+      og.setValueAtTime(Math.max(0.0001, og.value), t);
+      og.exponentialRampToValueAtTime(0.0001, t + 5);
+      setTimeout(() => { try { old.disconnect(); } catch (e) {} }, 6000);
+    }
+    const bus = ctx.createGain();
+    const level = mood === 'night' ? 0.055 : 0.045;
+    bus.gain.setValueAtTime(0.0001, t);
+    bus.gain.exponentialRampToValueAtTime(level, t + 5);        // slow swell in
+    bus.gain.setValueAtTime(level, t + dur - 6);
+    bus.gain.exponentialRampToValueAtTime(0.0001, t + dur);     // and out
+    bus.connect(a.master);
+    freqs.forEach((f, i) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = f;
+      const g = ctx.createGain();
+      g.gain.value = i === 0 ? 0.5 : 0.38;
+      o.connect(g).connect(bus);
+      o.start(t); o.stop(t + dur + 0.5);
+      if (i === 1) {
+        // a warm triangle ghost an octave up on the middle voice
+        const o2 = ctx.createOscillator();
+        o2.type = 'triangle';
+        o2.frequency.value = f * 2;
+        const g2 = ctx.createGain();
+        g2.gain.value = 0.06;
+        o2.connect(g2).connect(bus);
+        o2.start(t); o2.stop(t + dur + 0.5);
+      }
+    });
+    this.current = bus;
+  }
+}
+
 // ---------- Shooting stars ----------
 class ShootingStars {
   constructor(scene) {

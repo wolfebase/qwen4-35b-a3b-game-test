@@ -670,6 +670,7 @@
   const PEAK_ROCK = new THREE.Color(0x5a6472), PEAK_SNOW = new THREE.Color(0xeef2f8);
   const _peakHaze = new THREE.Color();
   const audio = new GameAudio();
+  const music = new AmbientMusic(audio);
 
   // ---------- achievements ----------
   let achUnlocked = new Set();
@@ -824,6 +825,10 @@
     if (e.code === 'KeyT' && state.mode !== 'title') toggleStats();
     if (e.code === 'KeyB' && state.mode !== 'title') { audio.whinny(); horseShakeT = 1.2; }
     if (e.code === 'KeyN' && state.mode !== 'title') cycleTimeFlow();
+    if (e.code === 'KeyL' && state.mode !== 'title') {
+      const on = music.toggle();
+      showToast(on ? 'The valley hums — ambient music on.' : 'Ambient music off.', 2500);
+    }
     if (e.code === 'KeyV' && state.mode !== 'title') toggleWolfMode();
     if (e.code === 'KeyH' && state.mode !== 'title') doHowl();
     if (e.code === 'Space' && state.mode !== 'title' && wolfMode) tryWolfPounce();
@@ -2792,6 +2797,7 @@
     }
     // ----- the valley's own sound: crickets after dark, birds at first light -----
     {
+      music.update(dt, nightFactor);
       if (nightFactor > 0.6 && weather.type !== 'rain' && Math.random() < dt * 0.12) audio.cricket();
       if (prevDayLight < 0.25 && lastDayLight >= 0.25) { audio.birdChirp(); setTimeout(() => audio.birdChirp(), 750); }
       if (lastDayLight > 0.55 && Math.random() < dt * 0.012) audio.birdChirp();
@@ -3295,5 +3301,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, fish, stats, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, forceComet: () => comet.launch() };
 })();
