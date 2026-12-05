@@ -5482,3 +5482,71 @@ class PrayerFlags {
     }
   }
 }
+// ---------- winter breath ----------
+// On cold mornings you can see your own breath — and so can the horse's.
+// A small pool of soft sprites exhaled at the muzzle, drifting up and away.
+class BreathPuffs {
+  constructor(scene, count = 36) {
+    this.count = count;
+    const cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 64;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    g.addColorStop(0, 'rgba(255,255,255,0.9)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0.35)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(cv);
+    this.puffs = [];
+    for (let i = 0; i < count; i++) {
+      const sm = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, color: 0xe8f0f6 });
+      const sp = new THREE.Sprite(sm);
+      sp.visible = false;
+      sp.scale.setScalar(0.01);
+      scene.add(sp);
+      this.puffs.push({ sp, sm, alive: false, life: 0, max: 1, vx: 0, vy: 0, vz: 0 });
+    }
+    this.live = 0;
+  }
+  spawn(origin, dir, n) {
+    let spawned = 0;
+    for (const p of this.puffs) {
+      if (p.alive || spawned >= n) continue;
+      p.alive = true;
+      spawned++;
+      p.max = 0.9 + Math.random() * 0.5;
+      p.life = p.max;
+      p.sp.visible = true;
+      // start just ahead of the muzzle so the puff never blooms in the camera's face
+      p.sp.position.set(
+        origin.x + dir.x * 0.35 + (Math.random() - 0.5) * 0.12,
+        origin.y + (Math.random() - 0.5) * 0.08,
+        origin.z + dir.z * 0.35 + (Math.random() - 0.5) * 0.12
+      );
+      const s = 0.9 + Math.random() * 0.5;   // leaves the muzzle fast, like real breath
+      p.vx = dir.x * s + (Math.random() - 0.5) * 0.2;
+      p.vy = 0.3 + Math.random() * 0.2;
+      p.vz = dir.z * s + (Math.random() - 0.5) * 0.2;
+      p.sm.opacity = 0;
+      p.sp.scale.setScalar(0.1);
+    }
+  }
+  update(dt) {
+    this.live = 0;
+    for (const p of this.puffs) {
+      if (!p.alive) continue;
+      p.life -= dt;
+      if (p.life <= 0) { p.alive = false; p.sp.visible = false; p.sm.opacity = 0; continue; }
+      this.live++;
+      const k = 1 - p.life / p.max;              // 0 → 1 over the puff's life
+      p.vy += 0.1 * dt;                           // gentle buoyancy
+      p.vx *= 1 - 0.6 * dt; p.vz *= 1 - 0.6 * dt; // air resistance
+      p.sp.position.x += p.vx * dt;
+      p.sp.position.y += p.vy * dt;
+      p.sp.position.z += p.vz * dt;
+      p.sp.scale.setScalar(0.1 + k * 0.38);      // the puff expands as it cools
+      p.sm.opacity = 0.32 * Math.min(1, k * 6) * Math.pow(1 - k, 1.5);
+    }
+  }
+}
