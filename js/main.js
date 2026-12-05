@@ -19,7 +19,7 @@
   // the river wears the sky's colors hour by hour
   const C_WATER_DAY = new THREE.Color(0x2a6f8f), C_WATER_DAWN = new THREE.Color(0xb97f63),
         C_WATER_DUSK = new THREE.Color(0xa06048), C_WATER_NIGHT = new THREE.Color(0x142a3e),
-        C_WATER_STORM = new THREE.Color(0x3e5560), waterTint = new THREE.Color();
+        C_WATER_STORM = new THREE.Color(0x3e5560), C_WATER_ICE = new THREE.Color(0xbfd8e4), waterTint = new THREE.Color();
   const skyParts = buildSky(scene);
   const trees = buildTrees(scene);
   buildScatter(scene);
@@ -2309,6 +2309,8 @@
     const t = state.interactTarget;
     if (!t) return;
 
+    if (t.kind === 'snowman') { buildSnowman(); return; }
+
     if (t.kind === 'npc') {
       if (t.id === 'robin') unlockAch('oldfriend');
       // side quest interactions with Thomas
@@ -2658,6 +2660,10 @@
           bestD = dRiv; best = { kind: 'river' };
         }
       }
+      // deep winter: anywhere the rider stands, the snow is deep enough to roll
+      if (!best && season === 'winter' && snowmen.length < 12) {
+        bestD = 4; best = { kind: 'snowman' };
+      }
     }
 
     state.interactTarget = best;
@@ -2689,6 +2695,7 @@
         best.kind === 'farm' ? 'Press E to look around the farmstead' :
         best.kind === 'river' ? 'Press E to skip stones' :
         best.kind === 'dandelion' ? 'Press E to blow the dandelion' :
+        best.kind === 'snowman' ? 'Press E to build a snowman' :
         'Press E to pay respects';
     } else {
       promptEl.classList.add('hidden');
@@ -2945,6 +2952,45 @@
   try { const sv = localStorage.getItem('longRideHome.season'); if (sv && SEASON_TREES[sv]) season = sv; } catch (e) {}
   setSeason(season, true);
 
+  // ---------- snowmen: rolled up out of deep winter snow, melted by the thaw ----------
+  const snowmen = [];
+  function buildSnowman() {
+    if (season !== 'winter' || snowmen.length >= 12) return;
+    const pl = active();
+    const sx = pl.pos.x + Math.sin(pl.heading) * 2.6;
+    const sz = pl.pos.z + Math.cos(pl.heading) * 2.6;
+    const gy = terrainHeight(sx, sz);
+    const g = new THREE.Group();
+    const snowMat = new THREE.MeshLambertMaterial({ color: 0xeef4f8 });
+    const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 10), snowMat);
+    b1.position.y = 0.7; b1.scale.y = 0.9;
+    const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.58, 12, 10), snowMat);
+    b2.position.y = 1.62;
+    const b3 = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 10), snowMat);
+    b3.position.y = 2.35;
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.34, 8), new THREE.MeshLambertMaterial({ color: 0xe07820 }));
+    nose.rotation.x = Math.PI / 2; nose.position.set(0, 2.35, 0.42);
+    const eyeMat = new THREE.MeshLambertMaterial({ color: 0x1a1410 });
+    const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), eyeMat);
+    e1.position.set(-0.13, 2.48, 0.34);
+    const e2 = e1.clone(); e2.position.x = 0.13;
+    const armMat = new THREE.MeshLambertMaterial({ color: 0x5a4230 });
+    const a1 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.9, 5), armMat);
+    a1.rotation.z = Math.PI / 2.4; a1.position.set(-0.75, 1.7, 0);
+    const a2 = a1.clone(); a2.rotation.z = -Math.PI / 2.4; a2.position.x = 0.75;
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.09, 6, 14), new THREE.MeshLambertMaterial({ color: 0xa84a42 }));
+    scarf.rotation.x = Math.PI / 2; scarf.position.y = 2.0;
+    g.add(b1, b2, b3, nose, e1, e2, a1, a2, scarf);
+    g.position.set(sx, gy, sz);
+    g.rotation.y = pl.heading + Math.PI;
+    scene.add(g);
+    snowmen.push(g);
+    particles.burst(new THREE.Vector3(sx, gy + 1.2, sz), new THREE.Color(0xffffff), 14, 2.2, 0.8, 1.0);
+    audio.chime();
+    unlockAch('snowman');
+    showToast('A snowman keeps you company. (' + snowmen.length + ')');
+  }
+
   // ---------- settings panel ----------
   const settingsEl = $('settings');
   $('settings-btn').addEventListener('click', () => {
@@ -3087,6 +3133,8 @@
     if (duskF > 0) waterTint.lerp(C_WATER_DUSK, duskF);
     waterTint.lerp(C_WATER_NIGHT, nightFactor * 0.85);
     if (weather.type === 'rain' || weather.type === 'snow') waterTint.lerp(C_WATER_STORM, weather.intensity * 0.6);
+    // deep winter: the river glazes over
+    if (seasonSnowMix > 0.25) waterTint.lerp(C_WATER_ICE, Math.min(1, (seasonSnowMix - 0.25) / 0.75) * 0.85);
     water.waterMat.color.lerp(waterTint, Math.min(1, dt * 0.8));
 
     // lore note pickup + bob
@@ -3236,7 +3284,7 @@
     if (allCleared) unlockAch('leaper');
 
     // butterflies + hoof tracks (dayLight computed below; use last frame's value)
-    butterflies.update(dt, lastDayLight);
+    butterflies.update(dt, lastDayLight, season === 'spring' || season === 'summer');
     // daytime bird flocks: only in settled weather — the sky empties when storms roll in
     if (weather.type === 'none' && weather.intensity < 0.3) skyFlock.update(dt, lastDayLight);
     ripplePool.update(dt);
@@ -3676,7 +3724,7 @@
     updateLanterns(dt, t);
     updateGlowShrooms(glowShrooms, dt, nightFactor);
     updateBellTower(bellTower, dt);
-    dragonflies.update(dt, dn.dayLight);
+    dragonflies.update(dt, dn.dayLight, season === 'summer');
     motes.update(dt, t, active().pos, dn.dayLight);
     // lightning: flash + a visible bolt striking somewhere out in the storm, then thunder rolls in
     const prevFlash = storm.flashT;
@@ -3748,6 +3796,12 @@
     }
     seasonSnowMix += ((season === 'winter' ? 1 : 0) - seasonSnowMix) * Math.min(1, dt * 0.35);
     if (season !== 'winter' && seasonSnowMix < 0.005) seasonSnowMix = 0;
+    waterfall.setIce(seasonSnowMix);
+    if (season !== 'winter' && snowmen.length) {
+      for (const sm of snowmen) scene.remove(sm);
+      snowmen.length = 0;
+      showToast('The snowmen melt into the thaw.');
+    }
     const snowMix = Math.max(weather.type === 'snow' ? weather.intensity : 0, seasonSnowMix);
     if (Math.abs(snowMix - lastSnowMix) > 0.04) {
       lastSnowMix = snowMix;
@@ -4102,5 +4156,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, snowRoofMats, puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, forceComet: () => comet.launch() };
 })();

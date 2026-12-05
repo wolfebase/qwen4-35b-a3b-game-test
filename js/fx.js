@@ -1438,8 +1438,8 @@ class Butterflies {
     }
   }
 
-  update(dt, dayLight) {
-    const vis = Math.max(0, dayLight - 0.25) * 1.4;   // only by day
+  update(dt, dayLight, seasonOk = true) {
+    const vis = seasonOk ? Math.max(0, dayLight - 0.25) * 1.4 : 0;   // only by day, warm seasons only
     for (const b of this.items) {
       b.mat.opacity = vis;
       b.group.visible = vis > 0.03;
@@ -1854,8 +1854,8 @@ class Dragonflies {
     }
   }
 
-  update(dt, dayLight) {
-    const vis = Math.max(0, dayLight - 0.2);
+  update(dt, dayLight, seasonOk = true) {
+    const vis = seasonOk ? Math.max(0, dayLight - 0.2) : 0;
     const t = performance.now() * 0.001;
     for (const d of this.items) {
       d.group.visible = vis > 0.05;
@@ -4812,6 +4812,8 @@ class Kingfisher {
 //  The Singing Falls — water pouring off a stone back into the
 //  river: streaked sheet, foam, rising spray, a low constant roar.
 // ============================================================
+const WF_ICE = new THREE.Color(0xdfeef6);
+
 class Waterfall {
   constructor(scene) {
     this.z = 30;
@@ -4872,6 +4874,10 @@ class Waterfall {
     inner.rotation.y = Math.PI / 2;
     inner.scale.setScalar(0.8);
     g.add(inner);
+    this.sheetMat = sheet.material;
+    this.innerMat = inner.material;
+    this.iceMix = 0;
+    this.flowT = 0;
 
     // foam pool where it lands
     const foam = new THREE.Mesh(new THREE.CircleGeometry(3.4, 20),
@@ -4923,8 +4929,16 @@ class Waterfall {
     scene.add(g);
   }
 
+  // winter: the falls slow, glaze pale, and barely move
+  setIce(m) {
+    this.iceMix = m;
+    this.innerMat.color.setHex(0x9fc4d8).lerp(WF_ICE, m * 0.85);
+    this.sheetMat.color.setHex(0xffffff).lerp(WF_ICE, m * 0.55);
+  }
+
   update(dt, t) {
-    this.tex.offset.y = (t * 0.55) % 1;
+    this.flowT += dt * (0.55 - this.iceMix * 0.46);
+    this.tex.offset.y = this.flowT % 1;
     const W = WORLD.WATER_LEVEL;
     this.foam.scale.setScalar(1 + Math.sin(t * 2.3) * 0.06);
     this.foam.material.opacity = 0.34 + Math.sin(t * 3.1) * 0.06;

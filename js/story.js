@@ -244,7 +244,8 @@ const ACHIEVEMENTS = [
   { id: 'vistaCliffs', name: 'Where the Wind Keeps Watch', desc: 'Stand still on the Windward Cliffs and let the camera breathe.' },
   { id: 'vistaRidge', name: 'The Valley, Whole at Once', desc: 'Stop on the Western Ridge and take in all of it.' },
   { id: 'vistaGate', name: 'Smoke Over Emberstead', desc: 'Pause on Gate Ridge and look back at the village.' },
-  { id: 'winterfall', name: 'The White Valley', desc: 'Turn the world to winter and watch the valley go quiet under snow.' }
+  { id: 'winterfall', name: 'The White Valley', desc: 'Turn the world to winter and watch the valley go quiet under snow.' },
+  { id: 'snowman', name: 'Winter Company', desc: 'Roll a snowman up out of the deep winter snow.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
