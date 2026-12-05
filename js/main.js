@@ -741,7 +741,7 @@
   const keys = {};
   window.addEventListener('keydown', e => {
     keys[e.code] = true;
-    if (e.code === 'KeyE') onInteract();
+    if (e.code === 'KeyE') { if (!tryEncounterInteract()) onInteract(); }
     if (e.code === 'KeyC') cycleCamera();
     if (e.code === 'KeyR') respawnOnNearestRoad();
     if (e.code === 'KeyP' && state.mode !== 'title') setPhotoMode(!photoMode);
@@ -1077,6 +1077,242 @@
   $('credits-skip').addEventListener('click', hideCredits);
 
   // ---------- interaction (E) ----------
+  // ---------- Random road encounters: the valley has other travelers ----------
+  // One at a time, spawned ahead of the rider on or near a road. Three kinds:
+  //   bandit  — waylaid you for your coin; pounce him (as the wolf) or pay up
+  //   traveler— lost; escort them to Emberstead for a reward
+  //   merchant— trades a stamina tonic for coin
+  const ENCOUNTER_SPOTS = [
+    { x: 38, z: 210 }, { x: 55, z: 120 }, { x: 60, z: 20 },      // south road
+    { x: -60, z: -20 }, { x: -130, z: 20 },                       // toward wolfwood
+    { x: 90, z: 270 }, { x: 160, z: 225 },                        // east trail
+    { x: 30, z: 260 }, { x: -20, z: 180 }                         // meadow crossings
+  ];
+  let encounter = null;   // {kind, group, x, z, state, timer}
+
+  function buildEncounterFigure(color, hatColor) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.0, 0.4),
+      new THREE.MeshLambertMaterial({ color }));
+    body.position.y = 1.1;
+    g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6),
+      new THREE.MeshLambertMaterial({ color: 0xc98d6b }));
+    head.position.y = 1.85;
+    g.add(head);
+    if (hatColor !== null) {
+      const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 8),
+        new THREE.MeshLambertMaterial({ color: hatColor }));
+      hat.position.y = 2.0;
+      g.add(hat);
+    }
+    for (const s of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.6, 0.2),
+        new THREE.MeshLambertMaterial({ color: 0x3a3a44 }));
+      leg.position.set(s * 0.16, 0.3, 0);
+      g.add(leg);
+    }
+    return g;
+  }
+
+  function trySpawnEncounter() {
+    if (encounter) return false;
+    if (wanted > 0) return false;             // the posse is bad for business
+    if (Math.random() < 0.45) return false;   // not every ride has company
+    // pick a spot 60-160 m ahead of the rider, roughly on a road
+    const pl = active();
+    let best = null, bestScore = -1;
+    for (const s of ENCOUNTER_SPOTS) {
+      const d = Math.hypot(s.x - pl.pos.x, s.z - pl.pos.z);
+      if (d < 50 || d > 170) continue;
+      // prefer spots roughly in front of travel
+      const dx = s.x - pl.pos.x, dz = s.z - pl.pos.z;
+      const ahead = (dx * Math.sin(pl.heading) + dz * Math.cos(pl.heading)) / (d || 1);
+      const score = ahead + Math.random() * 0.5;
+      if (score > bestScore) { bestScore = score; best = s; }
+    }
+    if (!best) return false;
+
+    const roll = Math.random();
+    const kind = roll < 0.4 ? 'bandit' : (roll < 0.75 ? 'traveler' : 'merchant');
+    let g, color, hat;
+    if (kind === 'bandit') { color = 0x2e2620; hat = 0x1a1612; }
+    else if (kind === 'traveler') { color = 0x5a6a4a; hat = 0x6a5a3a; }
+    else { color = 0x6a4a5a; hat = null; }
+    g = buildEncounterFigure(color, hat);
+    const ex = best.x + (Math.random() - 0.5) * 10;
+    const ez = best.z + (Math.random() - 0.5) * 10;
+    g.position.set(ex, terrainHeight(ex, ez), ez);
+    scene.add(g);
+    encounter = { kind, group: g, x: ex, z: ez, state: 'wait', timer: 0 };
+
+    if (kind === 'bandit') {
+      showToast('A figure steps onto the road ahead — hand out sleeves, no star on them.', 4000);
+    } else if (kind === 'traveler') {
+      showToast('A traveler waves you down from the roadside. They look lost.', 3500);
+    } else {
+      showToast('A pack mule and a cheerful merchant block the road. Trade weather.', 3500);
+    }
+    return true;
+  }
+
+  function updateEncounter(dt) {
+    if (!encounter) return;
+    const e = encounter;
+    const pl = active();
+    const d = Math.hypot(e.x - pl.pos.x, e.z - pl.pos.z);
+
+    if (e.kind === 'bandit') {
+      // waits on the road; if you're the wolf and close, he makes a break for it
+      if (wolfMode && d < 25 && e.state === 'wait') {
+        e.state = 'flee';
+        showToast('The bandit sees the wolf and runs! Catch him!', 3000);
+      }
+      if (e.state === 'flee') {
+        const away = Math.atan2(e.x - pl.pos.x, e.z - pl.pos.z);
+        e.x += Math.sin(away) * 8 * dt;
+        e.z += Math.cos(away) * 8 * dt;
+        e.group.position.set(e.x, terrainHeight(e.x, e.z), e.z);
+        e.group.rotation.y = away;
+        e.timer += dt;
+        // caught? (recompute distance — he moved this frame)
+        const dNow = Math.hypot(e.x - pl.pos.x, e.z - pl.pos.z);
+        if (dNow < 4 && Math.abs(pl.speed) > 5) {
+          endEncounter('caught');
+          return;
+        }
+        // he's on foot and winded after ~20 s — then you can walk up and take the purse
+        if (e.timer > 20) { e.state = 'winded'; showToast('The bandit is doubled over, winded. Catch up to him!', 3000); }
+        else if (Math.hypot(e.x, e.z - 300) < 60) endEncounter('escaped');
+      }
+      if (e.state === 'winded' && d < 3.5) {
+        endEncounter('caught');
+        return;
+      }
+    } else if (e.kind === 'traveler') {
+      // follows you once acknowledged; rewards on reaching the village
+      if (e.state === 'wait' && d < 12) {
+        e.state = 'follow';
+        showToast('The traveler falls in beside you, relieved. "Emberstead — if you know the way?"', 3500);
+      }
+      if (e.state === 'follow') {
+        // hurry to stay near the player — a determined traveler keeps up
+        const dx = pl.pos.x - e.x, dz = pl.pos.z - e.z;
+        const dd = Math.hypot(dx, dz);
+        if (dd > 6) {
+          const h = Math.atan2(dx, dz);
+          const sp = dd > 30 ? 14 : 9;   // sprint to catch up when far behind
+          e.x += Math.sin(h) * sp * dt;
+          e.z += Math.cos(h) * sp * dt;
+          e.group.rotation.y = h;
+        }
+        e.group.position.set(e.x, terrainHeight(e.x, e.z), e.z);
+        // escort completes when EITHER of you reaches the village together-ish
+        if (Math.hypot(e.x, e.z - 300) < 45 || (d < 45 && dd < 60)) {
+          endEncounter('escorted');
+          return;
+        }
+      }
+    }
+    // merchant and distant encounters just idle in place (bob gently)
+    e.group.position.y = terrainHeight(e.x, e.z) + Math.sin(performance.now() * 0.002) * 0.03;
+    // encounters fade if you ride far away — but a traveling companion never gives up
+    if (d > 220 && !(e.kind === 'traveler' && e.state === 'follow')) endEncounter('gone');
+  }
+
+  function endEncounter(how) {
+    const e = encounter;
+    encounter = null;
+    scene.remove(e.group);
+    if (how === 'caught') {
+      const purse = 8 + Math.floor(Math.random() * 10);
+      stats.money = (stats.money || 0) + purse;
+      saveStats();
+      showToast('The wolf runs the bandit into a fence. He surrenders his purse: +' + purse + ' ⬡. "Tell the wood you are unofficial."', 5000);
+      audio.chime();
+      encountersDone = (encountersDone || 0) + 1;
+      if (encountersDone >= 3) unlockAch('roadwarden');
+    } else if (how === 'escorted') {
+      const reward = 15;
+      stats.money = (stats.money || 0) + reward;
+      saveStats();
+      showDialogue([
+        'The traveler presses a small purse into your hand. "My sister\'s bakery in Emberstead — take this and eat something warm. You kept me safe on the road."',
+        '"' + reward + ' coin, and a meat pie on the house. Any time."'
+      ], 'A debt repaid', () => { audio.chime(); });
+      showToast('+' + reward + ' ⬡ for the safe escort.', 3500);
+      encountersDone = (encountersDone || 0) + 1;
+      if (encountersDone >= 3) unlockAch('roadwarden');
+    } else if (how === 'escaped') {
+      showToast('The bandit slips into the trees. Perhaps another ride.', 3000);
+    } else if (how === 'traded') {
+      // a deal struck with the merchant counts toward Warden of the Roads
+      encountersDone = (encountersDone || 0) + 1;
+      if (encountersDone >= 3) unlockAch('roadwarden');
+    }
+    // 'gone' — silently fade
+  }
+
+  let encountersDone = 0;
+
+  // talk/interact with whatever encounter is nearby (E key, before NPC handling)
+  function tryEncounterInteract() {
+    if (!encounter) return false;
+    const pl = active();
+    const d = Math.hypot(encounter.x - pl.pos.x, encounter.z - pl.pos.z);
+    if (d > 8) return false;
+    if (encounter.kind === 'bandit') {
+      if (encounter.state === 'wait') {
+        // on foot / horseback: he demands coin
+        const demand = 10;
+        if ((stats.money || 0) >= demand) {
+          stats.money -= demand; saveStats();
+          endEncounter('gone');
+          showDialogue([
+            'The bandit holds out his cap. You drop ' + demand + ' coin into it.',
+            '"Smart rider. The wood\'s kinder to the smart. Now off — before I remember I\'m supposed to rob you."'
+          ], 'A toll on the road');
+        } else {
+          endEncounter('gone');
+          showDialogue([
+            'The bandit holds out his cap. You have nothing to give.',
+            '"Then ride, and may the wood be gentler with you than I was. Go on."',
+          ], 'A toll on the road');
+        }
+      }
+      return true;
+    }
+    if (encounter.kind === 'traveler' && encounter.state === 'wait') {
+      showDialogue([
+        '"You\'re going to Emberstead, aren\'t you? Let me come with you — I lose the road something terrible."',
+        'He falls in beside you. Stay close until the village, and he\'ll repay you.'
+      ], 'A traveling companion');
+      encounter.state = 'follow';
+      return true;
+    }
+    if (encounter.kind === 'merchant') {
+      const price = 20;
+      if ((stats.money || 0) >= price) {
+        stats.money -= price; saveStats();
+        endEncounter('traded');
+        showDialogue([
+          'The merchant uncorks a small vial of amber liquid. "Spring-cress tonic. Bramble will run like the wind for an hour after it."',
+          'You feel steadier just watching him pack his mule. (+' + 0 + ' stamina, in spirit.)'
+        ], 'The Merchant\'s Tonic');
+        // tonic effect: refill stamina fully
+        stamina = STAMINA_MAX;
+        exhausted = false;
+      } else {
+        showDialogue([
+          'The merchant gestures at the vial. "' + price + ' coin. Worth every drop."',
+          'You don\'t have it. He shrugs, unbothered. "Come back when the wolf\'s provided."'
+        ], 'The Merchant');
+      }
+      return true;
+    }
+    return false;
+  }
+
   // ---------- Fen the Trapper: the pelt economy ----------
   const PELT_PRICE = 12;   // coin per pelt
   let trapperSales = 0;
@@ -1540,7 +1776,10 @@
     if (state.ambientTimer <= 0) {
       state.ambientTimer = 35 + Math.random() * 40;
       if (dialogueEl.classList.contains('hidden') && Math.abs(active().speed) > 8) {
-        showToast(AMBIENT_LINES[Math.floor(Math.random() * AMBIENT_LINES.length)], 4000);
+        // sometimes the road has other things on it: encounters replace ambient lines
+        if (!trySpawnEncounter()) {
+          showToast(AMBIENT_LINES[Math.floor(Math.random() * AMBIENT_LINES.length)], 4000);
+        }
       }
     }
     // clouds drift
@@ -2092,6 +2331,7 @@
       updateInteraction();
       updateAmbient(dt);
       updateWanted(dt);
+      updateEncounter(dt);
       updateHUD();
       drawMinimap();
     }
@@ -2110,5 +2350,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, horse, audio, fish, stats };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, horse, audio, fish, stats };
 })();
