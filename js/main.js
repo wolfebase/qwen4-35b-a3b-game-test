@@ -3857,6 +3857,9 @@
       // freeze movement during dialogue
       if (!dialogueEl.classList.contains('hidden')) { input.forward = 0; input.turn = 0; input.gallop = false; }
 
+      // rain gear: the hood and cape follow the weather, not a button
+      rider.envRain = weather.type === 'rain' && weather.intensity > 0.2 ? weather.intensity : 0;
+
       active().update(dt, input, camera);
       updatePounceGrace(dt);
       input_gallop_flag = input.gallop;

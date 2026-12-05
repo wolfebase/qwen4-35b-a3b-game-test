@@ -110,10 +110,12 @@ function buildHorse(scene) {
   rider.position.set(0, 2.55, -0.1);
   group.add(rider);
 
+  const jacketMats = [];
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.85, 0.4),
     new THREE.MeshLambertMaterial({ color: 0x7a2e2e })); // red jacket
   torso.position.y = 0.75;
   rider.add(torso);
+  jacketMats.push(torso.material);
 
   const riderHead = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), skinMat);
   riderHead.position.y = 1.42;
@@ -128,12 +130,24 @@ function buildHorse(scene) {
   hatTop.position.y = 1.68;
   rider.add(hatTop);
 
+  // ---- rain gear: waxed-canvas hood and cape, pulled on when it rains ----
+  const hoodMat = new THREE.MeshLambertMaterial({ color: 0x5f4c36 });
+  const hood = new THREE.Mesh(new THREE.SphereGeometry(0.31, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), hoodMat);
+  hood.position.y = 1.44;
+  hood.visible = false;
+  rider.add(hood);
+  const cape = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.62, 10, 1, true), hoodMat);
+  cape.position.set(0, 0.85, -0.08);
+  cape.visible = false;
+  rider.add(cape);
+
   for (const side of [-1, 1]) {
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.7, 0.2),
       new THREE.MeshLambertMaterial({ color: 0x7a2e2e }));
     arm.position.set(side * 0.42, 0.75, 0.1);
     arm.rotation.x = -0.5;
     rider.add(arm);
+    jacketMats.push(arm.material);
 
     const legR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.75, 0.24),
       new THREE.MeshLambertMaterial({ color: 0x3a3a44 }));
@@ -142,7 +156,7 @@ function buildHorse(scene) {
   }
 
   scene.add(group);
-  return { group, neckPivot, tailPivot, manePivot, legs, rider };
+  return { group, neckPivot, tailPivot, manePivot, legs, rider, hood, cape, jacketMats, hat, hatTop };
 }
 
 // ---------- Horse controller ----------
@@ -160,6 +174,12 @@ class HorseController {
     this.walkPhase = 0;
     this.grazeTimer = 0;
     this.grazing = false;
+    this.envRain = 0;
+    this.rainWet = 0;
+    this.shakeT = 0;
+    this.wasWetStill = false;
+    this.wetCol = new THREE.Color(0x3a1d1d);
+    this.baseJacket = new THREE.Color(0x7a2e2e);
   }
 
   // input: {forward, turn, gallop} ; dt in seconds
@@ -252,6 +272,28 @@ class HorseController {
     // rider leans slightly into turns / speed
     h.rider.rotation.z = -input.turn * 0.12 * Math.min(1, absS / this.maxTrot);
     h.rider.rotation.x = input.gallop && input.forward > 0 ? 0.15 : 0;
+
+    // ----- rain: hood and cape on, jacket darkens, shake off when still -----
+    this.rainWet += ((this.envRain || 0) - this.rainWet) * Math.min(1, dt * 0.6);
+    const wetOn = this.rainWet > 0.3;
+    if (h.hood) {
+      h.hood.visible = wetOn;
+      h.cape.visible = wetOn;
+      h.hat.visible = !wetOn;
+      h.hatTop.visible = !wetOn;
+      for (const jm of h.jacketMats) jm.color.copy(this.baseJacket).lerp(this.wetCol, this.rainWet * 0.55);
+    }
+    if (this.rainWet > 0.5 && absS < 0.4) {
+      if (!this.wasWetStill) { this.wasWetStill = true; this.shakeT = 0.9; }
+    } else if (absS > 1) {
+      this.wasWetStill = false;
+    }
+    if (this.shakeT > 0) {
+      this.shakeT -= dt;
+      const s = Math.max(0, this.shakeT / 0.9);
+      h.group.rotation.z = Math.sin(this.shakeT * 55) * 0.05 * s;
+      if (this.shakeT <= 0) h.group.rotation.z = 0;
+    }
   }
 
   distanceTo(x, z) {
