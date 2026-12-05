@@ -33,3 +33,19 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 - ~~Wolf-mode toggle parity~~ — fixed in the lantern tick: V now queues during dialogue and lands when the talk ends (see top section).
 - ~~The ford reads as a subtle dip~~ — fixed in the motes tick: splash particles + splash sound at the hooves when crossing (see top section).
 - Spring hollow floor sits well below the waterline but has no water mesh except the small pool — intentional (it's a dry bowl with a glowing pool), no action needed.
+## 2026-12-05 audit (post mist/music/mill)
+
+**Fixed this pass:**
+- ~~Stats panel visible from the moment the game starts~~ — `#stats-panel` was the only overlay missing its initial `class="hidden"` (journal, map, gallery, credits, dialogue all had it), so an empty "The Ride So Far" panel floated over the HUD from New Game/Free Roam onward. Worse, it made the T key feel broken: the first press *closed* the invisible-state panel instead of opening it. Added the missing class. Verified on a fresh page: hidden on title and after start, first T opens with all 11 rows, second T closes.
+- ~~favicon.ico 404 spamming the console on every load~~ — added an inline SVG horse favicon as a data URI in `<head>`; the browser no longer requests /favicon.ico. Console is clean on load.
+
+**Verified healthy (this pass):**
+- Story chapter I, fresh save, start-to-finish: intro dialogue → 3/3 lanterns (auto-pickup at collect spots) → goto marker → outro → chapter II begins. Save written with the intended outro→objective resume mapping.
+- Save/load via a real page reload: Continue Ride restores chapter, position, and discoveries (Emberstead, Grandpa's Marker); every `longRideHome.*` key parses as valid JSON (`horseName` is raw by design).
+- Performance: **60 FPS** with midnight + rain (intensity 0.99, lightning armed) + meteor shower + aurora (nightFactor 1.0) — 2418 meshes, 68 lights, 60 sprites in the scene — identical to the calm noon baseline. No frame drops.
+- UX sweep: journal/map/stats/photo-mode toggles, the mill prompt + E-dialogue, discovery banner, and Continue-button visibility (hidden with no save) all behave.
+
+**Open (non-critical):**
+- Resuming a mid-story save replays the chapter's intro dialogue (2 lines) before objectives rather than jumping straight in — deliberate resume mapping (`phase: outro → objective` in the save), minor repetition, left as-is.
+- One-off: in the first audit run the mill dialogue ignored 6 advance-clicks; it closed correctly on the first click-pair in three later reproductions across two page loads with a clean console. Likely a test-harness transient, not reproducible in-game — watch item only.
+- Spring hollow floor sits below the waterline with no water mesh except the small pool — intentional (dry bowl with a glowing pool), no action needed.
