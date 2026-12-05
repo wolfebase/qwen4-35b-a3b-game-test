@@ -264,6 +264,122 @@
   }
   document.getElementById('fish-cancel').addEventListener('click', () => endFishing());
 
+  // ---------- horseshoe pitching on the village green ----------
+  const HS_SPOT = { x: 52, z: 288 };
+  const hs = { active: false, phase: 'idle', power: 0, dir: 1, throws: 0, score: 0, ringers: 0, zoneStart: 0.6, zoneWidth: 0.16, resultT: 0, flying: false, flyT: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), shoe: null };
+  // the stake and its chalk ring, waiting on the green
+  (() => {
+    const y = terrainHeight(HS_SPOT.x, HS_SPOT.z);
+    const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.0, 8), new THREE.MeshLambertMaterial({ color: 0x8a8f94 }));
+    stake.position.set(HS_SPOT.x, y + 0.5, HS_SPOT.z);
+    stake.rotation.z = 0.06;
+    scene.add(stake);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.75, 40), new THREE.MeshBasicMaterial({ color: 0xe8dcc0, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(HS_SPOT.x, y + 0.06, HS_SPOT.z);
+    scene.add(ring);
+  })();
+  const hsShoeGeo = new THREE.TorusGeometry(0.22, 0.05, 8, 18, Math.PI * 1.5);
+  const hsShoeMat = new THREE.MeshLambertMaterial({ color: 0x6a6f74 });
+  const hsLanded = [];
+  function hsDropShoe(x, y, z) {
+    const m = new THREE.Mesh(hsShoeGeo, hsShoeMat);
+    m.position.set(x, y, z);
+    m.rotation.x = -Math.PI / 2;
+    m.rotation.z = Math.random() * Math.PI;
+    scene.add(m);
+    hsLanded.push(m);
+    if (hsLanded.length > 8) scene.remove(hsLanded.shift());
+  }
+  function startHs() {
+    hs.active = true; hs.phase = 'aim'; hs.throws = 0; hs.score = 0; hs.ringers = 0;
+    hs.power = 0; hs.dir = 1;
+    document.getElementById('horseshoes').classList.remove('hidden');
+    document.getElementById('hs-sweet').style.left = (hs.zoneStart * 100) + '%';
+    document.getElementById('hs-sweet').style.width = (hs.zoneWidth * 100) + '%';
+    document.getElementById('hs-fill').style.width = '0%';
+    document.getElementById('hs-sub').textContent = 'Three shoes. Press E to pitch — the glowing band is the ringer.';
+  }
+  function endHs(msg) {
+    hs.active = false; hs.phase = 'idle';
+    document.getElementById('horseshoes').classList.add('hidden');
+    if (msg) showToast(msg, 3500);
+  }
+  function hsPress() {
+    if (!hs.active || hs.phase !== 'aim') return false;
+    const mid = hs.zoneStart + hs.zoneWidth / 2;
+    const off = hs.power - mid;                 // + flew long, - fell short
+    hs.phase = 'fly'; hs.flying = true; hs.flyT = 0;
+    hs.from.set(active().pos.x, active().pos.y + 1.4, active().pos.z);
+    const dx = HS_SPOT.x - active().pos.x, dz = HS_SPOT.z - active().pos.z;
+    const d = Math.hypot(dx, dz) || 1;
+    hs.to.set(
+      HS_SPOT.x - (dx / d) * off * 26 + (Math.random() - 0.5) * 0.5,
+      terrainHeight(HS_SPOT.x, HS_SPOT.z),
+      HS_SPOT.z - (dz / d) * off * 26 + (Math.random() - 0.5) * 0.5
+    );
+    hs.shoe = new THREE.Mesh(hsShoeGeo, hsShoeMat);
+    hs.shoe.position.copy(hs.from);
+    scene.add(hs.shoe);
+    document.getElementById('hs-sub').textContent = 'Away it goes…';
+    return true;
+  }
+  function updateHs(dt) {
+    // the flight finishes even if the overlay closed mid-air
+    if (hs.flying && hs.shoe) {
+      hs.flyT += dt / 0.85;
+      const p = Math.min(1, hs.flyT);
+      hs.shoe.position.lerpVectors(hs.from, hs.to, p);
+      hs.shoe.position.y += Math.sin(p * Math.PI) * 3.4;
+      hs.shoe.rotation.x += dt * 9;
+      hs.shoe.rotation.z += dt * 5;
+      if (p >= 1) {
+        hs.flying = false;
+        scene.remove(hs.shoe); hs.shoe = null;
+        const sy = terrainHeight(HS_SPOT.x, HS_SPOT.z);
+        const d = Math.hypot(hs.to.x - HS_SPOT.x, hs.to.z - HS_SPOT.z);
+        hs.throws++;
+        if (d < 0.6) {
+          hs.ringers++; hs.score += 3;
+          unlockAch('ringer'); audio.clank();
+          hsDropShoe(HS_SPOT.x, sy + 0.07, HS_SPOT.z);
+          particles.burst(new THREE.Vector3(HS_SPOT.x, sy + 0.4, HS_SPOT.z), new THREE.Color(0xffe066), 14, 3, 0.8, 1);
+          document.getElementById('hs-sub').textContent = 'A RINGER! The shoe rings the stake and stays there.';
+        } else if (d < 2.0) {
+          hs.score += 1; audio.clank(0.7);
+          hsDropShoe(hs.to.x, hs.to.y + 0.07, hs.to.z);
+          document.getElementById('hs-sub').textContent = 'A leaner — close enough to count, close enough to argue about.';
+        } else {
+          audio.thud();
+          particles.burst(new THREE.Vector3(hs.to.x, hs.to.y + 0.15, hs.to.z), new THREE.Color(0x8a7a5a), 8, 2, 0.6, 1);
+          document.getElementById('hs-sub').textContent = d < 5 ? 'A hair short. The green keeps its secret.' : 'Into the next field. Rowan pretends not to hear it land.';
+        }
+        hs.phase = 'result'; hs.resultT = 1.2;
+      }
+      return;
+    }
+    if (!hs.active) return;
+    if (active().distanceTo(HS_SPOT.x, HS_SPOT.z) > 10) { endHs(); return; }
+    if (hs.phase === 'aim') {
+      hs.power += hs.dir * dt * 1.05;
+      if (hs.power >= 1) { hs.power = 1; hs.dir = -1; }
+      if (hs.power <= 0) { hs.power = 0; hs.dir = 1; }
+      document.getElementById('hs-fill').style.width = (hs.power * 100) + '%';
+    } else if (hs.phase === 'result') {
+      hs.resultT -= dt;
+      if (hs.resultT <= 0) {
+        if (hs.throws < 3) {
+          hs.phase = 'aim'; hs.power = 0; hs.dir = 1;
+          document.getElementById('hs-fill').style.width = '0%';
+          document.getElementById('hs-sub').textContent = 'Shoe ' + (hs.throws + 1) + ' of 3. The band is the ringer.';
+        } else {
+          endHs('Round over — ' + hs.score + ' point' + (hs.score === 1 ? '' : 's') + ', ' + hs.ringers + ' ringer' + (hs.ringers === 1 ? '' : 's') + '. ' + (hs.ringers >= 2 ? 'The green murmurs approval.' : 'Someone in a window is smiling.'));
+        }
+      }
+    }
+  }
+  document.getElementById('hs-cancel').addEventListener('click', () => endHs());
+
   // ---------- snow caps on the cliffs (fade in with snow weather) ----------
   const snowMat = new THREE.MeshLambertMaterial({ color: 0xf4f8fc, transparent: true, opacity: 0 });
   const snowCaps = [];
@@ -2047,6 +2163,7 @@
     if (state.mode === 'title') return;
     // fishing strike input
     if (fish.active) { fishingPress(); return; }
+    if (hs.active) { if (hs.phase === 'aim') hsPress(); return; }
 
     const t = state.interactTarget;
     if (!t) return;
@@ -2097,6 +2214,8 @@
       ], "Grandpa's marker");
     } else if (t.kind === 'fish') {
       startFishing();
+    } else if (t.kind === 'hs') {
+      startHs();
     } else if (t.kind === 'campfire') {
       if (nightFactor > 0.4) {
         // night at a campfire: fireworks!
@@ -2343,6 +2462,8 @@
         const dc = active().distanceTo(f.x, f.z);
         if (dc < 6) { bestD = dc; best = { kind: 'campfire', idx: i }; }
       }
+      const dhs = active().distanceTo(HS_SPOT.x, HS_SPOT.z);
+      if (dhs < 5 && !hs.active && !fish.active) { bestD = dhs; best = { kind: 'hs' }; }
       const dst = active().distanceTo(stoneCircle.x, stoneCircle.z);
       if (dst < 8) { bestD = dst; best = { kind: 'stones' }; }
       const dho = active().distanceTo(hideout.x, hideout.z);
@@ -2397,6 +2518,7 @@
         best.kind === 'campfire' ? (nightFactor > 0.4 ? 'Press E to set off fireworks' : 'Press E to warm your hands') :
         best.kind === 'stones' ? (nightFactor > 0.5 ? 'Press E to lay a hand on the altar stone' : 'Press E to explore the standing stones') :
         best.kind === 'fish' ? 'Press E to fish at the Blue Spring' :
+        best.kind === 'hs' ? 'Press E to pitch horseshoes' :
         best.kind === 'hideout' ? 'Press E to visit the hideout (stash coin & pelts)' :
         best.kind === 'camp' ? 'Press E to rest by the fire · F — fast travel between camps' :
         best.kind === 'shrine' ? 'Press E to leave an offering at the wayshrine' :
@@ -2802,6 +2924,7 @@
       if (statAcc > 5) { statAcc = 0; saveStats(); }
     }
     updateFishing(dt);
+    updateHs(dt);
     tailFireflies.update(dt, nightFactor, active().pos, active().heading, active().speed);
     updateDrawbridge(drawbridge, dt, active().pos);
 
@@ -3585,5 +3708,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, forceComet: () => comet.launch() };
 })();

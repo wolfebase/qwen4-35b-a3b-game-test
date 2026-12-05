@@ -224,7 +224,8 @@ const ACHIEVEMENTS = [
   { id: 'heronwatcher', name: 'The Unhurried', desc: 'Watch a heron take flight from the river and settle again, unhurried.' },
   { id: 'horseshow', name: 'The Horse in the Sky', desc: 'Spot the constellation that runs above the valley on a clear night.' },
   { id: 'farmstead', name: 'Bread and Quills', desc: 'Find the old farmstead in the south fields — and the crows that hold the fence line.' },
-  { id: 'skipper', name: 'Skimstones', desc: 'Skip a stone five times across the river.' }
+  { id: 'skipper', name: 'Skimstones', desc: 'Skip a stone five times across the river.' },
+  { id: 'ringer', name: 'High Gear', desc: 'Ring a horseshoe on the stake at the village green.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

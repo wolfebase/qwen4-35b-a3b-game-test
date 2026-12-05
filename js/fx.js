@@ -2127,6 +2127,42 @@ class GameAudio {
     o.start(t); o.stop(t + 0.2);
   }
 
+  clank(v = 1) {
+    if (!this.enabled || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    // iron on iron: three detuned triangles ringing out together
+    for (const [f, g0] of [[1180, 0.075], [1771, 0.04], [2650, 0.02]]) {
+      const o = this.ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(f * v, t);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(g0, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+      o.connect(g).connect(this.master);
+      o.start(t); o.stop(t + 0.55);
+    }
+  }
+
+  thud() {
+    if (!this.enabled || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    // iron into dirt: a dull noise burst through a low lowpass
+    const len = Math.floor(this.ctx.sampleRate * 0.12);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 320;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    src.connect(f).connect(g).connect(this.master);
+    src.start(t);
+  }
+
   crowCaw() {
     if (!this.enabled || !this.ctx) return;
     const t = this.ctx.currentTime;
