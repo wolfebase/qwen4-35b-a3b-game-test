@@ -3733,3 +3733,82 @@ class Puddles {
     }
   }
 }
+
+// ---------- Canopy Drips: after the rain stops, water keeps falling from the treetops ----------
+class CanopyDrips {
+  constructor(scene, swayList, ripples, count = 70) {
+    this.ripples = ripples;
+    this.spots = [];
+    for (const e of swayList) {
+      const p = e.m.position;
+      const s = e.m.scale.x;
+      this.spots.push({ x: p.x, y: p.y - 4.2 * s, z: p.z, r: 3.0 * s });
+    }
+    this.count = count;
+    this.pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) this.pos[i * 3 + 1] = -9999;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    this.geo = geo;
+    this.mat = new THREE.PointsMaterial({
+      color: 0xaac6e4, size: 0.16, transparent: true, opacity: 0.85,
+      alphaMap: makeShadowTexture(), depthWrite: false
+    });
+    this.points = new THREE.Points(geo, this.mat);
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+    scene.add(this.points);
+    this.drips = [];
+    for (let i = 0; i < count; i++) this.drips.push({ alive: false, x: 0, y: 0, z: 0, vy: 0, ground: 0 });
+    this.wet = 0;
+    this.acc = 0;
+  }
+  update(dt, weather, rider) {
+    if (weather.type === 'rain' && weather.intensity > 0.3) this.wet = 1;
+    else this.wet = Math.max(0, this.wet - dt / 30);
+    if (this.wet > 0.05) {
+      this.acc += dt * (6 + this.wet * 20);
+      while (this.acc >= 1) { this.acc -= 1; this.spawnOne(rider); }
+    }
+    let anyAlive = false;
+    for (let i = 0; i < this.count; i++) {
+      const d = this.drips[i];
+      if (!d.alive) continue;
+      d.vy -= 13 * dt;
+      d.y += d.vy * dt;
+      if (d.y <= d.ground) {
+        d.alive = false;
+        this.pos[i * 3 + 1] = -9999;
+        if (this.ripples && Math.random() < 0.3) this.ripples.spawn(d.x, d.ground + 0.06, d.z, 0.55, 0.5);
+        continue;
+      }
+      anyAlive = true;
+      this.pos[i * 3] = d.x;
+      this.pos[i * 3 + 1] = d.y;
+      this.pos[i * 3 + 2] = d.z;
+    }
+    this.geo.attributes.position.needsUpdate = true;
+    this.points.visible = anyAlive || this.wet > 0.05;
+  }
+  spawnOne(rider) {
+    for (let tries = 0; tries < 8; tries++) {
+      const s = this.spots[(Math.random() * this.spots.length) | 0];
+      if (!s) return;
+      const dx = s.x - rider.x, dz = s.z - rider.z;
+      if (dx * dx + dz * dz > 2025) continue; // 45m
+      for (let i = 0; i < this.count; i++) {
+        const d = this.drips[i];
+        if (d.alive) continue;
+        d.alive = true;
+        const a = Math.random() * Math.PI * 2, rr = Math.random() * s.r;
+        d.x = s.x + Math.cos(a) * rr;
+        d.z = s.z + Math.sin(a) * rr;
+        d.y = s.y - Math.random() * 0.6;
+        d.vy = -0.4 - Math.random() * 0.5;
+        d.ground = terrainHeight(d.x, d.z);
+        return;
+      }
+      return;
+    }
+  }
+}
