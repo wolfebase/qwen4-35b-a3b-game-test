@@ -169,6 +169,46 @@ class DayNight {
     this.starDome.add(this.stars);
     this.starDome.rotation.z = 0.6;
 
+    // ----- The Running Horse: a constellation of bright stars and faint lines -----
+    // eight stars in a galloping silhouette, riding the same wheeling dome as the field stars
+    const HORSE = [
+      [5.2, 4.0],     // muzzle
+      [3.9, 4.9],     // poll
+      [1.6, 2.6],     // withers
+      [-1.2, 1.8],    // back
+      [-3.8, 1.2],    // croup
+      [-6.6, 2.7],    // tail
+      [4.2, -1.2],    // forehoof, tucked
+      [-4.9, -2.1]    // hind hoof, extended
+    ];
+    const CON_LINES = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [2, 6], [4, 7]];
+    const conR = 1288;
+    const conA0 = 0.7;    // azimuth, radians around the dome
+    const conP0 = 0.72;   // polar from zenith → rides high (~49° up), visible from most of the valley
+    const cp = new Float32Array(HORSE.length * 3);
+    HORSE.forEach((uv, i) => {
+      const a = conA0 + uv[0] * Math.PI / 180;
+      const p = conP0 - uv[1] * Math.PI / 180;
+      cp[i * 3] = Math.cos(a) * Math.sin(p) * conR;
+      cp[i * 3 + 1] = Math.cos(p) * conR;
+      cp[i * 3 + 2] = Math.sin(a) * Math.sin(p) * conR;
+    });
+    const conGeo = new THREE.BufferGeometry();
+    conGeo.setAttribute('position', new THREE.BufferAttribute(cp, 3));
+    this.conStarMat = new THREE.PointsMaterial({ color: 0xeaf2ff, size: 5.2, transparent: true, opacity: 0, fog: false, depthWrite: false });
+    this.conStars = new THREE.Points(conGeo, this.conStarMat);
+    this.starDome.add(this.conStars);
+    const lp = new Float32Array(CON_LINES.length * 6);
+    CON_LINES.forEach((seg, i) => {
+      lp[i * 6] = cp[seg[0] * 3]; lp[i * 6 + 1] = cp[seg[0] * 3 + 1]; lp[i * 6 + 2] = cp[seg[0] * 3 + 2];
+      lp[i * 6 + 3] = cp[seg[1] * 3]; lp[i * 6 + 4] = cp[seg[1] * 3 + 1]; lp[i * 6 + 5] = cp[seg[1] * 3 + 2];
+    });
+    const conLineGeo = new THREE.BufferGeometry();
+    conLineGeo.setAttribute('position', new THREE.BufferAttribute(lp, 3));
+    this.conLineMat = new THREE.LineBasicMaterial({ color: 0xaebcd8, transparent: true, opacity: 0, fog: false, depthWrite: false });
+    this.conLines = new THREE.LineSegments(conLineGeo, this.conLineMat);
+    this.starDome.add(this.conLines);
+
     // ----- the Milky Way: a great river of faint stars across the dome -----
     // a tilted great-circle band, dense core + thin halo, plus soft glow clouds
     const mwGeo = new THREE.BufferGeometry();
@@ -307,6 +347,12 @@ class DayNight {
     this.milkyMat.opacity = mwVis * 0.95;
     for (const c of this.milkyClouds) c.material.opacity = mwVis * 0.11;
     this.milkyWay.visible = mwVis > 0.02;
+    // the Running Horse: deep-night only — stars first, the figure fainter still
+    const conVis = Math.max(0, (this.nightFactor - 0.5) / 0.5);
+    this.conStarMat.opacity = conVis * 0.95;
+    this.conLineMat.opacity = conVis * 0.26;
+    this.conStars.visible = conVis > 0.02;
+    this.conLines.visible = conVis > 0.02;
     const moonPos = new THREE.Vector3(-sunX * 900, Math.max(40, -sunY * 700), -200);
     this.moon.position.copy(moonPos);
     this.moon.visible = this.nightFactor > 0.1;

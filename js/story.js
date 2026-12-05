@@ -221,7 +221,8 @@ const ACHIEVEMENTS = [
   { id: 'owlthree', name: 'The Wood Answers', desc: 'Hear the wolfwood owl call three times in a single night.' },
   { id: 'rival', name: "The Road's Own", desc: 'Beat Rowan three times at the Village Dash — the road has its own rider now.' },
   { id: 'stonemill', name: 'The Mill That Never Sleeps', desc: 'Find the old stone mill by the river ford, its wheel still turning.' },
-  { id: 'heronwatcher', name: 'The Unhurried', desc: 'Watch a heron take flight from the river and settle again, unhurried.' }
+  { id: 'heronwatcher', name: 'The Unhurried', desc: 'Watch a heron take flight from the river and settle again, unhurried.' },
+  { id: 'horseshow', name: 'The Horse in the Sky', desc: 'Spot the constellation that runs above the valley on a clear night.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

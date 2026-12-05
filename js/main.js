@@ -2852,6 +2852,13 @@
       if (lastDayLight > 0.55 && Math.random() < dt * 0.012) audio.birdChirp();
       prevDayLight = lastDayLight;
     }
+    // ----- The Running Horse: first sighting on a clear deep night -----
+    if (!constellationSeen && nightFactor > 0.8 && weather.type === 'none') {
+      constellationSeen = true;
+      try { localStorage.setItem('longRideHome.constellation', '1'); } catch (e) {}
+      unlockAch('horseshow');
+      showToast('Look up — the Horse is running the night sky. Someone, long ago, decided riders never ride alone in the dark.', 6500);
+    }
     shootingStars.update(dt, nightFactor);
     // ----- meteor shower: rare midnight spectacle -----
     if (meteors.update(dt, nightFactor, active().pos)) {
@@ -3102,6 +3109,8 @@
   }
   let dustTimer = 0, thunderTimer = 12, nightFactor = 0, input_gallop_flag = false, trackAcc = 0, lastDayLight = 1, starsSeen = 0, breathAcc = 0, birdTimer = 4, wasRaining = false, horseShakeT = 0, snowTrailDist = 0, stonePulseT = 0, splashAcc = 0;
   let prevNightFactor = 0, cometNightCooldown = 1, touchPulse = 0, prevDayLight = 0, prevMist = 0;
+  let constellationSeen = false;
+  try { constellationSeen = localStorage.getItem('longRideHome.constellation') === '1'; } catch (e) {}
 
   // ---------- HUD updates ----------
   // ---------- the wanted system: crimes earn stars, the posse comes ----------
