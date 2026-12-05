@@ -259,6 +259,7 @@ const ACHIEVEMENTS = [
   { id: 'bestiary', name: 'The Valley, Noted', desc: 'Write every resident of the valley into your journal — ten lines, ten breaths.' },
   { id: 'flags', name: 'The Pass Was Prayed For', desc: 'Find the prayer flags snapping in the wind above the Windward Cliffs.' },
   { id: 'frostbreath', name: 'White Ghosts', desc: 'Watch the horse breathe visible ghosts in the winter air.' },
+  { id: 'frostdiamonds', name: 'Cold Diamonds', desc: 'Watch the winter frost glitter under the stars, deep in the night.' },
   { id: 'stargazer', name: 'Reader of the Stars', desc: 'Raise your eyes and read the constellations over the valley.' },
   { id: 'skyward', name: 'The Sky, Read Aloud', desc: 'Hold your gaze until all five constellations have names.' },
   { id: 'skater', name: 'Mirror of Ice', desc: 'Glide the length of the river on the winter ice.' }

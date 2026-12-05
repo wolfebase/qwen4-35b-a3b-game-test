@@ -3499,6 +3499,88 @@ class DewSparkle {
   }
 }
 
+// ---------- frost glitter: winter nights turn the valley into scattered diamonds ----------
+// The morning-dew trick inverted: additive sparkles only read on dark ground,
+// so this waits for deep winter after nightfall, when the snow goes blue-black.
+class FrostSparkle {
+  constructor(scene, count = 260) {
+    this.count = count;
+    this.center = new THREE.Vector2(1e9, 1e9);
+    this.pts = [];
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 3 + Math.sqrt(Math.random()) * 25;
+      this.pts.push({
+        ox: Math.cos(a) * r, oz: Math.sin(a) * r,
+        yOff: 0.1 + Math.random() * 0.45,
+        ph: Math.random() * Math.PI * 2,
+        sp: 2 + Math.random() * 5
+      });
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 32;
+    const ctx = cv.getContext('2d');
+    const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, 'rgb(255,255,255)');
+    grad.addColorStop(0.35, 'rgb(110,110,110)');
+    grad.addColorStop(1, 'rgb(0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 32, 32);
+    this.mat = new THREE.PointsMaterial({
+      size: 0.2, map: new THREE.CanvasTexture(cv), vertexColors: true, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    this.points = new THREE.Points(geo, this.mat);
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+    scene.add(this.points);
+    this.geo = geo;
+    this.win = 0;
+    this.toasted = false;
+  }
+
+  update(dt, nightFactor, snowMix, riderPos) {
+    // only once the snow is deep AND the night has darkened it
+    const w = Math.min(1, Math.max(0, (snowMix - 0.5) / 0.4)) *
+              Math.min(1, Math.max(0, (nightFactor - 0.35) / 0.3));
+    this.win = w;
+    if (w <= 0.02) { this.points.visible = false; return; }
+    this.points.visible = true;
+    // re-seed the ring when the rider has moved on
+    const cx = riderPos.x, cz = riderPos.z;
+    if (Math.hypot(cx - this.center.x, cz - this.center.y) > 9) {
+      this.center.set(cx, cz);
+      const pa = this.geo.attributes.position.array;
+      for (let i = 0; i < this.count; i++) {
+        const p = this.pts[i];
+        const x = cx + p.ox, z = cz + p.oz;
+        pa[i * 3] = x;
+        pa[i * 3 + 1] = terrainHeight(x, z) + p.yOff;
+        pa[i * 3 + 2] = z;
+      }
+      this.geo.attributes.position.needsUpdate = true;
+    }
+    const t = performance.now() * 0.001;
+    const ca = this.geo.attributes.color.array;
+    for (let i = 0; i < this.count; i++) {
+      const p = this.pts[i];
+      const s = Math.sin(t * p.sp + p.ph);
+      // a faint standing shimmer plus a sharp diamond flash on top
+      const tw = s > 0 ? 0.22 * s * s + 0.78 * Math.pow(s, 6) : 0;
+      const c = tw * w;
+      ca[i * 3] = c * 0.65;
+      ca[i * 3 + 1] = c * 0.85;
+      ca[i * 3 + 2] = c;
+    }
+    this.geo.attributes.color.needsUpdate = true;
+  }
+}
+
 // ---------- The village cat: a small warmth with opinions ----------
 // Sits, wanders a few metres, watches the rider pass, and accepts pets.
 class VillageCat {
