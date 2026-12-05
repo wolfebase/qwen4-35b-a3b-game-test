@@ -61,6 +61,25 @@
     background: rgba(10, 14, 20, 0.45); padding: 8px 12px; border-radius: 4px; line-height: 1.5;
   }
 
+  /* touch controls: phones and tablets get thumbs, not keyboards */
+  #touch { position: absolute; inset: 0; pointer-events: none; z-index: 9; }
+  #touch .tbtn {
+    position: absolute; width: 64px; height: 64px; border-radius: 50%;
+    background: rgba(240, 232, 216, 0.14); border: 1px solid rgba(240, 232, 216, 0.35);
+    color: #f0e8d8; font-size: 22px; line-height: 62px; text-align: center;
+    pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none;
+    opacity: 0.75;
+  }
+  #touch .tbtn.down { background: rgba(232, 176, 74, 0.4); opacity: 0.95; }
+  #touch .tbtn.wide { width: 84px; border-radius: 32px; }
+  #t-left { left: 5vw; bottom: 9vh; }
+  #t-right { left: 21vw; bottom: 9vh; }
+  #t-ride { right: 5vw; bottom: 9vh; }
+  #t-slow { right: 21vw; bottom: 9vh; }
+  #t-gallop { right: 13vw; bottom: 25vh; }
+  #t-act { right: 5vw; bottom: 25vh; }
+  #t-cam { right: 5vw; bottom: 41vh; }
+
   #prompt {
     position: absolute; bottom: 200px; left: 50%; transform: translateX(-50%);
     background: rgba(10, 14, 20, 0.75); border: 1px solid rgba(232, 176, 74, 0.6);
@@ -389,6 +408,15 @@
     E — talk / interact · C — camera · R — return to road (if stuck) · L — music<br>
     V — become the wolf · H — howl · SPACE — leap / pounce (as the wolf)<br>
     M — map · N — time of day · P — photo mode · Y — gallery · K — stargaze
+  </div>
+  <div id="touch" class="hidden">
+    <div class="tbtn" id="t-left">◀</div>
+    <div class="tbtn" id="t-right">▶</div>
+    <div class="tbtn" id="t-ride">▲</div>
+    <div class="tbtn" id="t-slow">▼</div>
+    <div class="tbtn" id="t-gallop">✦</div>
+    <div class="tbtn wide" id="t-act">E</div>
+    <div class="tbtn" id="t-cam">C</div>
   </div>
   <div id="prompt" class="hidden"></div>
   <div id="toast"></div>

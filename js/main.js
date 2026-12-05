@@ -1602,6 +1602,36 @@
 
   // ---------- input ----------
   const keys = {};
+  // ---------- touch controls: phones and tablets get thumbs, not keyboards ----------
+  const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0
+    || location.search.indexOf('touch=1') >= 0;
+  if (isTouch) {
+    document.getElementById('touch').classList.remove('hidden');
+    const ch = document.getElementById('controls-hint');
+    if (ch) ch.innerHTML = 'Thumbs: ◀ ▶ steer · ▲ ride · ✦ gallop · ▼ slow<br>E — talk / interact · C — camera · the rest lives in the menus';
+    const hold = (id, codes) => {
+      const el = document.getElementById(id);
+      const on = e => { e.preventDefault(); codes.forEach(c => { keys[c] = true; }); el.classList.add('down'); };
+      const off = () => { codes.forEach(c => { keys[c] = false; }); el.classList.remove('down'); };
+      el.addEventListener('pointerdown', on);
+      el.addEventListener('pointerup', off);
+      el.addEventListener('pointercancel', off);
+      el.addEventListener('pointerleave', off);
+    };
+    hold('t-left', ['KeyA']);
+    hold('t-right', ['KeyD']);
+    hold('t-ride', ['KeyW']);
+    hold('t-slow', ['KeyS']);
+    hold('t-gallop', ['KeyW', 'ShiftLeft']);
+    const tap = (id, code) => {
+      document.getElementById(id).addEventListener('pointerdown', e => {
+        e.preventDefault();
+        window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+      });
+    };
+    tap('t-act', 'KeyE');
+    tap('t-cam', 'KeyC');
+  }
   window.addEventListener('keydown', e => {
     keys[e.code] = true;
     if (e.code === 'KeyE') { if (!tryEncounterInteract()) onInteract(); }
