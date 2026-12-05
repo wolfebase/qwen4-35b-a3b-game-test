@@ -2023,6 +2023,7 @@ function buildFences(scene) {
   return group;
 }
 // ---------- Rainbow: a seven-band arc that rises after rain and fades as it dries ----------
+const _bowFwd = new THREE.Vector3();
 class Rainbow {
   constructor(scene) {
     this.group = new THREE.Group();
@@ -2035,7 +2036,7 @@ class Rainbow {
       const geo = new THREE.TorusGeometry(r, 2.4, 8, 64, Math.PI); // half torus = arc
       const mat = new THREE.MeshBasicMaterial({
         color: RAINBOW_COLORS[i], transparent: true, opacity: 0,
-        depthWrite: false, side: THREE.DoubleSide
+        depthWrite: false, side: THREE.DoubleSide, fog: false
       });
       const band = new THREE.Mesh(geo, mat);
       this.group.add(band);
@@ -2043,26 +2044,67 @@ class Rainbow {
     }
     this.group.visible = false;
     scene.add(this.group);
+    // the secondary bow: wider, thinner, colors reversed — and only sometimes
+    this.group2 = new THREE.Group();
+    this.mats2 = [];
+    const R2 = R + 62;
+    for (let i = 0; i < bands; i++) {
+      const r = R2 + i * 6;
+      const geo = new THREE.TorusGeometry(r, 1.7, 8, 64, Math.PI);
+      const mat = new THREE.MeshBasicMaterial({
+        color: RAINBOW_COLORS[bands - 1 - i], transparent: true, opacity: 0,
+        depthWrite: false, side: THREE.DoubleSide, fog: false
+      });
+      const band = new THREE.Mesh(geo, mat);
+      this.group2.add(band);
+      this.mats2.push(mat);
+    }
+    this.group2.visible = false;
+    scene.add(this.group2);
+    this.double = false;
+    this.doubleFlag = false;
+    this.doubleToast = false;
   }
 
   // call when rain has just cleared (or set directly)
-  appear() { this.target = 1; }
+  appear() {
+    this.target = 1;
+    this.double = Math.random() < 0.45;
+    if (this.double) this.doubleFlag = true;
+  }
   fade() { this.target = 0; }
 
   update(dt, camera, riderPos, sunAzimuth) {
     this.alpha += (this.target - this.alpha) * Math.min(1, dt * 0.35);
     const vis = this.alpha > 0.02;
     if (this.group.visible !== vis) this.group.visible = vis;
+    const vis2 = vis && this.double;
+    if (this.group2.visible !== vis2) this.group2.visible = vis2;
     if (!vis) return;
 
-    // park the arc in the sky opposite the sun, anchored ahead of the rider
-    this.group.position.set(riderPos.x, terrainHeight(riderPos.x, riderPos.z) - 30, riderPos.z);
-    this.group.rotation.y = (sunAzimuth || 0) + Math.PI;   // away from the sun
+    // stand the bow in front of whatever the camera is looking at: a rainbow
+    // parked overhead or behind the rider is a rainbow nobody sees
+    camera.getWorldDirection(_bowFwd);
+    const fl = Math.hypot(_bowFwd.x, _bowFwd.z) || 1;
+    const fx = _bowFwd.x / fl, fz = _bowFwd.z / fl;
+    // 500 m out and sunk low, the bow rises horizon-to-horizon inside the frame
+    this.group.position.set(
+      riderPos.x + fx * 500,
+      terrainHeight(riderPos.x, riderPos.z) - 120,
+      riderPos.z + fz * 500
+    );
+    this.group.rotation.y = Math.atan2(fx, fz);
+    this.group2.position.copy(this.group.position);
+    this.group2.rotation.copy(this.group.rotation);
 
     for (let i = 0; i < this.mats.length; i++) {
       // gentle shimmer per band so it feels alive
       const shimmer = 0.9 + Math.sin(performance.now() * 0.001 + i) * 0.1;
       this.mats[i].opacity = this.alpha * 0.5 * shimmer;
+    }
+    for (let i = 0; i < this.mats2.length; i++) {
+      const shimmer = 0.9 + Math.sin(performance.now() * 0.0013 + i * 1.7) * 0.1;
+      this.mats2[i].opacity = this.alpha * 0.2 * shimmer;
     }
   }
 }
