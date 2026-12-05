@@ -2809,6 +2809,8 @@
     ripplePool.update(dt);
     updateStone(dt);
     rainRings.update(dt, active().pos, weather.type === 'rain' ? weather.intensity : 0);
+    // a soaked horse shakes itself dry
+    if (!wolfMode && weather.type === 'rain' && weather.intensity > 0.65 && Math.random() < dt * 0.05) horseShakeT = 1.2;
     // dawn mist: the valley breathes fog at first light
     const mistFactor = mist.update(dt, dayNight.time);
     if (mistFactor > 0.55 && prevMist <= 0.55 && !mist.notified) {
@@ -2989,7 +2991,7 @@
       constellationSeen = true;
       try { localStorage.setItem('longRideHome.constellation', '1'); } catch (e) {}
       unlockAch('horseshow');
-      showToast('Look up — the Horse is running the night sky. Someone, long ago, decided riders never ride alone in the dark.', 6500);
+      showToast('Look up — the Horse runs the night sky, the Hound at his heel and the Lantern over the ridge. Someone, long ago, decided riders never ride alone in the dark.', 6500);
     }
     shootingStars.update(dt, nightFactor);
     // ----- meteor shower: rare midnight spectacle -----

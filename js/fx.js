@@ -171,43 +171,66 @@ class DayNight {
 
     // ----- The Running Horse: a constellation of bright stars and faint lines -----
     // eight stars in a galloping silhouette, riding the same wheeling dome as the field stars
-    const HORSE = [
-      [5.2, 4.0],     // muzzle
-      [3.9, 4.9],     // poll
-      [1.6, 2.6],     // withers
-      [-1.2, 1.8],    // back
-      [-3.8, 1.2],    // croup
-      [-6.6, 2.7],    // tail
-      [4.2, -1.2],    // forehoof, tucked
-      [-4.9, -2.1]    // hind hoof, extended
+    // Constellations over the valley: the Running Horse, the Hound at his heel,
+    // and the Lantern on its pole — all fade up together after full dark.
+    const SHAPES = [
+      {
+        a0: 0.7, p0: 0.72, size: 5.2,
+        stars: [
+          [5.2, 4.0], [3.9, 4.9], [1.6, 2.6], [-1.2, 1.8],
+          [-3.8, 1.2], [-6.6, 2.7], [4.2, -1.2], [-4.9, -2.1]
+        ],
+        lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [2, 6], [4, 7]]
+      },
+      {
+        a0: -0.35, p0: 0.62, size: 4.6,
+        stars: [
+          [5.8, 1.2], [4.9, 1.8], [4.0, 1.3], [2.4, 1.5], [0.8, 1.3],
+          [-0.4, 2.1], [-1.3, 2.9], [3.0, -0.7], [0.6, -0.8]
+        ],
+        lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [2, 7], [4, 8]]
+      },
+      {
+        a0: 1.55, p0: 0.95, size: 4.4,
+        stars: [
+          [0, 0], [0, 2.0], [-0.55, 2.4], [-0.55, 3.5], [0.55, 3.5], [0.55, 2.4], [0, 4.2]
+        ],
+        lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 2], [1, 6]]
+      }
     ];
-    const CON_LINES = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [2, 6], [4, 7]];
     const conR = 1288;
-    const conA0 = 0.7;    // azimuth, radians around the dome
-    const conP0 = 0.72;   // polar from zenith → rides high (~49° up), visible from most of the valley
-    const cp = new Float32Array(HORSE.length * 3);
-    HORSE.forEach((uv, i) => {
-      const a = conA0 + uv[0] * Math.PI / 180;
-      const p = conP0 - uv[1] * Math.PI / 180;
-      cp[i * 3] = Math.cos(a) * Math.sin(p) * conR;
-      cp[i * 3 + 1] = Math.cos(p) * conR;
-      cp[i * 3 + 2] = Math.sin(a) * Math.sin(p) * conR;
-    });
-    const conGeo = new THREE.BufferGeometry();
-    conGeo.setAttribute('position', new THREE.BufferAttribute(cp, 3));
-    this.conStarMat = new THREE.PointsMaterial({ color: 0xeaf2ff, size: 5.2, transparent: true, opacity: 0, fog: false, depthWrite: false });
-    this.conStars = new THREE.Points(conGeo, this.conStarMat);
-    this.starDome.add(this.conStars);
-    const lp = new Float32Array(CON_LINES.length * 6);
-    CON_LINES.forEach((seg, i) => {
-      lp[i * 6] = cp[seg[0] * 3]; lp[i * 6 + 1] = cp[seg[0] * 3 + 1]; lp[i * 6 + 2] = cp[seg[0] * 3 + 2];
-      lp[i * 6 + 3] = cp[seg[1] * 3]; lp[i * 6 + 4] = cp[seg[1] * 3 + 1]; lp[i * 6 + 5] = cp[seg[1] * 3 + 2];
-    });
-    const conLineGeo = new THREE.BufferGeometry();
-    conLineGeo.setAttribute('position', new THREE.BufferAttribute(lp, 3));
-    this.conLineMat = new THREE.LineBasicMaterial({ color: 0xaebcd8, transparent: true, opacity: 0, fog: false, depthWrite: false });
-    this.conLines = new THREE.LineSegments(conLineGeo, this.conLineMat);
-    this.starDome.add(this.conLines);
+    this.conGroups = [];
+    for (const sh of SHAPES) {
+      const cp = new Float32Array(sh.stars.length * 3);
+      sh.stars.forEach((uv, i) => {
+        const a = sh.a0 + uv[0] * Math.PI / 180;
+        const p = sh.p0 - uv[1] * Math.PI / 180;
+        cp[i * 3] = Math.cos(a) * Math.sin(p) * conR;
+        cp[i * 3 + 1] = Math.cos(p) * conR;
+        cp[i * 3 + 2] = Math.sin(a) * Math.sin(p) * conR;
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(cp, 3));
+      const starMat = new THREE.PointsMaterial({
+        color: 0xeaf2ff, size: sh.size, transparent: true, opacity: 0,
+        fog: false, depthWrite: false
+      });
+      const pts = new THREE.Points(geo, starMat);
+      this.starDome.add(pts);
+      const lp = new Float32Array(sh.lines.length * 6);
+      sh.lines.forEach((seg, i) => {
+        lp[i * 6] = cp[seg[0] * 3]; lp[i * 6 + 1] = cp[seg[0] * 3 + 1]; lp[i * 6 + 2] = cp[seg[0] * 3 + 2];
+        lp[i * 6 + 3] = cp[seg[1] * 3]; lp[i * 6 + 4] = cp[seg[1] * 3 + 1]; lp[i * 6 + 5] = cp[seg[1] * 3 + 2];
+      });
+      const lgeo = new THREE.BufferGeometry();
+      lgeo.setAttribute('position', new THREE.BufferAttribute(lp, 3));
+      const lineMat = new THREE.LineBasicMaterial({
+        color: 0xaebcd8, transparent: true, opacity: 0, fog: false, depthWrite: false
+      });
+      const lines = new THREE.LineSegments(lgeo, lineMat);
+      this.starDome.add(lines);
+      this.conGroups.push({ pts, lines, starMat, lineMat });
+    }
 
     // ----- the Milky Way: a great river of faint stars across the dome -----
     // a tilted great-circle band, dense core + thin halo, plus soft glow clouds
@@ -349,10 +372,12 @@ class DayNight {
     this.milkyWay.visible = mwVis > 0.02;
     // the Running Horse: deep-night only — stars first, the figure fainter still
     const conVis = Math.max(0, (this.nightFactor - 0.5) / 0.5);
-    this.conStarMat.opacity = conVis * 0.95;
-    this.conLineMat.opacity = conVis * 0.26;
-    this.conStars.visible = conVis > 0.02;
-    this.conLines.visible = conVis > 0.02;
+    for (const g of this.conGroups) {
+      g.starMat.opacity = conVis * 0.95;
+      g.lineMat.opacity = conVis * 0.26;
+      g.pts.visible = conVis > 0.02;
+      g.lines.visible = conVis > 0.02;
+    }
     const moonPos = new THREE.Vector3(-sunX * 900, Math.max(40, -sunY * 700), -200);
     this.moon.position.copy(moonPos);
     this.moon.visible = this.nightFactor > 0.1;
