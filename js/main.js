@@ -31,6 +31,7 @@
   const clouds = buildClouds(scene);
   const cloudShadows = new CloudShadows(scene, clouds);
   const dew = new DewSparkle(scene);
+  const cat = new VillageCat(scene, 42, 299);   // naps by the green, away from the horseshoe stake
   buildFences(scene);
 
   // ---------- horse ----------
@@ -380,6 +381,22 @@
     }
   }
   document.getElementById('hs-cancel').addEventListener('click', () => endHs());
+
+  // ---------- petting the village cat ----------
+  const CAT_LINES = [
+    'The cat leans into your hand, then pretends it was for warmth.',
+    'A slow blink. From a cat, this is a contract.',
+    'The cat purrs like a small engine with opinions.',
+    'It headbutts your knee once, efficiently, and sits back down.'
+  ];
+  let catLineIdx = 0;
+  function petCat() {
+    cat.pet();
+    audio.purr();
+    stats.pets = (stats.pets || 0) + 1; saveStats();
+    unlockAch('catfriend');
+    showToast(CAT_LINES[catLineIdx++ % CAT_LINES.length], 3500);
+  }
 
   // ---------- snow caps on the cliffs (fade in with snow weather) ----------
   const snowMat = new THREE.MeshLambertMaterial({ color: 0xf4f8fc, transparent: true, opacity: 0 });
@@ -2217,6 +2234,8 @@
       startFishing();
     } else if (t.kind === 'hs') {
       startHs();
+    } else if (t.kind === 'cat') {
+      petCat();
     } else if (t.kind === 'campfire') {
       if (nightFactor > 0.4) {
         // night at a campfire: fireworks!
@@ -2463,6 +2482,8 @@
         const dc = active().distanceTo(f.x, f.z);
         if (dc < 6) { bestD = dc; best = { kind: 'campfire', idx: i }; }
       }
+      const dcc = active().distanceTo(cat.group.position.x, cat.group.position.z);
+      if (!wolfMode && dcc < 2.5 && dcc < bestD) { bestD = dcc; best = { kind: 'cat' }; }
       const dhs = active().distanceTo(HS_SPOT.x, HS_SPOT.z);
       if (dhs < 5 && !hs.active && !fish.active) { bestD = dhs; best = { kind: 'hs' }; }
       const dst = active().distanceTo(stoneCircle.x, stoneCircle.z);
@@ -2520,6 +2541,7 @@
         best.kind === 'stones' ? (nightFactor > 0.5 ? 'Press E to lay a hand on the altar stone' : 'Press E to explore the standing stones') :
         best.kind === 'fish' ? 'Press E to fish at the Blue Spring' :
         best.kind === 'hs' ? 'Press E to pitch horseshoes' :
+        best.kind === 'cat' ? 'Press E to pet the cat' :
         best.kind === 'hideout' ? 'Press E to visit the hideout (stash coin & pelts)' :
         best.kind === 'camp' ? 'Press E to rest by the fire · F — fast travel between camps' :
         best.kind === 'shrine' ? 'Press E to leave an offering at the wayshrine' :
@@ -3092,6 +3114,7 @@
     lastDayLight = dn.dayLight;
     cloudShadows.update(dt, dn.dayLight, weather.type === 'rain' ? weather.intensity : 0);
     dew.update(dt, dayNight.time, active().pos);
+    cat.update(dt, active().pos, t);
     if (dew.win > 0.35 && !dew.toasted) {
       dew.toasted = true;
       showToast('The grass holds the night’s dew — every blade tipped with a small light.', 4500);
@@ -3714,5 +3737,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, forceComet: () => comet.launch() };
 })();

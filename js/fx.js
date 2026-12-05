@@ -2163,6 +2163,36 @@ class GameAudio {
     src.start(t);
   }
 
+  purr() {
+    if (!this.enabled || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    // a rumble: lowpassed noise with a 26 Hz amplitude wobble
+    const len = Math.floor(this.ctx.sampleRate * 1.1);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.6;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 240;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.07, t + 0.15);
+    g.gain.setValueAtTime(0.07, t + 0.8);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+    const lfo = this.ctx.createOscillator();
+    lfo.frequency.value = 26;
+    const lfoG = this.ctx.createGain();
+    lfoG.gain.value = 0.03;
+    lfo.connect(lfoG).connect(g.gain);
+    src.connect(f).connect(g).connect(this.master);
+    src.start(t);
+    lfo.start(t);
+    src.stop(t + 1.15);
+    lfo.stop(t + 1.15);
+  }
+
   crowCaw() {
     if (!this.enabled || !this.ctx) return;
     const t = this.ctx.currentTime;
@@ -3306,5 +3336,107 @@ class DewSparkle {
       ca[i * 3 + 2] = c;
     }
     this.geo.attributes.color.needsUpdate = true;
+  }
+}
+
+// ---------- The village cat: a small warmth with opinions ----------
+// Sits, wanders a few metres, watches the rider pass, and accepts pets.
+class VillageCat {
+  constructor(scene, ax, az) {
+    this.ax = ax; this.az = az;
+    const g = new THREE.Group();
+    const fur = new THREE.MeshLambertMaterial({ color: 0x37343c });
+    const furLight = new THREE.MeshLambertMaterial({ color: 0x4a4650 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.3, 0.26), fur);
+    body.position.y = 0.3;
+    g.add(body);
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, 0.2), furLight);
+    chest.position.set(0.26, 0.26, 0);
+    g.add(chest);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.24), fur);
+    head.position.set(0.36, 0.52, 0);
+    g.add(head);
+    this.head = head;
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 4), fur);
+      ear.position.set(0.36, 0.7, s * 0.08);
+      g.add(ear);
+    }
+    const tailPivot = new THREE.Group();
+    tailPivot.position.set(-0.3, 0.36, 0);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.07, 0.07), fur);
+    tail.position.x = -0.2;
+    tailPivot.add(tail);
+    g.add(tailPivot);
+    this.tail = tailPivot;
+    this.legs = [];
+    for (const [lx, lz] of [[0.22, 0.09], [0.22, -0.09], [-0.2, 0.09], [-0.2, -0.09]]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.07), fur);
+      leg.position.set(lx, 0.11, lz);
+      g.add(leg);
+      this.legs.push(leg);
+    }
+    const y = terrainHeight(ax, az);
+    g.position.set(ax, y, az);
+    scene.add(g);
+    this.group = g;
+    this.state = 'sit';
+    this.t = 4 + Math.random() * 6;
+    this.tx = ax; this.tz = az;
+    this.lean = 0;
+    this.phase = Math.random() * 7;
+  }
+
+  pet() {
+    this.lean = 0.6;
+    return true;
+  }
+
+  update(dt, riderPos, t) {
+    const g = this.group;
+    this.t -= dt;
+    if (this.state === 'sit') {
+      // tail sways; a watching cat turns its head toward the rider
+      this.tail.rotation.y = Math.sin(t * 1.6 + this.phase) * 0.35;
+      this.tail.rotation.z = 0.25 + Math.sin(t * 0.9 + this.phase) * 0.1;
+      const d = Math.hypot(riderPos.x - g.position.x, riderPos.z - g.position.z);
+      if (d < 5) {
+        const want = Math.atan2(-(riderPos.z - g.position.z), riderPos.x - g.position.x) - g.rotation.y;
+        this.head.rotation.y += (Math.max(-0.7, Math.min(0.7, want)) - this.head.rotation.y) * Math.min(1, dt * 3);
+      }
+      for (const leg of this.legs) leg.rotation.x *= 0.85;
+      if (this.t <= 0) {
+        // pick a wander point a few metres out and stand up
+        this.state = 'walk';
+        this.t = 3 + Math.random() * 3;
+        const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 5;
+        this.tx = this.ax + Math.cos(a) * r;
+        this.tz = this.az + Math.sin(a) * r;
+      }
+    } else {
+      const dx = this.tx - g.position.x, dz = this.tz - g.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.15 || this.t <= 0) {
+        this.state = 'sit';
+        this.t = 5 + Math.random() * 8;
+        this.head.rotation.y *= 0.9;
+      } else {
+        const sp = 0.9;
+        g.position.x += (dx / d) * sp * dt;
+        g.position.z += (dz / d) * sp * dt;
+        g.rotation.y += (Math.atan2(-dz, dx) - g.rotation.y) * Math.min(1, dt * 4);
+        const sw = Math.sin(t * 9 + this.phase) * 0.5;
+        this.legs[0].rotation.x = sw; this.legs[3].rotation.x = sw;
+        this.legs[1].rotation.x = -sw; this.legs[2].rotation.x = -sw;
+        this.tail.rotation.y = Math.sin(t * 3 + this.phase) * 0.2;
+      }
+    }
+    g.position.y = terrainHeight(g.position.x, g.position.z);
+    if (this.lean > 0) {
+      this.lean -= dt;
+      const k = Math.sin(Math.max(0, this.lean) / 0.6 * Math.PI);
+      this.head.position.y = 0.52 - k * 0.06;
+      g.children[0].scale.y = 1 + k * 0.12;   // the body, a soft squash of a purr
+    }
   }
 }

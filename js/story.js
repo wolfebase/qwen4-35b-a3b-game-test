@@ -225,7 +225,8 @@ const ACHIEVEMENTS = [
   { id: 'horseshow', name: 'The Horse in the Sky', desc: 'Spot the constellation that runs above the valley on a clear night.' },
   { id: 'farmstead', name: 'Bread and Quills', desc: 'Find the old farmstead in the south fields — and the crows that hold the fence line.' },
   { id: 'skipper', name: 'Skimstones', desc: 'Skip a stone five times across the river.' },
-  { id: 'ringer', name: 'High Gear', desc: 'Ring a horseshoe on the stake at the village green.' }
+  { id: 'ringer', name: 'High Gear', desc: 'Ring a horseshoe on the stake at the village green.' },
+  { id: 'catfriend', name: 'A Small Warmth', desc: 'Pet the village cat. It pretends not to mind.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
