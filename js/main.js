@@ -253,6 +253,7 @@
       ['Time in the saddle', fmtTime(stats.time)],
       ['Days on the road', rideDays],
       ['Small treasures', foundTreasures.size + ' / ' + TREASURES.length],
+      ['Best stone skip', bestSkip],
       ['Landmarks discovered', discovered.size + ' / ' + LANDMARKS.length],
       ['Journal pages', notesFound.size + ' / ' + LORE_NOTES.length],
       ['Achievements', achUnlocked.size + ' / ' + ACHIEVEMENTS.length],
@@ -275,6 +276,79 @@
 
   // ---------- fishing minigame at the Blue Spring ----------
   const FISH_SPOT = { x: 220, z: 180 };
+
+  // ----- skip stones off the Blue Spring: Z at the water's edge -----
+  const POND = { x: 220, z: 180, y: terrainHeight(220, 180) + 0.6 };
+  let skipStone = null;
+  let bestSkip = 0;
+  try { bestSkip = parseInt(localStorage.getItem('longRideHome.bestskip') || '0', 10) || 0; } catch (e) {}
+  // A skip-stone is choreographed, not integrated: a chain of shrinking arcs
+  // across the water reads better than ballistics, and the hop count stays in
+  // a range the valley can be proud of.
+  function startSkip() {
+    if (skipStone) return;
+    const p = active().pos;
+    const dx = POND.x - p.x, dz = POND.z - p.z;
+    const dl = Math.hypot(dx, dz) || 1;
+    const ux = dx / dl, uz = dz / dl;
+    const sy = p.y + 1.4;
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 8), new THREE.MeshLambertMaterial({ color: 0x8a8a84 }));
+    mesh.position.set(p.x + ux * 1.5, sy, p.z + uz * 1.5);
+    scene.add(mesh);
+    // the spring is a small pool at the bottom of a bowl — water only shows
+    // within ~2 m of centre — so the hops are short and tight
+    const hops = [];
+    let cx = POND.x - ux * (1.2 + Math.random() * 0.6);
+    let cz = POND.z - uz * (1.2 + Math.random() * 0.6);
+    let d = 1.0;
+    while (hops.length < 8 && Math.hypot(cx - POND.x, cz - POND.z) <= 2.2) {
+      hops.push([cx, cz]);
+      cx += ux * d; cz += uz * d;
+      d *= 0.85;
+    }
+    skipStone = {
+      mesh, hops, skips: 0,
+      from: mesh.position.clone(),
+      to: new THREE.Vector3(hops[0][0], POND.y, hops[0][1]),
+      dur: 0.85, dur0: 0.85,
+      arcH: Math.max(1.2, (sy - POND.y) * 0.35),
+      hopArc: 0.45
+    };
+    unlockAch('skipstone');
+    showToast('You send a flat stone across the spring pond.', 2600);
+  }
+  function stepStone(dt) {
+    if (!skipStone) return;
+    const s = skipStone;
+    s.dur -= dt;
+    const k = Math.min(1, 1 - Math.max(0, s.dur) / s.dur0);
+    s.mesh.position.lerpVectors(s.from, s.to, k);
+    s.mesh.position.y += Math.sin(Math.PI * k) * s.arcH;
+    s.mesh.rotation.x += dt * 6;
+    if (s.dur > 0) return;
+    // a contact with the water: ripple, count, and shrink the next arc
+    ripplePool.spawn(s.to.x, POND.y + 0.03, s.to.z, 2.6, 1.1);
+    s.skips++;
+    if (s.skips >= s.hops.length) {
+      scene.remove(s.mesh);
+      const n = s.skips;
+      skipStone = null;
+      if (n > bestSkip) {
+        bestSkip = n;
+        try { localStorage.setItem('longRideHome.bestskip', String(n)); } catch (e) {}
+      }
+      if (n >= 5) unlockAch('skimmer');
+      showToast(n >= 5
+        ? n + ' skips — the stone crossed the whole pool like a rumour.'
+        : n + (n === 1 ? ' skip' : ' skips') + ' — the pond keeps the count.', 4200);
+      return;
+    }
+    s.from = s.mesh.position.clone();
+    const h = s.hops[s.skips];
+    s.to = new THREE.Vector3(h[0], POND.y, h[1]);
+    s.dur0 = s.dur = Math.max(0.3, s.dur0 * 0.8);
+    s.arcH *= 0.7;
+  }
   const fish = { active: false, phase: 'wait', marker: 0, dir: 1, zoneStart: 0, zoneWidth: 0.22, waitT: 0, resultT: 0 };
   function startFishing() {
     fish.active = true; fish.phase = 'wait'; fish.waitT = 1.5 + Math.random() * 3;
@@ -1270,6 +1344,7 @@
     if (e.code === 'KeyM' && state.mode !== 'title') toggleWorldMap();
     if (e.code === 'KeyT' && state.mode !== 'title') toggleStats();
     if (e.code === 'KeyB' && state.mode !== 'title') { audio.whinny(); horseShakeT = 1.2; }
+    if (e.code === 'KeyZ' && state.mode !== 'title' && !photoMode && active().distanceTo(FISH_SPOT.x, FISH_SPOT.z) < 14) startSkip();
     if (e.code === 'KeyN' && state.mode !== 'title') cycleTimeFlow();
     if (e.code === 'KeyK' && state.mode !== 'title' && !photoMode) toggleStargaze();
     if (e.code === 'KeyL' && state.mode !== 'title') {
@@ -2904,7 +2979,7 @@
         best.kind === 'bell' ? 'Press E to ring the village bell' :
         best.kind === 'campfire' ? (nightFactor > 0.4 ? 'Press E to set off fireworks' : 'Press E to warm your hands') :
         best.kind === 'stones' ? (nightFactor > 0.5 ? 'Press E to lay a hand on the altar stone' : 'Press E to explore the standing stones') :
-        best.kind === 'fish' ? 'Press E to fish at the Blue Spring' :
+        best.kind === 'fish' ? 'Press E to fish at the Blue Spring · Z — skip a stone' :
         best.kind === 'hs' ? 'Press E to pitch horseshoes' :
         best.kind === 'cat' ? 'Press E to pet the cat' :
         best.kind === 'dog' ? 'Press E to ask Biscuit to walk with you' :
@@ -4519,6 +4594,7 @@
         if (active().distanceTo(buried.mesh.position.x, buried.mesh.position.z) < 2.2) collectTreasure();
       }
     }
+    stepStone(dt);
     particles.update(dt);
     audio.updateHooves(dt, active().speed, input_gallop_flag);
     audio.setWind(active().speed, input_gallop_flag);
@@ -4861,14 +4937,16 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, fogbank: () => ({ phase: fogbank.phase, mix: +fogbank.mix.toFixed(2), wait: Math.round(fogbank.wait) }), forceFog: () => { fogbank.wait = 0.01; }, cairns: () => cairns.map(c => c.count), ducks: () => ducks.members.map(m => m.g.visible ? [Math.round(m.g.position.x), Math.round(m.g.position.z), +m.g.position.y.toFixed(2)] : null), best: () => [...bestSeen], flags: () => flags.met, breath: () => breath.live, frost: () => +frostSparkle.win.toFixed(2), beaver: () => ({ state: beaver.state, met: beaver.met, x: +beaver.group.position.x.toFixed(1), z: +beaver.group.position.z.toFixed(1) }), doubleBow: () => { rainbow.appear(); rainbow.double = true; rainbow.doubleFlag = true; return true; },
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, fogbank: () => ({ phase: fogbank.phase, mix: +fogbank.mix.toFixed(2), wait: Math.round(fogbank.wait) }), forceFog: () => { fogbank.wait = 0.01; }, cairns: () => cairns.map(c => c.count), ducks: () => ducks.members.map(m => m.g.visible ? [Math.round(m.g.position.x), Math.round(m.g.position.z), +m.g.position.y.toFixed(2)] : null), best: () => [...bestSeen], flags: () => flags.met, breath: () => breath.live, frost: () => +frostSparkle.win.toFixed(2), beaver: () => ({ state: beaver.state, met: beaver.met, x: +beaver.group.position.x.toFixed(1), z: +beaver.group.position.z.toFixed(1) }), doubleBow: () => { rainbow.appear(); rainbow.double = true; rainbow.doubleFlag = true; return true; }, skipBest: () => bestSkip, stoneInFlight: () => !!skipStone,
     forceMoonbow: () => { rainbow.appearMoon(); return true; },
     scorch: (x, z) => scorchNearest(x, z),
     struck: () => struckKeys.length,
     moonbow: () => (rainbow.moon ? +rainbow.alpha.toFixed(2) : -1), days: () => rideDays, grandpa: () => !!grandpaNpc, grandpaPos: () => grandpaNpc ? [grandpaNpc.x, grandpaNpc.z] : null, pondLight: () => ({ win: +pondShimmer.win.toFixed(2), mood: pondShimmer.mood }), dog: () => ({ following: dogFollowing, x: +biscuit.group.position.x.toFixed(1), z: +biscuit.group.position.z.toFixed(1) }),
     treasures: () => [...foundTreasures],
     buried: () => (buried ? buried.def.id : null),
-    dig: () => { digT = 2.4; return true; }, puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    dig: () => { digT = 2.4; return true; },
+    stone: () => (skipStone ? skipStone.skips : -1),
+    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();
