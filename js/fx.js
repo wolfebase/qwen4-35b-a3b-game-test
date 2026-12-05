@@ -5421,3 +5421,64 @@ class DuckFamily {
     }
   }
 }
+// ---------- prayer flags above the Windward Cliffs ----------
+// Two spans of small cloth flags strung down the ridge, snapping in whatever
+// wind comes off the peaks — someone up here has been asking the sky for
+// safe roads for a very long time.
+class PrayerFlags {
+  constructor(scene) {
+    const postXZ = [[-54, -318], [-42, -311], [-30, -304]];
+    const woodMat = new THREE.MeshLambertMaterial({ color: 0x5a4230 });
+    const stringMat = new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.85 });
+    const tops = [];
+    for (const [px, pz] of postXZ) {
+      const ph = terrainHeight(px, pz);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 3.2, 5), woodMat);
+      post.position.set(px, ph + 1.6, pz);
+      scene.add(post);
+      tops.push(new THREE.Vector3(px, ph + 3.1, pz));
+    }
+    const palette = [0x2f6e9e, 0xe8e4d8, 0xc04838, 0x4a8a44, 0xe0b040];
+    this.flags = [];
+    let fi = 0;
+    for (let s = 0; s < tops.length - 1; s++) {
+      const a = tops[s], b = tops[s + 1];
+      const pts = [];
+      const segs = 10;
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        pts.push(new THREE.Vector3(
+          a.x + (b.x - a.x) * t,
+          a.y + (b.y - a.y) * t - Math.sin(t * Math.PI) * 0.7,
+          a.z + (b.z - a.z) * t
+        ));
+      }
+      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), stringMat));
+      for (let i = 1; i < segs; i++) {
+        const t = i / segs;
+        const g = new THREE.Group();
+        g.position.copy(pts[i]);
+        const cloth = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.52, 0.36),
+          new THREE.MeshLambertMaterial({ color: palette[fi % palette.length], side: THREE.DoubleSide })
+        );
+        cloth.position.y = -0.22;
+        g.add(cloth);
+        // face the cloth's width along the string so the flags hang in a row
+        const d = new THREE.Vector3().subVectors(pts[Math.min(i + 1, segs)], pts[Math.max(i - 1, 0)]);
+        g.rotation.y = Math.atan2(d.z, d.x);
+        scene.add(g);
+        this.flags.push({ g, ph: fi * 0.7 });
+        fi++;
+      }
+    }
+    this.mid = new THREE.Vector3(-42, terrainHeight(-42, -311), -311);
+    this.met = false;
+  }
+  update(dt, t, wind) {
+    for (const f of this.flags) {
+      f.g.rotation.x = 0.3 + Math.sin(t * 4 + f.ph) * 0.28 * (0.4 + wind);
+      f.g.rotation.z = Math.sin(t * 3.1 + f.ph * 1.3) * 0.14 * (0.5 + wind);
+    }
+  }
+}
