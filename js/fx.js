@@ -1869,6 +1869,44 @@ class GameAudio {
     }
   }
 
+  // cricket: a dry three-pulse chirp, barely there
+  cricket() {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < 3; i++) {
+      const o = this.ctx.createOscillator();
+      o.type = 'square'; o.frequency.value = 4200;
+      const g = this.ctx.createGain();
+      const t0 = t + i * 0.09;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.016, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.05);
+      o.connect(g).connect(this.master);
+      o.start(t0); o.stop(t0 + 0.06);
+    }
+  }
+
+  // dawn bird: two or three bright rising chirps
+  birdChirp() {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime;
+    const n = 2 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < n; i++) {
+      const o = this.ctx.createOscillator();
+      o.type = 'sine';
+      const t0 = t + i * 0.16;
+      const f0 = 2100 + Math.random() * 500;
+      o.frequency.setValueAtTime(f0, t0);
+      o.frequency.exponentialRampToValueAtTime(f0 * 1.4, t0 + 0.07);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.03, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.11);
+      o.connect(g).connect(this.master);
+      o.start(t0); o.stop(t0 + 0.13);
+    }
+  }
+
   // chapter complete: rising arpeggio
   fanfare() {
     if (!this.enabled) return;

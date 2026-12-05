@@ -1779,6 +1779,8 @@
   let race = null;         // { cp, t, rivalDist, over } while a dash is running
   let rivalG = null;
   let raceHud = null;
+  let raceWins = 0;
+  try { raceWins = parseInt(localStorage.getItem('longRideHome.raceWins') || '0', 10) || 0; } catch (e) {}
   function ensureRaceHud() {
     if (raceHud) return raceHud;
     raceHud = document.createElement('div');
@@ -1824,11 +1826,17 @@
     scene.add(g);
     return g;
   }
+  // Rowan waits by the board between dashes, leaning on his black
+  const rowanWaiting = buildRival();
+  rowanWaiting.visible = true;
+  rowanWaiting.position.set(dashBoard.x + 3.4, terrainHeight(dashBoard.x + 3.4, dashBoard.z + 2.6), dashBoard.z + 2.6);
+  rowanWaiting.rotation.y = Math.PI * 0.85;
   function startRace() {
     if (race && !race.over) { showToast('The dash is already running — Rowan is counting on you.', 3000); return; }
     if (!rivalG) rivalG = buildRival();
     race = { cp: 1, t: 0, rivalDist: 0, over: false };
     rivalG.visible = true;
+    rowanWaiting.visible = false;
     const p0 = dashPointAt(0);
     rivalG.position.set(p0.x, terrainHeight(p0.x, p0.z), p0.z);
     rivalG.rotation.y = Math.atan2(p0.hx, p0.hz);
@@ -1840,17 +1848,41 @@
     const hud = ensureRaceHud();
     hud.style.display = 'none';
     if (rivalG) rivalG.visible = false;
+    rowanWaiting.visible = true;
     race = null;
     if (won) {
-      const prize = 30;
+      raceWins++;
+      try { localStorage.setItem('longRideHome.raceWins', String(raceWins)); } catch (e) {}
+      const prize = 30 + Math.min(2, raceWins - 1) * 10;
       stats.money = (stats.money || 0) + prize; saveStats();
       audio.fanfare();
       const p = active().pos;
       particles.burst(new THREE.Vector3(p.x, p.y + 2, p.z), new THREE.Color(0xffd76a), 36, 5, 1.6, -1.5);
-      showDialogue([
-        'You come off the last bend into the village green a length in front, and Rowan pulls up alongside, grinning, hat in hand.',
-        '"Seventy seconds flat on a warm evening. Alright — the road is yours, and the thirty coin is yours. Same time tomorrow?"'
-      ], 'The Village Dash — won! +' + prize + ' ⬡', () => { unlockAch('dashwin'); });
+      let lines;
+      if (raceWins === 1) {
+        lines = [
+          'You come off the last bend into the village green a length in front, and Rowan pulls up alongside, grinning, hat in hand.',
+          '"Seventy seconds flat on a warm evening. Alright — the road is yours, and the thirty coin is yours. Same time tomorrow?"'
+        ];
+      } else if (raceWins === 2) {
+        lines = [
+          'Rowan crosses behind you, bent double over his neck, and laughs when he straightens. "Two out of two. The village is taking bets now, and every coin of them is on you."',
+          '"Forty says I break that streak before the leaves turn. Bring your horse."'
+        ];
+      } else if (raceWins === 3) {
+        lines = [
+          'Rowan comes up at the finish and does not laugh. He takes his hat off, which is how you know it is over.',
+          '"Three. I have raced this road since I was twelve and never once been beaten on it. The road has its own rider now — mine, officially, and yours by acclamation."',
+          '"Fifty coin — the biggest purse the green has seen. Ride slow tonight, rider. The wood is listening."'
+        ];
+      } else {
+        lines = [
+          'Rowan gallops one more circuit for the village, then rides up and grips your forearm, the way racers do.',
+          '"' + raceWins + ' now. The bets are insulted, the purse is yours, and nobody has slept much since the marker bend."'
+        ];
+      }
+      if (raceWins === 3) unlockAch('rival');
+      showDialogue(lines, 'The Village Dash — won! +' + prize + ' ⬡', () => { unlockAch('dashwin'); });
     } else {
       showDialogue([
         'Rowan crosses the finish first, gallops one more circuit to let the village cheer, then rides up and dangles a waterskin.',
@@ -2079,6 +2111,19 @@
     } else if (t.kind === 'dashboard') {
       if (race && !race.over) showToast('The dash is running — Rowan is out on the road right now.', 3000);
       else startRace();
+    } else if (t.kind === 'rowan') {
+      const rw = raceWins === 0
+        ? ['Rowan is stretching his black’s legs by the board, unhurried. "You’ll want the board," he says, not unkindly. "Everyone loses the first dash. Almost everyone."',
+           '"Ride the bends tight and you might take an evening off me. Might."']
+        : raceWins === 1
+          ? ['"One apiece in the village’s book," Rowan says, nodding at your saddle. "I do not like even books. Ride me again."',
+             'The black shifts under him, already knowing the road by heart.']
+          : raceWins === 2
+            ? ['"Two," Rowan says. He is polishing the black’s coat with his sleeve, which is not what black coats need. "Tomorrow I will be earlier. You should bring water."',
+               'Behind the grin, you can hear the arithmetic.']
+            : ['"The road has its own rider," Rowan says, and means it as a compliment and a challenge in the same breath. "Champion. Still — same time tomorrow?"',
+               'The village, it turns out, has already started the bets.'];
+      showDialogue(rw, 'Rowan by the board');
     } else if (t.kind === 'bell') {
       bellTower.ringT = 3;
       audio.bell();
@@ -2134,6 +2179,10 @@
       if (dch < 9) { bestD = dch; best = { kind: 'crystal' }; }
       const dbd = active().distanceTo(dashBoard.x, dashBoard.z);
       if (dbd < 6) { bestD = dbd; best = { kind: 'dashboard' }; }
+      if (rowanWaiting.visible) {
+        const drw = active().distanceTo(rowanWaiting.position.x, rowanWaiting.position.z);
+        if (drw < 5) { bestD = drw; best = { kind: 'rowan' }; }
+      }
     }
 
     state.interactTarget = best;
@@ -2157,6 +2206,7 @@
         best.kind === 'eldest' ? 'Press E to rest beneath the Eldest Tree' :
         best.kind === 'crystal' ? 'Press E to touch the singing crystals' :
         best.kind === 'dashboard' ? (race && !race.over ? 'The dash is running — ride!' : 'Press E to start the Village Dash — beat Rowan home') :
+        best.kind === 'rowan' ? 'Press E to talk to Rowan' :
         'Press E to pay respects';
     } else {
       promptEl.classList.add('hidden');
@@ -2740,6 +2790,13 @@
       glade.light.intensity = nightG * 2.4 * glow;
       for (const fm of glade.flowerMats) fm.emissiveIntensity = nightG * 1.4 * glow + bloomBoost * 0.7;
     }
+    // ----- the valley's own sound: crickets after dark, birds at first light -----
+    {
+      if (nightFactor > 0.6 && weather.type !== 'rain' && Math.random() < dt * 0.12) audio.cricket();
+      if (prevDayLight < 0.25 && lastDayLight >= 0.25) { audio.birdChirp(); setTimeout(() => audio.birdChirp(), 750); }
+      if (lastDayLight > 0.55 && Math.random() < dt * 0.012) audio.birdChirp();
+      prevDayLight = lastDayLight;
+    }
     shootingStars.update(dt, nightFactor);
     // ----- meteor shower: rare midnight spectacle -----
     if (meteors.update(dt, nightFactor, active().pos)) {
@@ -2989,7 +3046,7 @@
     checkDiscovery();
   }
   let dustTimer = 0, thunderTimer = 12, nightFactor = 0, input_gallop_flag = false, trackAcc = 0, lastDayLight = 1, starsSeen = 0, breathAcc = 0, birdTimer = 4, wasRaining = false, horseShakeT = 0, snowTrailDist = 0, stonePulseT = 0, splashAcc = 0;
-  let prevNightFactor = 0, cometNightCooldown = 1, touchPulse = 0;
+  let prevNightFactor = 0, cometNightCooldown = 1, touchPulse = 0, prevDayLight = 0;
 
   // ---------- HUD updates ----------
   // ---------- the wanted system: crimes earn stars, the posse comes ----------
@@ -3238,5 +3295,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, horse, audio, fish, stats, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, fish, stats, forceComet: () => comet.launch() };
 })();

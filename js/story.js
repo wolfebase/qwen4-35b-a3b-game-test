@@ -218,7 +218,8 @@ const ACHIEVEMENTS = [
   { id: 'geode', name: 'The Heart of the Hill', desc: 'Find the Crystal Hollow singing beneath the cliffs.' },
   { id: 'dashwin', name: 'Speed of the South Wind', desc: 'Win the Village Dash — beat Rowan home down the long road.' },
   { id: 'stagroad', name: 'Where the Light Went', desc: 'Witness the spectral stag reach the starlit glade — ride slow enough to be allowed.' },
-  { id: 'owlthree', name: 'The Wood Answers', desc: 'Hear the wolfwood owl call three times in a single night.' }
+  { id: 'owlthree', name: 'The Wood Answers', desc: 'Hear the wolfwood owl call three times in a single night.' },
+  { id: 'rival', name: "The Road's Own", desc: 'Beat Rowan three times at the Village Dash — the road has its own rider now.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
