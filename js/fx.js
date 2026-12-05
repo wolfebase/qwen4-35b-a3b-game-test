@@ -2530,6 +2530,26 @@ class GameAudio {
     }
   }
 
+  // a duck quack: sawtooth glide down through a nasal bandpass, doubled
+  quack() {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime;
+    for (const d of [0, 0.13]) {
+      const o = this.ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(430 + Math.random() * 40, t + d);
+      o.frequency.exponentialRampToValueAtTime(240, t + d + 0.09);
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 3;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t + d);
+      g.gain.exponentialRampToValueAtTime(0.05, t + d + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.11);
+      o.connect(f); f.connect(g); g.connect(this.master);
+      o.start(t + d); o.stop(t + d + 0.13);
+    }
+  }
+
   // dawn bird: two or three bright rising chirps
   birdChirp() {
     if (!this.enabled) return;

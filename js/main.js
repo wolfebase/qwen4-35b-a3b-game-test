@@ -1427,6 +1427,46 @@
     }
   }
 
+  // ----- deep winter: icicles under the eaves, drifts in the corners -----
+  {
+    const iceMat = new THREE.MeshLambertMaterial({ color: 0x9fc4d8, transparent: true, opacity: 0.95 });
+    const iceGeo = new THREE.ConeGeometry(0.05, 0.45, 5);
+    for (const h of village.houses.slice(0, 6)) {
+      // hang them off the roof rim itself: the rim edge is 0.55*max(w,d) out
+      // from the centre, past the wall face, so the spikes silhouette against
+      // the ground beyond instead of vanishing into the snow-white roof
+      const fp = BUILD_FOOTPRINTS.find(b => Math.abs(b.x - h.x) < 0.01 && Math.abs(b.z - h.z) < 0.01);
+      const rim = 1.104 * (fp ? Math.max(fp.hw, fp.hd) : 2) - 0.15;
+      for (let i = 0; i < 4; i++) {
+        const m = new THREE.Mesh(iceGeo, iceMat);
+        m.rotation.x = Math.PI;
+        m.position.set(h.x - 0.9 + i * 0.6, h.y + 4.9, h.z + rim);
+        m.scale.y = 0.7 + Math.random() * 0.8;
+        dressing.winter.add(m);
+      }
+    }
+    // frost spikes at the wall bases: the eave icicles hang above a rider's
+    // eyeline, so the valley needs ice at standing height to be seen at all
+    for (const h of village.houses.slice(0, 6)) {
+      const fp = BUILD_FOOTPRINTS.find(b => Math.abs(b.x - h.x) < 0.01 && Math.abs(b.z - h.z) < 0.01);
+      const front = (fp ? fp.hd : 2) + 0.25;
+      for (let i = 0; i < 5; i++) {
+        const m = new THREE.Mesh(iceGeo, iceMat);
+        m.position.set(h.x - 1.2 + i * 0.6, h.y + 0.22, h.z + front);
+        m.scale.set(0.8, 0.6 + Math.random() * 1.3, 0.8);
+        dressing.winter.add(m);
+      }
+    }
+    const driftMat = new THREE.MeshLambertMaterial({ color: 0xeef4f8 });
+    const driftGeo = new THREE.SphereGeometry(0.8, 8, 6);
+    for (const [dx, dz] of [[70, 200], [90, 215], [45, 290], [38, 300], [120, 250], [160, 210], [200, 160], [240, 150], [60, 180], [100, 170]]) {
+      const m = new THREE.Mesh(driftGeo, driftMat);
+      m.scale.set(1.3 + Math.random() * 0.6, 0.32, 1.1 + Math.random() * 0.5);
+      m.position.set(dx, terrainHeight(dx, dz) + 0.05, dz);
+      dressing.winter.add(m);
+    }
+  }
+
   // ----- fetch: the stick game Biscuit was born for -----
   const fetchStick = new THREE.Mesh(
     new THREE.CylinderGeometry(0.028, 0.036, 0.55, 6),
@@ -1796,6 +1836,7 @@
     tap('t-cam', 'KeyC');
     tap('t-map', 'KeyM');
     tap('t-photo', 'KeyP');
+    tap('t-throw', 'KeyX');
     tap('t-gallery', 'KeyY');
   }
   window.addEventListener('keydown', e => {
@@ -5114,6 +5155,11 @@
     kite.update(dt, rider.pos, rider.speed, t);
     for (const c of cairns) c.update(dt);
     ducks.update(dt, seasonSnowMix, nightFactor);
+    // the duck family answers in their own voice when the rider rides by
+    if (nightFactor < 0.3 && weather.type !== 'rain' && Math.random() < dt * 0.1) {
+      const dm = ducks.members[0].g.position;
+      if (active().distanceTo(dm.x, dm.z) < 26) audio.quack();
+    }
     beaver.update(dt, rider.pos, t, (x, z) => {
       if (Math.hypot(rider.pos.x - x, rider.pos.z - z) < 45) audio.splash(0.7);
     });
@@ -5638,7 +5684,7 @@
     buried: () => (buried ? buried.def.id : null),
     dig: () => { digT = 2.4; return true; },
     stone: () => (skipStone ? skipStone.skips : -1),
-    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();
