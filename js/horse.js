@@ -180,6 +180,19 @@ class HorseController {
     this.wasWetStill = false;
     this.wetCol = new THREE.Color(0x3a1d1d);
     this.baseJacket = new THREE.Color(0x7a2e2e);
+    this.vy = 0;
+    this.onGround = true;
+    this.justLanded = false;
+    this.air = 0;
+  }
+
+  // a full leap: vertical airtime over logs and stiles (SPACE on horseback)
+  tryJump() {
+    if (this.onGround) {
+      this.vy = 7.6;
+      this.onGround = false;
+      this.justLanded = false;
+    }
   }
 
   // input: {forward, turn, gallop} ; dt in seconds
@@ -211,7 +224,18 @@ class HorseController {
     const lim = WORLD.HALF - 8;
     this.pos.x = Math.max(-lim, Math.min(lim, nx));
     this.pos.z = Math.max(-lim, Math.min(lim, nz));
-    this.pos.y = terrainHeight(this.pos.x, this.pos.z);
+    // ----- move + terrain clamp; air height persists between frames -----
+    const gy = terrainHeight(this.pos.x, this.pos.z);
+    if (this.onGround) {
+      this.pos.y = gy;
+    } else {
+      this.vy -= 22 * dt;
+      this.air += this.vy * dt;
+      if (this.air <= 0) {
+        this.air = 0; this.vy = 0; this.onGround = true; this.justLanded = true;
+      }
+      this.pos.y = gy + this.air;
+    }
 
     h.group.position.copy(this.pos);
     // smooth heading rotation
@@ -219,7 +243,15 @@ class HorseController {
 
     // ----- leg animation -----
     const absS = Math.abs(this.speed);
-    if (absS > 0.5) {
+    if (!this.onGround) {
+      // tucked legs and a stretched neck read as flight
+      for (const leg of h.legs) {
+        leg.pivot.rotation.x = leg.front ? 0.55 : -0.45;
+        leg.lowerPivot.rotation.x = 0.8;
+      }
+      h.neckPivot.rotation.x += (-0.25 - h.neckPivot.rotation.x) * Math.min(1, dt * 6);
+      h.tailPivot.rotation.x += (-0.6 - h.tailPivot.rotation.x) * Math.min(1, dt * 6);
+    } else if (absS > 0.5) {
       this.grazing = false;
       const freq = absS < 8 ? 6 : (absS < 16 ? 9 : 13);
       const phaseKey = absS < 8 ? 'walkPhase' : (absS < 16 ? 'trotPhase' : 'gallopPhase');

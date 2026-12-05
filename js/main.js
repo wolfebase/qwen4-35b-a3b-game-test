@@ -1096,6 +1096,7 @@
     if (e.code === 'KeyV' && state.mode !== 'title') toggleWolfMode();
     if (e.code === 'KeyH' && state.mode !== 'title') doHowl();
     if (e.code === 'Space' && state.mode !== 'title' && wolfMode) tryWolfPounce();
+    else if (e.code === 'Space' && state.mode !== 'title') rider.tryJump();
     if (e.code === 'KeyG' && state.mode !== 'title') toggleLantern();
     if (e.code === 'KeyF' && photoMode) { pendingCapture = true; }
     // F: fast travel — from a camp, or anywhere once the hideout is found (hideout = menu hub)
@@ -2972,6 +2973,7 @@
   let prevDayTime = null;
   let herdAch = false;
   let fallsAch = false;
+  let jumpAch = false;
   let bellRungDawn = false;
   let bellRungDusk = false;
   function updateAmbient(dt) {
@@ -3147,6 +3149,12 @@
       if (!log.cleared && active().distanceTo(log.x, log.z) < 5) {
         log.cleared = true;
         particles.burst(new THREE.Vector3(log.x, terrainHeight(log.x, log.z) + 1.5, log.z), SPARK_COLOR, 14, 3, 0.8, 2);
+        audio.chime();
+      }
+      // clearing a log from the air gets the full sparkle
+      if (!log.cleared && rider.onGround === false && active().distanceTo(log.x, log.z) < 4) {
+        log.cleared = true;
+        particles.burst(new THREE.Vector3(log.x, terrainHeight(log.x, log.z) + 1.5, log.z), SPARK_COLOR, 26, 4, 1.0, 1.6);
         audio.chime();
       }
       if (!log.cleared) allCleared = false;
@@ -3962,6 +3970,17 @@
       rider.envRain = weather.type === 'rain' && weather.intensity > 0.2 ? weather.intensity : 0;
 
       active().update(dt, input, camera);
+      // hoof-fall dust on landing, and the first leap earns its own toast
+      const ctlNow = active();
+      if (ctlNow.justLanded) {
+        particles.burst(new THREE.Vector3(ctlNow.pos.x, ctlNow.pos.y + 0.2, ctlNow.pos.z),
+          new THREE.Color(0xb8a888), 10, 2.5, 0.7, 1.2);
+        ctlNow.justLanded = false;
+      }
+      if (!jumpAch && rider.onGround === false) {
+        jumpAch = true;
+        unlockAch('soar');
+      }
       updatePounceGrace(dt);
       input_gallop_flag = input.gallop;
       updateCamera(dt);
@@ -3988,5 +4007,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, snowRoofMats, puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, snowRoofMats, puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, forceComet: () => comet.launch() };
 })();
