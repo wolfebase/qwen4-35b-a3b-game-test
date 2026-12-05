@@ -5890,9 +5890,10 @@ class CloudSea {
     this._pink = new THREE.Color(0xf6d7bc);
     this._amber = new THREE.Color(0xe8b088);
     this._night = new THREE.Color(0x39445c);
+    this._aurora = new THREE.Color(0x59d8a8);
     this._c = new THREE.Color();
   }
-  update(dt, time, wind) {
+  update(dt, time, wind, aurora) {
     // dawn and dusk windows around t=0.25 and t=0.75
     const d = Math.max(0, 1 - Math.abs(time - 0.25) / 0.13);
     const k = Math.max(0, 1 - Math.abs(time - 0.75) / 0.13);
@@ -5901,6 +5902,8 @@ class CloudSea {
     this.mat.opacity = this.op;
     this._c.copy(this._white).lerp(this._pink, d).lerp(this._amber, k * 0.7);
     if (night) this._c.lerp(this._night, 0.75);
+    // an aurora overhead tints the cloud sea the same green the sky wears
+    if (aurora && night) this._c.lerp(this._aurora, Math.min(1, (aurora - 0.3) * 1.4) * 0.55);
     this.mat.color.copy(this._c);
     const drift = (0.4 + wind) * 2.2 * dt;
     for (const s of this.sprites) {

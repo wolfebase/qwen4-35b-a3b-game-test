@@ -271,7 +271,9 @@ const ACHIEVEMENTS = [
   { id: 'seasonturn', name: 'The Valley Turns', desc: 'Let four days pass and ride through a turn of the seasons.' },
   { id: 'portrait', name: 'The Portrait', desc: 'Pose your horse in photo mode — head high, grazing, or looking into the lens — and capture it.' },
   { id: 'cloudfloor', name: 'Island Peaks', desc: 'Stand above the cloud sea at dawn or dusk, when the valley fills with white.' },
-  { id: 'moonbow', name: "Moonlight's Bow", desc: 'Watch a moonbow rise over the valley on a rainy full-moon night.' }
+  { id: 'moonbow', name: "Moonlight's Bow", desc: 'Watch a moonbow rise over the valley on a rainy full-moon night.' },
+  { id: 'aurorahowl', name: 'Answered in Light', desc: 'Howl beneath the aurora and wait for the reply.' },
+  { id: 'showerhowl', name: 'Under the Falling Stars', desc: 'Howl while a meteor shower crosses the midnight sky.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

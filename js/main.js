@@ -1360,7 +1360,12 @@
   const promptEl = $('prompt'), toastEl = $('toast');
 
   let toastTimer = null;
-  function showToast(text, ms = 3500) {
+  // story moments (priority) hold the toast line; ambient lines yield to them
+  // instead of overwriting a moonbow or a season turn mid-sentence
+  let toastPriorityUntil = 0;
+  function showToast(text, ms = 3500, priority) {
+    if (!priority && performance.now() < toastPriorityUntil) return;
+    if (priority) toastPriorityUntil = performance.now() + ms;
     toastEl.textContent = text;
     toastEl.style.opacity = 1;
     clearTimeout(toastTimer);
@@ -2970,12 +2975,25 @@
     }
   }
 
+  let howlAurora = false;
+  let howlShower = false;
   function doHowl() {
     if (wolfMode) {
       if (wolfCtl.howl()) {
         audio.howl();
         // the howl clears the air: small animals bolt, and at night foxes come to listen
         scareSmallAnimals(wolfCtl.pos, 30);
+        // the sky answers two kinds of night
+        if (auroraGlow.level > 0.35 && !howlAurora) {
+          howlAurora = true;
+          unlockAch('aurorahowl');
+          showToast('The aurora leans down over the ridge — whatever called it, something up there answers.', 5200, true);
+        }
+        if (meteors.active && !howlShower) {
+          howlShower = true;
+          unlockAch('showerhowl');
+          showToast('Your howl threads between the falling stars, and for a moment the sky feels like an audience.', 5200, true);
+        }
       }
     } else {
       showToast('Only the wolf can call the night. (Press V first.)', 2500);
@@ -3136,7 +3154,7 @@
     petals.seasonAllow = s === 'spring';
     leafFall.seasonAllow = s === 'autumn';
     if (!silent && prev !== s) {
-      showToast(line || ('The season turns to ' + s + '.'));
+      showToast(line || ('The season turns to ' + s + '.'), 3500, true);
       if (s === 'winter') unlockAch('winterfall');
     }
   }
@@ -3726,7 +3744,7 @@
     if (dayNight.eclipseState === 1 && !dayNight.bloodToasted) {
       dayNight.bloodToasted = true;
       unlockAch('bloodmoon');
-      showToast('The moon darkens from within — a blood moon. The valley turns the colour of embers.', 5200);
+      showToast('The moon darkens from within — a blood moon. The valley turns the colour of embers.', 5200, true);
     }
     if (dayNight.eclipseState === 0) dayNight.bloodToasted = false;
     nightFactor = dn.nightFactor;
@@ -3854,11 +3872,11 @@
       showToast('The frost catches the starlight — the whole valley, scattered with cold diamonds.', 5000);
     }
     pondShimmer.update(dt, nightFactor, auroraGlow.level, season);
-    cloudSea.update(dt, dayNight.time, windStrength);
+    cloudSea.update(dt, dayNight.time, windStrength, auroraGlow.level);
     if (!cloudSeen && cloudSea.op > 0.55 && active().pos.y > 12) {
       cloudSeen = true;
       unlockAch('cloudfloor');
-      showToast('The valley drops away under a sea of cloud — from up here the peaks are island shores.', 5200);
+      showToast('The valley drops away under a sea of cloud — from up here the peaks are island shores.', 5200, true);
     }
     if (pondShimmer.win > 0.5 && !pondShimmer.toasted) {
       pondShimmer.toasted = true;
@@ -4442,7 +4460,7 @@
       } else if (lastDayLight < 0.15 && Math.cos(dayNight.moonPhase * Math.PI * 2) > 0.9 && Math.random() < 0.6) {
         rainbow.appearMoon();
         unlockAch('moonbow');
-        showToast("A moonbow — the rain's memory drawn in pale light, where the sun set.", 5200);
+        showToast("A moonbow — the rain's memory drawn in pale light, where the sun set.", 5200, true);
       }
     }
     if (weather.type === 'rain' || (lastDayLight < 0.15 && !rainbow.moon) || (lastDayLight > 0.2 && rainbow.moon)) rainbow.fade();
@@ -4450,7 +4468,7 @@
     if (rainbow.alpha > 0.6 && rainbow.doubleFlag && !rainbow.doubleToast) {
       rainbow.doubleToast = true;
       unlockAch('doublebow');
-      showToast('Two bows — the second fainter, its colors in reverse, with a dark band of sky between them.', 5200);
+      showToast('Two bows — the second fainter, its colors in reverse, with a dark band of sky between them.', 5200, true);
     }
 
     // ----- foxes: out at dawn and dusk -----
