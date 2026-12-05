@@ -262,6 +262,7 @@ const ACHIEVEMENTS = [
   { id: 'frostdiamonds', name: 'Cold Diamonds', desc: 'Watch the winter frost glitter under the stars, deep in the night.' },
   { id: 'beaver', name: 'The Lodge at the Bend', desc: 'Find the beaver and its lodge of crossed branches working the river bend.' },
   { id: 'doublebow', name: 'The Second Bow', desc: 'Watch the fainter reversed bow rise above the first after a rain.' },
+  { id: 'weekroad', name: 'A Week on the Road', desc: 'Ride through seven days in the valley.' },
   { id: 'stargazer', name: 'Reader of the Stars', desc: 'Raise your eyes and read the constellations over the valley.' },
   { id: 'skyward', name: 'The Sky, Read Aloud', desc: 'Hold your gaze until all five constellations have names.' },
   { id: 'skater', name: 'Mirror of Ice', desc: 'Glide the length of the river on the winter ice.' }
