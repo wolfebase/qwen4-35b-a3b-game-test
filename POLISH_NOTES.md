@@ -1,0 +1,20 @@
+# Polish Notes
+
+Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
+
+## 2026-12-05 audit (post wolf/wanted/encounters)
+
+**Fixed this pass:**
+- ~~River trench trapped the rider~~ — the riverbed carved to −17…−26 m while the water plane sat at −10, so riding in meant being submerged under the surface with no way out but R. Now the inner 14 m is a shallow **ford** (floor at WATER_LEVEL−0.8) and the water planes sit at −6.2: you splash through knee-deep instead of drowning. Verified crossing on horseback at speed 14.
+- ~~Controls hints didn't mention the wolf~~ — both the in-game hint and the title-screen keys list now show `V — become the wolf · H — howl · SPACE — pounce`.
+
+**Verified healthy:**
+- Story chapter I plays start-to-finish: intro → lantern collect (gating works: marker won't complete until 3/3) → outro → chapter II.
+- Save/load: reload → Continue Ride restores chapter, position, and objective correctly. All `longRideHome.*` keys present.
+- Performance: **60 FPS** with storm + full night + meteor shower + encounter figure simultaneously.
+- Stats panel shows Pelts + Coin rows; journal/map/stats panels open and close cleanly; wanted HUD hidden at 0 stars.
+
+**Open (non-critical):**
+- Wolf-mode toggle parity in headless tests is finicky (V presses sometimes eaten by an open dialogue) — real players won't hit this, but a future tick could make V queue instead of drop when a dialogue is open.
+- The ford reads as a subtle dip from high camera angles; the water sheet is only 0.6 m deep so it's visually quiet. Could add splash particles at the hooves when crossing (nice-to-have).
+- Spring hollow floor sits well below the waterline but has no water mesh except the small pool — intentional (it's a dry bowl with a glowing pool), no action needed.

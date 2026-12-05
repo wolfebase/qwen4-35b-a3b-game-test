@@ -22,6 +22,9 @@ function terrainHeight(x, z) {
   if (dRiver < 45) {
     const t = 1 - dRiver / 45;             // 1 at center
     h -= t * t * 22;                        // carve channel down to ~-16
+    // the innermost stretch is a shallow FORD you can ride through:
+    // keep the bed just under the waterline so hooves/paws splash, not drown
+    if (dRiver < 14) h = Math.max(h, WORLD.WATER_LEVEL - 0.8);
   }
 
   // Windward Cliffs: raised plateau around the lighthouse (-40, -330)
@@ -101,7 +104,9 @@ function buildWater(scene) {
     const g = new THREE.PlaneGeometry(38, len * 1.2);
     g.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(g, waterMat);
-    m.position.set((x0 + x1) / 2, WORLD.WATER_LEVEL - 4, (z0 + z1) / 2);
+    // surface sits just under the ford floor — a shallow river you splash through,
+    // with the deep channel implied by the banks falling away on either side
+    m.position.set((x0 + x1) / 2, WORLD.WATER_LEVEL - 0.2, (z0 + z1) / 2);
     m.rotation.y = Math.atan2(x1 - x0, z1 - z0);
     group.add(m);
   }
