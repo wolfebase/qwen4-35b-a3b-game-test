@@ -3877,3 +3877,122 @@ class LightShafts {
     }
   }
 }
+
+// ---------- River Moon: a glittering silver road on the water under a full moon ----------
+class RiverMoon {
+  constructor(scene, z0 = -440, z1 = 440, step = 10, width = 7) {
+    this.tt = 0;
+    this.level = 0;
+    // glitter texture: random bright dashes, soft at the banks (opaque grayscale)
+    const cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 256;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, 64, 256);
+    // soft streaks: radial gradients composited over the opaque black stay grayscale
+    for (let i = 0; i < 46; i++) {
+      const x = 32 + (Math.random() - 0.5) * 40 * (0.4 + Math.random() * 0.6);
+      const y = Math.random() * 256;
+      const w = 3 + Math.random() * 5, h = 1.2 + Math.random() * 1.8;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(1, h / w);
+      const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, w / 2);
+      rg.addColorStop(0, 'rgba(255,255,255,0.95)');
+      rg.addColorStop(0.6, 'rgba(255,255,255,0.45)');
+      rg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(0, 0, w / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    // fade the banks
+    const g = ctx.createLinearGradient(0, 0, 64, 0);
+    g.addColorStop(0, '#000000'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, '#000000');
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 256);
+    ctx.globalCompositeOperation = 'source-over';
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1, 14);
+    this.tex = tex;
+    // ribbon along the river centreline
+    const rows = Math.floor((z1 - z0) / step) + 1;
+    const pos = new Float32Array(rows * 2 * 3);
+    const uv = new Float32Array(rows * 2 * 2);
+    const idx = [];
+    for (let r = 0; r < rows; r++) {
+      const z = z0 + r * step;
+      const cx = riverCenterX(z);
+      pos[r * 6 + 0] = cx - width / 2; pos[r * 6 + 1] = WORLD.WATER_LEVEL + 0.06; pos[r * 6 + 2] = z;
+      pos[r * 6 + 3] = cx + width / 2; pos[r * 6 + 4] = WORLD.WATER_LEVEL + 0.06; pos[r * 6 + 5] = z;
+      const v = r / (rows - 1);
+      uv[r * 4 + 0] = 0; uv[r * 4 + 1] = v;
+      uv[r * 4 + 2] = 1; uv[r * 4 + 3] = v;
+      if (r < rows - 1) {
+        const a = r * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    this.mat = new THREE.MeshBasicMaterial({
+      color: 0xbfd9ff, alphaMap: tex, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+    });
+    this.mesh = new THREE.Mesh(geo, this.mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 4;
+    this.mesh.visible = false;
+    scene.add(this.mesh);
+    // continuous faint core: the road itself under the glitter
+    const cv2 = document.createElement('canvas');
+    cv2.width = 64; cv2.height = 8;
+    const c2 = cv2.getContext('2d');
+    const g2 = c2.createLinearGradient(0, 0, 64, 0);
+    g2.addColorStop(0, '#000000'); g2.addColorStop(0.5, '#ffffff'); g2.addColorStop(1, '#000000');
+    c2.fillStyle = g2;
+    c2.fillRect(0, 0, 64, 8);
+    const coreTex = new THREE.CanvasTexture(cv2);
+    this.coreMat = new THREE.MeshBasicMaterial({
+      color: 0x9fc4ff, alphaMap: coreTex, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+    });
+    const geo2 = geo.clone();
+    // narrow it: scale x around each row's centre is not possible per-vertex cheaply;
+    // instead rebuild a narrow strip
+    const pos2 = new Float32Array(rows * 2 * 3);
+    for (let r = 0; r < rows; r++) {
+      const z = z0 + r * step;
+      const cx = riverCenterX(z);
+      pos2[r * 6 + 0] = cx - 1.6; pos2[r * 6 + 1] = WORLD.WATER_LEVEL + 0.07; pos2[r * 6 + 2] = z;
+      pos2[r * 6 + 3] = cx + 1.6; pos2[r * 6 + 4] = WORLD.WATER_LEVEL + 0.07; pos2[r * 6 + 5] = z;
+    }
+    geo2.setAttribute('position', new THREE.BufferAttribute(pos2, 3));
+    this.core = new THREE.Mesh(geo2, this.coreMat);
+    this.core.frustumCulled = false;
+    this.core.renderOrder = 4;
+    this.core.visible = false;
+    scene.add(this.core);
+  }
+  update(dt, nightFactor, moonPhase, rider) {
+    this.tt += dt;
+    const full = Math.max(0, Math.cos(moonPhase * Math.PI * 2));   // 1 at full moon
+    const nightGate = Math.max(0, Math.min(1, (nightFactor - 0.35) / 0.3));
+    const fullGate = Math.max(0, Math.min(1, (full - 0.45) / 0.5));
+    const target = nightGate * fullGate;
+    this.level += (target - this.level) * Math.min(1, dt * 1.2);
+    const show = this.level > 0.02;
+    this.mesh.visible = show;
+    this.core.visible = show;
+    if (!show) return;
+    this.tex.offset.y = (this.tex.offset.y - dt * 0.12) % 1;       // glitter drifts downstream
+    this.mat.opacity = this.level * (0.4 + 0.1 * Math.sin(this.tt * 1.7) + 0.05 * Math.sin(this.tt * 3.3));
+    this.coreMat.opacity = this.level * (0.10 + 0.03 * Math.sin(this.tt * 1.3));
+  }
+}
