@@ -3674,3 +3674,62 @@ class LeafFall {
     this.geo.attributes.position.needsUpdate = true;
   }
 }
+
+// ---------- Puddles: the ground remembers the rain ----------
+// While it pours, flat spots around the rider darken into puddles; when the
+// rain stops they linger for a minute and dry away.
+class Puddles {
+  constructor(scene, count = 10) {
+    this.items = [];
+    const geo = new THREE.CircleGeometry(1, 18);
+    geo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0x35607a, transparent: true, opacity: 0, depthWrite: false });
+      const m = new THREE.Mesh(geo, mat);
+      m.visible = false;
+      scene.add(m);
+      this.items.push({ m, mat });
+    }
+    this.center = new THREE.Vector2(1e9, 1e9);
+    this.wet = 0;
+    this.placed = false;
+  }
+
+  place(riderPos) {
+    this.center.set(riderPos.x, riderPos.z);
+    for (const it of this.items) {
+      for (let tries = 0; tries < 10; tries++) {
+        const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 26;
+        const x = riderPos.x + Math.cos(a) * r, z = riderPos.z + Math.sin(a) * r;
+        const h = terrainHeight(x, z);
+        const flat = Math.abs(terrainHeight(x + 1.2, z) - h) < 0.25 &&
+                     Math.abs(terrainHeight(x, z + 1.2) - h) < 0.25;
+        if (flat && h > WORLD.WATER_LEVEL + 0.5) {
+          it.m.position.set(x, h + 0.03, z);
+          const s = 0.8 + Math.random() * 1.6;
+          it.m.scale.set(s, 1, s * (0.55 + Math.random() * 0.3));
+          it.m.rotation.y = Math.random() * Math.PI;
+          it.m.visible = true;
+          break;
+        }
+      }
+    }
+  }
+
+  update(dt, riderPos, weather) {
+    if (weather.type === 'rain' && weather.intensity > 0.25) this.wet = Math.min(1, this.wet + dt * 0.5);
+    else this.wet = Math.max(0, this.wet - dt / 45);
+    if (this.wet <= 0.02) {
+      this.placed = false;
+      for (const it of this.items) { it.mat.opacity = 0; it.m.visible = false; }
+      return;
+    }
+    const moved = Math.hypot(riderPos.x - this.center.x, riderPos.z - this.center.y) > 60;
+    if (!this.placed || moved) { this.place(riderPos); this.placed = true; }
+    const target = this.wet * 0.4;
+    for (const it of this.items) {
+      it.m.visible = true;
+      it.mat.opacity += (target - it.mat.opacity) * Math.min(1, dt * 2);
+    }
+  }
+}
