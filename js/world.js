@@ -1141,6 +1141,190 @@ function updateHeron(h, dt, riderPos) {
   }
 }
 
+// ---------- The Old Farmstead (120, 180): barn, silo, scarecrow, hay, and the crows ----------
+// The south fields kept sheep and a fence line; this is where the bread came from.
+function buildFarmstead(scene, fx, fz) {
+  const x = fx, z = fz;
+  const h = terrainHeight(x, z);
+  const group = new THREE.Group();
+  const barnMat = new THREE.MeshLambertMaterial({ color: 0x8a4030 });
+  const roofMat = new THREE.MeshLambertMaterial({ color: 0x54402e });
+  const woodMat = new THREE.MeshLambertMaterial({ color: 0x5a4230 });
+  const darkWood = new THREE.MeshLambertMaterial({ color: 0x46351f });
+  const stoneMat = new THREE.MeshLambertMaterial({ color: 0x9a948a });
+  const strawMat = new THREE.MeshLambertMaterial({ color: 0xd8c078 });
+
+  // the barn: red walls, pyramid roof, big double doors facing the meadow road
+  const body = new THREE.Mesh(new THREE.BoxGeometry(11, 5.5, 7.5), barnMat);
+  body.position.set(x, h + 2.75, z);
+  group.add(body);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(8.4, 3.2, 4), roofMat);
+  roof.position.set(x, h + 7.1, z);
+  roof.rotation.y = Math.PI / 4;
+  group.add(roof);
+  for (const side of [-1, 1]) {
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.7, 3.4, 0.16), darkWood);
+    door.position.set(x + side * 0.9, h + 1.7, z + 3.8);
+    group.add(door);
+  }
+  // hayloft window + hoist beam
+  const loft = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.2), darkWood);
+  loft.position.set(x, h + 5.9, z + 3.3);
+  group.add(loft);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.4, 6), woodMat);
+  beam.rotation.x = Math.PI / 2 - 0.5;
+  beam.position.set(x, h + 6.2, z + 3.9);
+  group.add(beam);
+
+  // the silo
+  const silo = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 8, 10), stoneMat);
+  silo.position.set(x + 7.5, h + 4, z - 4);
+  group.add(silo);
+  const siloCap = new THREE.Mesh(new THREE.ConeGeometry(1.95, 1.5, 10), roofMat);
+  siloCap.position.set(x + 7.5, h + 8.7, z - 4);
+  group.add(siloCap);
+
+  // the scarecrow — it has held the fence line for years
+  const sx = x - 8, sz = z + 6;
+  const sh = terrainHeight(sx, sz);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.8, 6), woodMat);
+  pole.position.set(sx, sh + 1.4, sz);
+  group.add(pole);
+  const arms = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.09, 0.09), woodMat);
+  arms.position.set(sx, sh + 2.15, sz);
+  group.add(arms);
+  const coat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 0.55), new THREE.MeshLambertMaterial({ color: 0x5a6a8a }));
+  coat.position.set(sx, sh + 1.75, sz);
+  group.add(coat);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 7), new THREE.MeshLambertMaterial({ color: 0xc8b088 }));
+  head.position.set(sx, sh + 2.62, sz);
+  group.add(head);
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.44, 0.55, 8), strawMat);
+  hat.position.set(sx, sh + 3.0, sz);
+  group.add(hat);
+
+  // hay bales on their sides
+  for (const [bx, bz, ry] of [[x - 6, z - 6, 0.4], [x - 3.4, z - 7.6, 1.9], [x + 4.5, z + 6.5, 2.7]]) {
+    const bale = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.5, 10), strawMat);
+    bale.rotation.z = Math.PI / 2;
+    bale.rotation.y = ry;
+    bale.position.set(bx, terrainHeight(bx, bz) + 0.85, bz);
+    group.add(bale);
+  }
+
+  // the fence line along the north edge
+  const fenceZ = z - 10;
+  for (let i = 0; i <= 6; i++) {
+    const px = x - 12 + i * 4;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.25, 0.16), woodMat);
+    post.position.set(px, terrainHeight(px, fenceZ) + 0.62, fenceZ);
+    group.add(post);
+  }
+  for (const ry of [0.5, 0.95]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(24, 0.09, 0.09), woodMat);
+    rail.position.set(x, terrainHeight(x - 12, fenceZ) + ry, fenceZ);
+    rail.rotation.z = 0;
+    group.add(rail);
+  }
+
+  scene.add(group);
+
+  // three crows: one on a fence post, one on the barn apex, one on the scarecrow's hat
+  const crowMat = new THREE.MeshLambertMaterial({ color: 0x1a1a1e });
+  const beakMat = new THREE.MeshLambertMaterial({ color: 0x4a4a44 });
+  const perchSpots = [
+    { x: x - 8, z: fenceZ, y: terrainHeight(x - 8, fenceZ) + 1.3 },
+    { x: x + 0.4, z: z + 0.3, y: h + 8.75 },
+    { x: sx, z: sz, y: sh + 3.25 }
+  ];
+  const crows = perchSpots.map((p, i) => {
+    const cg = new THREE.Group();
+    const cbody = new THREE.Mesh(new THREE.SphereGeometry(0.22, 7, 6), crowMat);
+    cbody.scale.set(1.35, 1, 1);
+    cg.add(cbody);
+    const chead = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 5), crowMat);
+    chead.position.set(0, 0.16, 0.24);
+    cg.add(chead);
+    const cbeak = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.24, 5), beakMat);
+    cbeak.rotation.x = Math.PI / 2;
+    cbeak.position.set(0, 0.14, 0.42);
+    cg.add(cbeak);
+    const ctail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.5), crowMat);
+    ctail.position.set(0, 0.02, -0.34);
+    ctail.rotation.x = -0.25;
+    cg.add(ctail);
+    const wings = [];
+    for (const side of [-1, 1]) {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.26), crowMat);
+      w.position.set(side * 0.24, 0.06, -0.02);
+      cg.add(w); wings.push(w);
+    }
+    cg.position.set(p.x, p.y, p.z);
+    cg.rotation.y = Math.random() * Math.PI * 2;
+    scene.add(cg);
+    return { group: cg, wings, state: 'perch', baseY: p.y, timer: 1.5 + Math.random() * 4, grace: 0, hopT: 0, ph: i * 2.1, target: null, flyY: 0, landY: 0, onScatter: null };
+  });
+
+  return { group, x, z, y: h, crows };
+}
+
+function updateCrow(c, dt, riderPos) {
+  const t = performance.now() * 0.001;
+  const g = c.group;
+  const dist = Math.hypot(g.position.x - riderPos.x, g.position.z - riderPos.z);
+  const clampW = v => Math.max(-430, Math.min(430, v));
+  if (c.state === 'perch') {
+    c.grace = Math.max(0, c.grace - dt);
+    c.timer -= dt;
+    if (c.timer <= 0) { c.timer = 2.5 + Math.random() * 5; c.hopT = 0.45; }
+    if (c.hopT > 0) {
+      c.hopT -= dt;
+      g.position.y = c.baseY + Math.abs(Math.sin(c.hopT * 7)) * 0.18;
+    } else {
+      g.position.y = c.baseY;
+      g.rotation.z = Math.sin(t * 1.7 + c.ph) * 0.05;   // restless little sway
+    }
+    c.wings.forEach(w => { w.rotation.z *= 0.85; });
+    if (dist < 9 && c.grace <= 0) {
+      c.state = 'fly';
+      g.rotation.z = 0;
+      const away = Math.atan2(g.position.x - riderPos.x, g.position.z - riderPos.z);
+      const a = away + (Math.random() - 0.5) * 1.2;
+      const d = 45 + Math.random() * 30;
+      c.target = { x: clampW(g.position.x + Math.sin(a) * d), z: clampW(g.position.z + Math.cos(a) * d) };
+      c.flyY = terrainHeight(c.target.x, c.target.z) + 6 + Math.random() * 4;
+      if (c.onScatter) c.onScatter();
+    }
+  } else if (c.state === 'fly') {
+    const dx = c.target.x - g.position.x, dz = c.target.z - g.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 1.4) {
+      c.state = 'land';
+      c.landY = terrainHeight(c.target.x, c.target.z);
+    } else {
+      const sp = 9;
+      g.rotation.y = Math.atan2(dx, dz);
+      g.position.x += (dx / d) * sp * dt;
+      g.position.z += (dz / d) * sp * dt;
+      g.position.y += (c.flyY - g.position.y) * Math.min(1, dt * 1.4);
+      const flap = Math.sin(t * 14) * 0.7;
+      c.wings.forEach((w, i) => { const s = i === 0 ? -1 : 1; w.rotation.z = s * (0.3 + flap * 0.5); });
+    }
+  } else if (c.state === 'land') {
+    g.position.y += (c.landY - g.position.y) * Math.min(1, dt * 3);
+    const flap = Math.sin(t * 16) * 0.4;
+    c.wings.forEach((w, i) => { const s = i === 0 ? -1 : 1; w.rotation.z = s * (0.4 + flap); });
+    if (Math.abs(g.position.y - c.landY) < 0.1) {
+      g.position.y = c.landY;
+      c.state = 'perch';
+      c.baseY = c.landY;
+      c.timer = 2 + Math.random() * 5;
+      c.grace = 5;
+      c.wings.forEach(w => { w.rotation.z = 0; });
+    }
+  }
+}
+
 // ---------- Rabbits (hop away from the rider) ----------
 function buildRabbits(scene, count = 6) {
   const mat = new THREE.MeshLambertMaterial({ color: 0x9a8a72 });

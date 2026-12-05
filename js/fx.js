@@ -2057,6 +2057,28 @@ class GameAudio {
     o2.start(t + 0.05); o2.stop(t + 0.36);
   }
 
+  crowCaw() {
+    if (!this.enabled || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    // two hard caws through a bandpass — gravel, not song
+    for (const caw of [[0, 620, 380, 0.045], [0.2, 580, 350, 0.038]]) {
+      const o = this.ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(caw[1], t + caw[0]);
+      o.frequency.exponentialRampToValueAtTime(caw[2], t + caw[0] + 0.13);
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 900;
+      f.Q.value = 1.2;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t + caw[0]);
+      g.gain.exponentialRampToValueAtTime(caw[3], t + caw[0] + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + caw[0] + 0.16);
+      o.connect(f).connect(g).connect(this.master);
+      o.start(t + caw[0]); o.stop(t + caw[0] + 0.2);
+    }
+  }
+
   // cricket: a dry three-pulse chirp, barely there
   cricket() {
     if (!this.enabled) return;

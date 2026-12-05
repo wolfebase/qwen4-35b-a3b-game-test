@@ -79,6 +79,13 @@
       showToast('A heron lifts off the river, unhurried.', 4200);
     }
   };
+  // the Old Farmstead in the south fields — and the crows that hold its fence line
+  const farmstead = buildFarmstead(scene, 120, 180);
+  let lastCrowCaw = 0;
+  for (const c of farmstead.crows) c.onScatter = () => {
+    const now = performance.now();
+    if (now - lastCrowCaw > 2500) { audio.crowCaw(); lastCrowCaw = now; }
+  };
   const rabbitList = buildRabbits(scene, 6);
   const windmill = buildWindmill(scene);
   const mill = buildStoneMill(scene);
@@ -755,6 +762,7 @@
     { name: 'Rope Bridge', x: bridge.x, z: bridge.z, r: 22 },
     { name: 'The Old Windmill', x: windmill.x, z: windmill.z, r: 30 },
     { name: 'The Old Stone Mill', x: mill.x, z: mill.z, r: 22 },
+    { name: 'The Old Farmstead', x: farmstead.x, z: farmstead.z, r: 26 },
     { name: 'The Standing Stones', x: stoneCircle.x, z: stoneCircle.z, r: 28 },
     { name: 'The Drawbridge', x: drawbridge.x, z: drawbridge.z, r: 24 },
     { name: "The Hunter's Hideout", x: hideout.x, z: hideout.z, r: 22 },
@@ -790,6 +798,7 @@
         if (lm.name === 'The Crystal Hollow') discoverCrystalHollow();
         if (lm.name === 'The Starlit Glade') discoverStarlitGlade();
         if (lm.name === 'The Old Stone Mill') unlockAch('stonemill');
+        if (lm.name === 'The Old Farmstead') unlockAch('farmstead');
       }
     }
   }
@@ -2153,6 +2162,8 @@
       ], "The Village Bell");
     } else if (t.kind === 'mill') {
       showDialogue(MILL_LINES[millLineIdx++ % MILL_LINES.length], 'The Old Stone Mill');
+    } else if (t.kind === 'farm') {
+      showDialogue(FARM_LINES[farmLineIdx++ % FARM_LINES.length], 'The Old Farmstead');
     }
   }
 
@@ -2162,6 +2173,12 @@
     "You press a palm to the mill wall. Wood, stone, and water — all three agree it is a good day to grind."
   ];
   let millLineIdx = 0;
+  const FARM_LINES = [
+    "The barn smells of hay and old rain. Someone stacked the bales the day before the last storm — and never came back for them.",
+    "The scarecrow has held the fence line for years. The crows land on its hat like it's a tradition. Maybe it is.",
+    "Tacked inside the barn door, a child's chalk drawing: a horse, a barn, and one very tall sun."
+  ];
+  let farmLineIdx = 0;
 
   const NPC_NAMES = { mara: 'Mara', silas: 'Silas', thomas: 'Old Thomas', robin: 'Robin the Cartographer', trapper: 'Fen the Trapper' };
   function updateInteraction() {
@@ -2181,6 +2198,8 @@
       if (db < bestD + 2) { bestD = db; best = { kind: 'bell' }; }
       const dmi = active().distanceTo(mill.x, mill.z);
       if (dmi < bestD + 2) { bestD = dmi; best = { kind: 'mill' }; }
+      const dfr = active().distanceTo(farmstead.x, farmstead.z);
+      if (dfr < bestD + 2) { bestD = dfr; best = { kind: 'farm' }; }
       const df = active().distanceTo(FISH_SPOT.x, FISH_SPOT.z);
       if (df < 14 && !fish.active) { bestD = df; best = { kind: 'fish' }; }
       for (let i = 0; i < campsys.fires.length; i++) {
@@ -2239,6 +2258,7 @@
         best.kind === 'dashboard' ? (race && !race.over ? 'The dash is running — ride!' : 'Press E to start the Village Dash — beat Rowan home') :
         best.kind === 'rowan' ? 'Press E to talk to Rowan' :
         best.kind === 'mill' ? 'Press E to peer into the mill' :
+        best.kind === 'farm' ? 'Press E to look around the farmstead' :
         'Press E to pay respects';
     } else {
       promptEl.classList.add('hidden');
@@ -2592,6 +2612,7 @@
     updateDeer(deerList, dt, active().pos);
     updateSheep(sheepList, dt, active().pos);
     for (const hn of heronList) updateHeron(hn, dt, active().pos);
+    for (const c of farmstead.crows) updateCrow(c, dt, active().pos);
     updateRabbits(rabbitList, dt, active().pos);
 
     // windmill blades + fireworks + jump logs
@@ -3359,5 +3380,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, forceComet: () => comet.launch() };
 })();
