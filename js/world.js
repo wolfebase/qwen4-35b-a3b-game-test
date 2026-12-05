@@ -1413,6 +1413,105 @@ function buildWindmill(scene) {
   return { group, hub, x, z };
 }
 
+// ---------- The Old Stone Mill (40, 140): a watermill on the east bank of the river ford ----------
+// The wheel never stops — the ford has been turning it since before anyone planted the village.
+function buildStoneMill(scene) {
+  const x = 40, z = 140;
+  const h = terrainHeight(x, z);            // ≈ -4: the bank steps down to the water here
+  const group = new THREE.Group();
+  const stoneMat = new THREE.MeshLambertMaterial({ color: 0x8a8272 });
+  const wallMat = new THREE.MeshLambertMaterial({ color: 0xa89878 });
+  const woodMat = new THREE.MeshLambertMaterial({ color: 0x5a4230 });
+  const darkWood = new THREE.MeshLambertMaterial({ color: 0x46351f });
+  const roofMat = new THREE.MeshLambertMaterial({ color: 0x54402e });
+
+  // stone footing, stepping down the bank and out into the shallow water
+  const footing = new THREE.Mesh(new THREE.BoxGeometry(14, 9, 10.5), stoneMat);
+  footing.position.set(x - 1.5, h - 4.2, z);
+  group.add(footing);
+
+  // the mill house
+  const body = new THREE.Mesh(new THREE.BoxGeometry(8, 4.4, 8.5), wallMat);
+  body.position.set(x, h + 2.5, z);
+  group.add(body);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(6.4, 2.8, 4), roofMat);
+  roof.position.set(x, h + 6.1, z);
+  roof.rotation.y = Math.PI / 4;
+  group.add(roof);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.6, 1.5), woodMat);
+  door.position.set(x + 4.05, h + 1.6, z + 1.8);
+  group.add(door);
+  // windows: warm light after dark (opacity driven from the main loop)
+  const winMat = new THREE.MeshBasicMaterial({ color: 0xffc878, transparent: true, opacity: 0 });
+  const win1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.9, 0.9), winMat);
+  win1.position.set(x + 4.06, h + 3.1, z - 2);
+  const win2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.18), winMat.clone());
+  win2.position.set(x - 1, h + 3.1, z + 4.3);
+  group.add(win1, win2);
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(1, 2.8, 1), stoneMat);
+  chimney.position.set(x + 2.6, h + 7, z - 2);
+  group.add(chimney);
+
+  // the great wheel: disc in the y-z plane, axle running east into the mill wall,
+  // paddles dipping a meter under the ford
+  const wheelX = x - 5.5, wheelY = h + 1.1;
+  const wheelG = new THREE.Group();
+  wheelG.position.set(wheelX, wheelY, z);
+  wheelG.rotation.y = Math.PI / 2;
+  group.add(wheelG);
+  const spin = new THREE.Group();
+  wheelG.add(spin);
+  spin.add(new THREE.Mesh(new THREE.TorusGeometry(3.8, 0.17, 6, 30), darkWood));
+  spin.add(new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.12, 6, 26), darkWood));
+  for (let i = 0; i < 6; i++) {
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.14, 7.5, 0.14), woodMat);
+    spoke.rotation.z = (i / 6) * Math.PI;
+    spin.add(spoke);
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const paddle = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.16, 1.25), woodMat);
+    paddle.position.set(Math.cos(a) * 3.45, Math.sin(a) * 3.45, 0);
+    paddle.rotation.z = a;
+    spin.add(paddle);
+  }
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 1.5, 8), woodMat);
+  hub.rotation.x = Math.PI / 2;
+  spin.add(hub);
+  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 3.4, 8), woodMat);
+  axle.rotation.z = Math.PI / 2;
+  axle.position.set(x - 3.6, wheelY, z);
+  group.add(axle);
+  // stone pier holding the wheel in the ford
+  const pier = new THREE.Mesh(new THREE.BoxGeometry(2.4, 8, 2.8), stoneMat);
+  pier.position.set(wheelX, h - 4.6, z);
+  group.add(pier);
+
+  // splash where the paddles enter the water
+  const splashMat = new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0 });
+  const splashes = [];
+  for (let i = 0; i < 6; i++) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 5), splashMat.clone());
+    m.position.set(wheelX + (Math.random() - 0.5) * 1.4, WORLD.WATER_LEVEL + 0.12, z + (Math.random() - 0.5) * 2.6);
+    m.scale.y = 0.5;
+    group.add(m);
+    splashes.push({ m, sp: 1.5 + Math.random() * 2, ph: Math.random() * Math.PI * 2 });
+  }
+
+  // chimney smoke: soft puffs that rise, widen, and fade — updated in the main loop
+  const smoke = [];
+  for (let i = 0; i < 5; i++) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.55, 7, 6),
+      new THREE.MeshBasicMaterial({ color: 0xd9d5cc, transparent: true, opacity: 0 }));
+    m.position.set(x + 2.6, h + 8.4, z - 2);
+    group.add(m);
+    smoke.push({ m, p: i / 5, dur: 8 + Math.random() * 3, ph: Math.random() * Math.PI * 2 });
+  }
+
+  scene.add(group);
+  return { group, x, z, y: h, spin, windowMats: [winMat, win2.material], smoke, splashes, wheelX, wheelY };
+}
+
 // ---------- Jumpable logs (obstacles with a bonus) ----------
 function buildJumpLogs(scene) {
   // a row of fallen logs on the fields loop road near the village

@@ -70,6 +70,7 @@
   const sheepList = buildSheep(scene, 7);
   const rabbitList = buildRabbits(scene, 6);
   const windmill = buildWindmill(scene);
+  const mill = buildStoneMill(scene);
   const jumpLogs = buildJumpLogs(scene);
   const villageGate = buildVillageGate(scene);
   const glowShrooms = buildGlowShrooms(scene, 16);
@@ -742,6 +743,7 @@
     { name: "Watcher's Tower", x: watchtower.x, z: watchtower.z, r: 25 },
     { name: 'Rope Bridge', x: bridge.x, z: bridge.z, r: 22 },
     { name: 'The Old Windmill', x: windmill.x, z: windmill.z, r: 30 },
+    { name: 'The Old Stone Mill', x: mill.x, z: mill.z, r: 22 },
     { name: 'The Standing Stones', x: stoneCircle.x, z: stoneCircle.z, r: 28 },
     { name: 'The Drawbridge', x: drawbridge.x, z: drawbridge.z, r: 24 },
     { name: "The Hunter's Hideout", x: hideout.x, z: hideout.z, r: 22 },
@@ -776,6 +778,7 @@
         if (lm.name === 'The Eldest Tree') discoverEldest();
         if (lm.name === 'The Crystal Hollow') discoverCrystalHollow();
         if (lm.name === 'The Starlit Glade') discoverStarlitGlade();
+        if (lm.name === 'The Old Stone Mill') unlockAch('stonemill');
       }
     }
   }
@@ -2137,8 +2140,17 @@
         "You pull the rope. The bell of Emberstead rings out across the valley — flat, warm, and older than anyone's memory.",
         "Somewhere in the Wolfwood, a bird startles. In the village, a dog barks. Everyone knows this sound. Everyone answers it with the same small smile."
       ], "The Village Bell");
+    } else if (t.kind === 'mill') {
+      showDialogue(MILL_LINES[millLineIdx++ % MILL_LINES.length], 'The Old Stone Mill');
     }
   }
+
+  const MILL_LINES = [
+    "The wheel turns without asking anyone. Grain in, flour out, and the river keeps time below.",
+    "The millstone is worn to a whisper-thin edge. Whoever ground here last left the shutter open and the ledger closed.",
+    "You press a palm to the mill wall. Wood, stone, and water — all three agree it is a good day to grind."
+  ];
+  let millLineIdx = 0;
 
   const NPC_NAMES = { mara: 'Mara', silas: 'Silas', thomas: 'Old Thomas', robin: 'Robin the Cartographer', trapper: 'Fen the Trapper' };
   function updateInteraction() {
@@ -2156,6 +2168,8 @@
       if (ds < bestD + 3) { bestD = ds; best = { kind: 'stable' }; }
       const db = active().distanceTo(bellTower.x, bellTower.z);
       if (db < bestD + 2) { bestD = db; best = { kind: 'bell' }; }
+      const dmi = active().distanceTo(mill.x, mill.z);
+      if (dmi < bestD + 2) { bestD = dmi; best = { kind: 'mill' }; }
       const df = active().distanceTo(FISH_SPOT.x, FISH_SPOT.z);
       if (df < 14 && !fish.active) { bestD = df; best = { kind: 'fish' }; }
       for (let i = 0; i < campsys.fires.length; i++) {
@@ -2213,6 +2227,7 @@
         best.kind === 'crystal' ? 'Press E to touch the singing crystals' :
         best.kind === 'dashboard' ? (race && !race.over ? 'The dash is running — ride!' : 'Press E to start the Village Dash — beat Rowan home') :
         best.kind === 'rowan' ? 'Press E to talk to Rowan' :
+        best.kind === 'mill' ? 'Press E to peer into the mill' :
         'Press E to pay respects';
     } else {
       promptEl.classList.add('hidden');
@@ -2569,6 +2584,19 @@
 
     // windmill blades + fireworks + jump logs
     windmill.hub.rotation.z -= dt * 0.7;
+    // the Old Stone Mill: wheel turns with the ford, windows glow after dark, chimney smokes
+    mill.spin.rotation.z -= dt * 0.5;
+    for (const wm of mill.windowMats) wm.opacity = nightFactor * 0.85;
+    const mt = performance.now() * 0.001;
+    for (const s of mill.smoke) {
+      s.p += dt / s.dur; if (s.p >= 1) s.p -= 1;
+      s.m.position.set(mill.x + 2.6 + Math.sin(mt * 0.4 + s.ph) * 0.7 + s.p * 2.2,
+        mill.y + 8.4 + s.p * 7.5,
+        mill.z - 2 + Math.cos(mt * 0.33 + s.ph) * 0.5);
+      s.m.scale.setScalar(0.45 + s.p * 1.8);
+      s.m.material.opacity = Math.sin(s.p * Math.PI) * 0.34;
+    }
+    for (const sp of mill.splashes) sp.m.material.opacity = Math.max(0, Math.sin(mt * sp.sp + sp.ph)) * 0.55;
 
     // ride stats accumulation
     if (state.mode !== 'title') {
@@ -3310,5 +3338,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, forceComet: () => comet.launch() };
 })();
