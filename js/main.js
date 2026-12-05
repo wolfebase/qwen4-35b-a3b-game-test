@@ -2647,10 +2647,15 @@
           if (dd < 2.5) { bestD = dd; best = { kind: 'dandelion', idx: di }; break; }
         }
       }
-      // the riverbank: stones skip where the water runs flat — rider only, nothing else in range
+      // the riverbank: stones skip where the water runs flat — rider only, nothing else in range.
+      // The band hugs the banks (8-14 m off the centerline, low ground only); a wider
+      // band once matched points 30 m from a meander, i.e. on cliff tops, and offered
+      // to skip stones over dry grass.
       if (!wolfMode && !best) {
         const dRiv = Math.abs(active().pos.x - riverCenterX(active().pos.z));
-        if (dRiv > 13 && dRiv < 30) { bestD = dRiv; best = { kind: 'river' }; }
+        if (dRiv > 8 && dRiv < 14 && terrainHeight(active().pos.x, active().pos.z) < WORLD.WATER_LEVEL + 2.5) {
+          bestD = dRiv; best = { kind: 'river' };
+        }
       }
     }
 
@@ -2974,6 +2979,43 @@
   let herdAch = false;
   let fallsAch = false;
   let jumpAch = false;
+
+  // ---------- vistas: stop on a ridge that sees the whole valley and the
+  // camera pulls back cinematic while a card names the view ----------
+  const VISTAS = [
+    { name: 'Windward Cliffs', x: -40, z: -310, r: 12, ach: 'vistaCliffs' },
+    { name: 'The Western Ridge', x: -120, z: 200, r: 12, ach: 'vistaRidge' },
+    { name: 'Gate Ridge', x: -70, z: 250, r: 12, ach: 'vistaGate' }
+  ];
+  const vistaDone = {};
+  const CINE_MODE = CAM_MODES.indexOf('cinematic');
+  let vistaActive = null;
+  let vistaDwell = 0;
+  let vistaPrevMode = null;
+  function updateVistas(dt) {
+    if (state.mode === 'title') return;
+    const pl = active();
+    let inV = null;
+    for (const v of VISTAS) {
+      if (pl.distanceTo(v.x, v.z) < v.r && Math.abs(pl.speed) < 0.8) { inV = v; break; }
+    }
+    if (inV) {
+      if (vistaActive !== inV) { vistaActive = inV; vistaDwell = 0; }
+      vistaDwell += dt;
+      if (vistaDwell > 0.8 && camMode !== CINE_MODE && !photoMode) {
+        vistaPrevMode = camMode;
+        camMode = CINE_MODE;
+      }
+      if (!vistaDone[inV.name] && vistaDwell > 1.2) {
+        vistaDone[inV.name] = true;
+        unlockAch(inV.ach);
+        showChapterCard('VISTA', inV.name);
+      }
+    } else if (vistaActive) {
+      vistaActive = null;
+      if (camMode === CINE_MODE && vistaPrevMode !== null) { camMode = vistaPrevMode; vistaPrevMode = null; }
+    }
+  }
   let bellRungDawn = false;
   let bellRungDusk = false;
   function updateAmbient(dt) {
@@ -3323,6 +3365,7 @@
       showToast('Six heads lift, chew, and lower again. The meadow keeps them.', 4500);
     }
     waterfall.update(dt, t);
+    updateVistas(dt);
     const wfD = Math.hypot(active().pos.x - waterfall.baseX, active().pos.z - waterfall.z);
     audio.waterfallBed(dt, wfD);
     if (!fallsAch && wfD < 14) {
@@ -4007,5 +4050,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, snowRoofMats, puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, snowRoofMats, puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, forceComet: () => comet.launch() };
 })();

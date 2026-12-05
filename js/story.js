@@ -240,7 +240,10 @@ const ACHIEVEMENTS = [
   { id: 'bellring', name: 'The Bell Keeps the Hours', desc: 'Hear the village bell ring itself at first light or last.' },
   { id: 'wildherd', name: 'Shadows in the Meadow', desc: 'Spend a quiet, walking moment among the wild horses without scattering them.' },
   { id: 'waterfall', name: 'The Singing Falls', desc: 'Stand in the mist at the foot of the falls, where the river sings.' },
-  { id: 'soar', name: 'Feather Weight', desc: 'Send your horse over a fallen log with a full leap.' }
+  { id: 'soar', name: 'Feather Weight', desc: 'Send your horse over a fallen log with a full leap.' },
+  { id: 'vistaCliffs', name: 'Where the Wind Keeps Watch', desc: 'Stand still on the Windward Cliffs and let the camera breathe.' },
+  { id: 'vistaRidge', name: 'The Valley, Whole at Once', desc: 'Stop on the Western Ridge and take in all of it.' },
+  { id: 'vistaGate', name: 'Smoke Over Emberstead', desc: 'Pause on Gate Ridge and look back at the village.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
