@@ -2057,6 +2057,25 @@ class GameAudio {
     o2.start(t + 0.05); o2.stop(t + 0.36);
   }
 
+  stonePlop(pitch = 1) {
+    if (!this.enabled || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    // a stone striking water: short descending plop through a lowpass
+    const o = this.ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(700 * pitch, t);
+    o.frequency.exponentialRampToValueAtTime(170 * pitch, t + 0.09);
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 1400;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.085, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+    o.connect(f).connect(g).connect(this.master);
+    o.start(t); o.stop(t + 0.2);
+  }
+
   crowCaw() {
     if (!this.enabled || !this.ctx) return;
     const t = this.ctx.currentTime;
@@ -2880,6 +2899,47 @@ class SkyFlock {
       const flap = Math.sin(t * 7 * u.sp + u.ph);
       bd.wl.rotation.z = flap * 0.55;
       bd.wr.rotation.z = -flap * 0.55;
+    }
+  }
+}
+
+// ---------- Ripples: expanding rings where a stone skips the water ----------
+class RipplePool {
+  constructor(scene, n = 10) {
+    this.items = [];
+    const geo = new THREE.RingGeometry(0.5, 0.72, 26);
+    geo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < n; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xdfefff, transparent: true, opacity: 0,
+        depthWrite: false, side: THREE.DoubleSide
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.visible = false;
+      scene.add(m);
+      this.items.push({ mesh: m, t: 0, dur: 1, max: 4 });
+    }
+    this.cursor = 0;
+  }
+
+  spawn(x, y, z, maxScale = 4, dur = 1) {
+    const it = this.items[this.cursor];
+    this.cursor = (this.cursor + 1) % this.items.length;
+    it.mesh.position.set(x, y, z);
+    it.mesh.scale.setScalar(0.4);
+    it.mesh.material.opacity = 0.7;
+    it.mesh.visible = true;
+    it.t = 0; it.dur = dur; it.max = maxScale;
+  }
+
+  update(dt) {
+    for (const it of this.items) {
+      if (!it.mesh.visible) continue;
+      it.t += dt;
+      const p = it.t / it.dur;
+      if (p >= 1) { it.mesh.visible = false; continue; }
+      it.mesh.scale.setScalar(0.4 + p * it.max);
+      it.mesh.material.opacity = 0.7 * (1 - p) * (1 - p);
     }
   }
 }

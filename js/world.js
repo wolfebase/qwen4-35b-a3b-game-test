@@ -9,6 +9,10 @@ const WORLD = {
 };
 
 // ---------- Terrain height function (shared by mesh + placement) ----------
+// The river's centerline curve through the valley — water, terrain carve, and
+// interactions (stone-skipping) all agree on this one formula.
+function riverCenterX(z) { return -10 + Math.sin(z * 0.01) * 30; }
+
 function terrainHeight(x, z) {
   // rolling hills
   let h = 0;

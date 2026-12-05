@@ -420,6 +420,7 @@
   const butterflies = new Butterflies(scene, 16);
   const mist = new MistField(scene, 34);
   const skyFlock = new SkyFlock(scene);
+  const ripplePool = new RipplePool(scene, 10);
   const tracks = new Tracks(scene, 70);
   buildCliffPines(scene);
 
@@ -2165,6 +2166,8 @@
       showDialogue(MILL_LINES[millLineIdx++ % MILL_LINES.length], 'The Old Stone Mill');
     } else if (t.kind === 'farm') {
       showDialogue(FARM_LINES[farmLineIdx++ % FARM_LINES.length], 'The Old Farmstead');
+    } else if (t.kind === 'river') {
+      throwStone();
     }
   }
 
@@ -2180,6 +2183,86 @@
     "Tacked inside the barn door, a child's chalk drawing: a horse, a barn, and one very tall sun."
   ];
   let farmLineIdx = 0;
+
+  // ---------- stone skipping: flat stones over the river ----------
+  const stoneMesh = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(0.17, 0),
+    new THREE.MeshLambertMaterial({ color: 0x9aa0a8, transparent: true, opacity: 1 })
+  );
+  stoneMesh.scale.set(1, 0.45, 1);
+  stoneMesh.visible = false;
+  scene.add(stoneMesh);
+  const stone = { active: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(), skips: 0, max: 6, phase: 'fly' };
+  let stoneHinted = false;
+
+  function throwStone() {
+    if (stone.active || state.mode === 'title') return;
+    const z = rider.pos.z;
+    const dirX = riverCenterX(z) >= rider.pos.x ? 1 : -1;
+    stone.pos.set(rider.pos.x, Math.min(rider.pos.y + 1.5, WORLD.WATER_LEVEL + 2.2), z);
+    stone.vel.set(dirX * 14, 2.6, 0);
+    stone.skips = 0;
+    stone.max = 5 + Math.floor(Math.random() * 5);
+    stone.phase = 'fly';
+    stone.active = true;
+    stoneMesh.visible = true;
+    stoneMesh.material.opacity = 1;
+    stoneMesh.position.copy(stone.pos);
+    if (!stoneHinted) {
+      stoneHinted = true;
+      showToast('Flat and true — the stone skips. Five skips and the river takes notice.', 4500);
+    }
+  }
+
+  function updateStone(dt) {
+    if (!stone.active) return;
+    stone.vel.y -= 9.8 * dt;
+    stone.pos.addScaledVector(stone.vel, dt);
+    stoneMesh.position.copy(stone.pos);
+    stoneMesh.rotation.x += dt * 7;
+    stoneMesh.rotation.z += dt * 3;
+    const dRiv = Math.abs(stone.pos.x - riverCenterX(stone.pos.z));
+    if (stone.phase === 'fly' && dRiv < 19 && stone.pos.y <= WORLD.WATER_LEVEL + 0.08 && stone.vel.y < 0) {
+      stone.skips++;
+      if (stone.skips > stone.max) {
+        // one skip too many — the stone goes under
+        stone.phase = 'sink';
+        stone.vel.y = -1.4;
+        stone.vel.x *= 0.25;
+        audio.stonePlop(0.55);
+        ripplePool.spawn(stone.pos.x, WORLD.WATER_LEVEL + 0.1, stone.pos.z, 5.5, 1.3);
+        particles.emit(stone.pos.x, WORLD.WATER_LEVEL + 0.3, stone.pos.z, 0, 1.7, 0, new THREE.Color(0xcfe8ff), 0.55, 5);
+      } else {
+        stone.vel.y = Math.max(-stone.vel.y * 0.58, 1.5);
+        stone.vel.x *= 0.88;
+        audio.stonePlop(0.9 + Math.random() * 0.35);
+        ripplePool.spawn(stone.pos.x, WORLD.WATER_LEVEL + 0.1, stone.pos.z, 2.6 + stone.skips * 0.5, 0.95);
+        particles.emit(stone.pos.x, WORLD.WATER_LEVEL + 0.25, stone.pos.z,
+          (Math.random() - 0.5) * 1.6, 1.9, (Math.random() - 0.5) * 1.6, new THREE.Color(0xcfe8ff), 0.45, 4);
+        if (stone.skips >= 5) unlockAch('skipper');
+      }
+    }
+    if (stone.phase === 'sink') {
+      stoneMesh.material.opacity -= dt * 2.2;
+      if (stoneMesh.material.opacity <= 0.05 || stone.pos.y < WORLD.WATER_LEVEL - 1.2) {
+        stone.active = false;
+        stoneMesh.visible = false;
+        stoneMesh.material.opacity = 1;
+      }
+      return;
+    }
+    // reached the far bank after a skip, or left the world — retire the stone
+    // (skips >= 1 guard: the opening arc passes briefly through bank soil by design)
+    if (stone.skips >= 1 && dRiv >= 19 && stone.pos.y <= terrainHeight(stone.pos.x, stone.pos.z)) {
+      stone.active = false;
+      stoneMesh.visible = false;
+      return;
+    }
+    if (Math.abs(stone.pos.x) > WORLD.HALF || Math.abs(stone.pos.z) > WORLD.HALF || stone.pos.y < WORLD.WATER_LEVEL - 2) {
+      stone.active = false;
+      stoneMesh.visible = false;
+    }
+  }
 
   const NPC_NAMES = { mara: 'Mara', silas: 'Silas', thomas: 'Old Thomas', robin: 'Robin the Cartographer', trapper: 'Fen the Trapper' };
   function updateInteraction() {
@@ -2234,6 +2317,11 @@
         const drw = active().distanceTo(rowanWaiting.position.x, rowanWaiting.position.z);
         if (drw < 5) { bestD = drw; best = { kind: 'rowan' }; }
       }
+      // the riverbank: stones skip where the water runs flat — rider only, nothing else in range
+      if (!wolfMode && !best) {
+        const dRiv = Math.abs(active().pos.x - riverCenterX(active().pos.z));
+        if (dRiv > 13 && dRiv < 30) { bestD = dRiv; best = { kind: 'river' }; }
+      }
     }
 
     state.interactTarget = best;
@@ -2260,6 +2348,7 @@
         best.kind === 'rowan' ? 'Press E to talk to Rowan' :
         best.kind === 'mill' ? 'Press E to peer into the mill' :
         best.kind === 'farm' ? 'Press E to look around the farmstead' :
+        best.kind === 'river' ? 'Press E to skip stones' :
         'Press E to pay respects';
     } else {
       promptEl.classList.add('hidden');
@@ -2702,6 +2791,8 @@
     butterflies.update(dt, lastDayLight);
     // daytime bird flocks: only in settled weather — the sky empties when storms roll in
     if (weather.type === 'none' && weather.intensity < 0.3) skyFlock.update(dt, lastDayLight);
+    ripplePool.update(dt);
+    updateStone(dt);
     // dawn mist: the valley breathes fog at first light
     const mistFactor = mist.update(dt, dayNight.time);
     if (mistFactor > 0.55 && prevMist <= 0.55 && !mist.notified) {
@@ -3383,5 +3474,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, forceComet: () => comet.launch() };
 })();

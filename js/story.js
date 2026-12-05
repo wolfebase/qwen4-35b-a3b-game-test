@@ -223,7 +223,8 @@ const ACHIEVEMENTS = [
   { id: 'stonemill', name: 'The Mill That Never Sleeps', desc: 'Find the old stone mill by the river ford, its wheel still turning.' },
   { id: 'heronwatcher', name: 'The Unhurried', desc: 'Watch a heron take flight from the river and settle again, unhurried.' },
   { id: 'horseshow', name: 'The Horse in the Sky', desc: 'Spot the constellation that runs above the valley on a clear night.' },
-  { id: 'farmstead', name: 'Bread and Quills', desc: 'Find the old farmstead in the south fields — and the crows that hold the fence line.' }
+  { id: 'farmstead', name: 'Bread and Quills', desc: 'Find the old farmstead in the south fields — and the crows that hold the fence line.' },
+  { id: 'skipper', name: 'Skimstones', desc: 'Skip a stone five times across the river.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

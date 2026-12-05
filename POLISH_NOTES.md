@@ -49,3 +49,15 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 - Resuming a mid-story save replays the chapter's intro dialogue (2 lines) before objectives rather than jumping straight in — deliberate resume mapping (`phase: outro → objective` in the save), minor repetition, left as-is.
 - One-off: in the first audit run the mill dialogue ignored 6 advance-clicks; it closed correctly on the first click-pair in three later reproductions across two page loads with a clean console. Likely a test-harness transient, not reproducible in-game — watch item only.
 - Spring hollow floor sits below the waterline with no water mesh except the small pool — intentional (dry bowl with a glowing pool), no action needed.
+
+## 2026-12-05 stone-skipping tick
+- Added: river stone-skipping (E on the bank, 13-30m from the river centerline),
+  ripples + splash particles + plop audio, 'Skimstones' achievement (52 total).
+- Verified headless: 6-9 skips per throw inside the 38m water band, sink + fade,
+  re-throw mid-flight ignored, wolf form gated out of the prompt, prompt returns
+  for the rider, achievement persists.
+- Watch item (non-reproducing): during one long test session the fishing minigame
+  panel appeared once in strike phase at the river bank (~275m from the spring).
+  Two fresh reproductions (teleport to bank, single E, 6s MutationObserver watch)
+  never opened it. Likely contaminated state from the long session; if it recurs,
+  instrument startFishing callers with a stack trace.
