@@ -618,6 +618,7 @@
   const puddles = new Puddles(scene);
   const canopyDrips = new CanopyDrips(scene, trees.swayList, ripplePool);
   const moonPath = new RiverMoon(scene);
+  const glow = new RiverGlow(scene);
   // riding through a puddle kicks it up: ring, droplets, plop — one splash per
   // puddle every couple of seconds so a slow crossing doesn't machine-gun
   function updatePuddleSplash(dt) {
@@ -3210,6 +3211,11 @@
         showToast('The full moon lays a silver road on the river and the water carries it downstream. You ride beside it, unhurried.', 4500);
       }
     }
+    glow.update(dt, active().pos, dn.nightFactor);
+    if (glow.stirred && !achUnlocked.has('bluefire')) {
+      unlockAch('bluefire');
+      showToast('Blue fire wakes under the hooves and trails a minute behind in the dark water — the river, lit from within.', 4500);
+    }
     dew.update(dt, dayNight.time, active().pos);
     cat.update(dt, active().pos, t);
     festoon.update(dt, nightFactor, t);
@@ -3846,5 +3852,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, snowRoofMats, puddles, canopyDrips, shafts, moonPath, lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, snowRoofMats, puddles, canopyDrips, shafts, moonPath, glow, lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, forceComet: () => comet.launch() };
 })();

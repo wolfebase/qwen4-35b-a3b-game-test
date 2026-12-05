@@ -3996,3 +3996,99 @@ class RiverMoon {
     this.coreMat.opacity = this.level * (0.10 + 0.03 * Math.sin(this.tt * 1.3));
   }
 }
+
+// ---------- River Glow: blue fire in the night river — ambient motes and a glowing wake ----------
+class RiverGlow {
+  constructor(scene, count = 120) {
+    this.count = count;
+    this.pos = new Float32Array(count * 3);
+    this.col = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) this.pos[i * 3 + 1] = -9999;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
+    this.geo = geo;
+    this.mat = new THREE.PointsMaterial({
+      size: 0.7, vertexColors: true, transparent: true,
+      alphaMap: makeShadowTexture(), blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    this.points = new THREE.Points(geo, this.mat);
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+    scene.add(this.points);
+    this.d = [];
+    for (let i = 0; i < count; i++) this.d.push({ alive: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, life: 0, max: 1, ph: 0 });
+    this.acc = 0;
+    this.prev = new THREE.Vector2(1e9, 1e9);
+    this.speed = 0;
+    this.inWater = false;
+    this.stirred = false;
+    this.tt = 0;
+  }
+  spawn(x, z, burst) {
+    for (let i = 0; i < this.count; i++) {
+      const d = this.d[i];
+      if (d.alive) continue;
+      d.alive = true;
+      d.x = x; d.z = z;
+      d.y = WORLD.WATER_LEVEL + 0.06 + Math.random() * 0.1;
+      if (burst) {
+        const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 1.4;
+        d.vx = Math.cos(a) * sp; d.vz = Math.sin(a) * sp;
+        d.max = d.life = 1.0 + Math.random() * 0.7;
+      } else {
+        d.vx = (Math.random() - 0.5) * 0.25; d.vz = 0.15 + Math.random() * 0.3;
+        d.max = d.life = 2.2 + Math.random() * 2.2;
+      }
+      d.ph = Math.random() * Math.PI * 2;
+      return;
+    }
+  }
+  update(dt, rider, nightFactor) {
+    this.tt += dt;
+    const night = nightFactor > 0.45;
+    const dx = rider.x - this.prev.x, dz = rider.z - this.prev.y;
+    this.speed = this.prev.x > 1e8 ? 0 : Math.min(30, Math.sqrt(dx * dx + dz * dz) / Math.max(dt, 1e-3));
+    this.prev.set(rider.x, rider.z);
+    this.inWater = night && rider.y < WORLD.WATER_LEVEL + 0.5 &&
+      Math.abs(rider.x - riverCenterX(rider.z)) < 45;
+    // ambient motes drift on the water near a rider by the river at night
+    if (night && Math.abs(rider.x - riverCenterX(rider.z)) < 34) {
+      this.acc += dt * 7;
+      while (this.acc >= 1) {
+        this.acc -= 1;
+        const z = rider.z + (Math.random() - 0.5) * 40;
+        this.spawn(riverCenterX(z) + (Math.random() - 0.5) * 12, z, false);
+      }
+    }
+    // the wake: riding through the water stirs the blue fire
+    if (this.inWater && this.speed > 2) {
+      this.stirred = true;
+      const n = this.speed > 8 ? 3 : 1;
+      for (let k = 0; k < n; k++) {
+        this.spawn(rider.x + (Math.random() - 0.5) * 2.4, rider.z + (Math.random() - 0.5) * 2.4, true);
+      }
+    }
+    let anyAlive = false;
+    for (let i = 0; i < this.count; i++) {
+      const d = this.d[i];
+      if (!d.alive) continue;
+      d.life -= dt;
+      if (d.life <= 0) { d.alive = false; this.pos[i * 3 + 1] = -9999; this.col[i * 3] = this.col[i * 3 + 1] = this.col[i * 3 + 2] = 0; continue; }
+      anyAlive = true;
+      d.x += d.vx * dt; d.z += d.vz * dt;
+      d.vx *= 1 - Math.min(1, dt * 1.5); d.vz *= 1 - Math.min(1, dt * 1.5);
+      const f = d.life / d.max;
+      const tw = 0.75 + 0.25 * Math.sin(this.tt * 6 + d.ph);
+      const a = f * tw * (night ? 1 : 0);
+      this.pos[i * 3] = d.x;
+      this.pos[i * 3 + 1] = d.y + Math.sin(this.tt * 2 + d.ph) * 0.04;
+      this.pos[i * 3 + 2] = d.z;
+      this.col[i * 3] = 0.12 * a; this.col[i * 3 + 1] = 0.95 * a; this.col[i * 3 + 2] = 0.8 * a;
+    }
+    this.geo.attributes.position.needsUpdate = true;
+    this.geo.attributes.color.needsUpdate = true;
+    this.points.visible = anyAlive || this.inWater;
+  }
+}

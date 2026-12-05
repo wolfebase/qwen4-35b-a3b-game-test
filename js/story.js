@@ -229,7 +229,8 @@ const ACHIEVEMENTS = [
   { id: 'catfriend', name: 'A Small Warmth', desc: 'Pet the village cat. It pretends not to mind.' },
   { id: 'otterwatch', name: "The River's Ghost", desc: 'Be close when an otter surfaces a bend ahead.' },
   { id: 'shaftwood', name: 'The Wood Lets Light In', desc: 'Ride under the light shafts of the Wolfwood at dawn or dusk.' },
-  { id: 'moonriver', name: 'The Silver Road', desc: 'Ride beside the river when the full moon lays its road on the water.' }
+  { id: 'moonriver', name: 'The Silver Road', desc: 'Ride beside the river when the full moon lays its road on the water.' },
+  { id: 'bluefire', name: 'Blue Fire in the Water', desc: 'Stir the night river and let the blue fire follow your wake.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
