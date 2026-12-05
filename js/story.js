@@ -213,7 +213,8 @@ const ACHIEVEMENTS = [
   { id: 'skymirror', name: 'The Pond Holds the Stars', desc: 'Find the Sky Mirror — an ancient font deep in the Wolfwood.' },
   { id: 'starfallen', name: 'What the Sky Left', desc: 'Find the Fallen Star burning in the high moor.' },
   { id: 'murmuration', name: 'The Evening Murmur', desc: 'Witness starlings wheeling in a living storm above the valley at dusk.' },
-  { id: 'wispfinder', name: 'Led by Moonfire', desc: "Follow a will-o'-the-wisp through three leaps to its hidden hoard." }
+  { id: 'wispfinder', name: 'Led by Moonfire', desc: "Follow a will-o'-the-wisp through three leaps to its hidden hoard." },
+  { id: 'eldest', name: 'Older Than Roads', desc: 'Find the Eldest Tree keeping its light in the deep Wolfwood.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

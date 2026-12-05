@@ -2043,3 +2043,81 @@ function buildFallenStar(scene, x, z) {
   scene.add(group);
   return { group, x, z, y: h, meteorite, meteMat, veinMat, light, discovered: false, shardTaken: false };
 }
+
+// ---------- The Eldest Tree: a giant that has kept a light in the Wolfwood for a thousand years ----------
+function buildEldestTree(scene, x, z) {
+  const h = terrainHeight(x, z);
+  const group = new THREE.Group();
+  group.position.set(x, h, z);
+  const barkMat = new THREE.MeshLambertMaterial({ color: 0x4a3626 });
+  const leafMat = new THREE.MeshLambertMaterial({ color: 0x2e4a2a });
+  const leafMat2 = new THREE.MeshLambertMaterial({ color: 0x3a5a32 });
+
+  // trunk, tapering and leaning a barely-perceptible amount
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 3.8, 34, 10), barkMat);
+  trunk.position.y = 17;
+  trunk.rotation.z = 0.04;
+  group.add(trunk);
+
+  // buttress roots flaring out of the ground
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + 0.3;
+    const root = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 1.15, 5.5, 6), barkMat);
+    root.position.set(Math.cos(a) * 2.9, 1.5, Math.sin(a) * 2.9);
+    root.rotation.z = Math.cos(a) * 0.55;
+    root.rotation.x = -Math.sin(a) * 0.55;
+    group.add(root);
+  }
+
+  // branches climbing out of the upper trunk
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 1.1;
+    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.75, 11, 6), barkMat);
+    br.position.set(Math.cos(a) * 3.2, 31, Math.sin(a) * 3.2);
+    br.rotation.z = Math.cos(a) * 0.85;
+    br.rotation.x = -Math.sin(a) * 0.85;
+    group.add(br);
+  }
+
+  // canopy: overlapping leaf clusters — a roof some 26 m across
+  const blobs = [
+    [0, 38, 0, 9.5], [5.5, 35, 3, 7], [-5, 36, -4, 7.5], [3, 41, -5.5, 6.5],
+    [-4.5, 40, 5, 6], [7, 39, -2, 5.5], [-7, 34, 2.5, 5.5], [0, 44, 2, 5]
+  ];
+  blobs.forEach((b, i) => {
+    const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(b[3], 1), i % 2 ? leafMat : leafMat2);
+    leaf.position.set(b[0], b[1], b[2]);
+    leaf.scale.y = 0.72;
+    group.add(leaf);
+  });
+
+  // the hollow: a dark doorway in the trunk, with an ember-light kept inside after dark
+  const hollow = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 8), new THREE.MeshBasicMaterial({ color: 0x140d06 }));
+  hollow.scale.set(0.55, 1, 0.8);
+  hollow.position.set(2.55, 9, 1.1);
+  group.add(hollow);
+  const emberMat = new THREE.MeshBasicMaterial({ color: 0xffb050, transparent: true, opacity: 0 });
+  const ember = new THREE.Mesh(new THREE.SphereGeometry(0.85, 8, 6), emberMat);
+  ember.position.set(2.85, 9, 1.1);
+  group.add(ember);
+  const light = new THREE.PointLight(0xffb060, 0, 30);
+  light.position.set(3.6, 9.5, 1.1);
+  group.add(light);
+
+  // fireflies that gather around the tree after dark
+  const N = 44;
+  const fpos = new Float32Array(N * 3);
+  const seeds = [];
+  for (let i = 0; i < N; i++) {
+    seeds.push({ a: Math.random() * Math.PI * 2, r: 4 + Math.random() * 12, y: 2 + Math.random() * 34, sp: 0.15 + Math.random() * 0.35, ph: Math.random() * 6.28 });
+  }
+  const fgeo = new THREE.BufferGeometry();
+  fgeo.setAttribute('position', new THREE.BufferAttribute(fpos, 3));
+  const swarmMat = new THREE.PointsMaterial({ color: 0xd8ff8a, size: 0.34, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const swarm = new THREE.Points(fgeo, swarmMat);
+  swarm.frustumCulled = false;
+  group.add(swarm);
+
+  scene.add(group);
+  return { group, x, z, y: h, light, emberMat, swarm, swarmMat, swarmSeeds: seeds, swarmPos: fpos, discovered: false };
+}

@@ -650,6 +650,7 @@
   const lanternFest = buildLanternFestival(scene);
   const skyMirror = buildSkyMirror(scene, -240, -10);
   const fallenStar = buildFallenStar(scene, -160, -250);
+  const eldest = buildEldestTree(scene, -215, 150);
   const audio = new GameAudio();
 
   // ---------- achievements ----------
@@ -727,7 +728,8 @@
     { name: "The Wanderer's Camp", x: camp.x, z: camp.z, r: 18 },
     { name: 'The Wayshrine', x: shrine.x, z: shrine.z, r: 16 },
     { name: 'The Sky Mirror', x: skyMirror.x, z: skyMirror.z, r: 16 },
-    { name: 'The Fallen Star', x: fallenStar.x, z: fallenStar.z, r: 16 }
+    { name: 'The Fallen Star', x: fallenStar.x, z: fallenStar.z, r: 16 },
+    { name: 'The Eldest Tree', x: eldest.x, z: eldest.z, r: 24 }
   ];
   const discovered = new Set();
   let discoveryTimer = null;
@@ -749,6 +751,7 @@
         if (lm.name === 'The Wayshrine') discoverShrine();
         if (lm.name === 'The Sky Mirror') discoverSkyMirror();
         if (lm.name === 'The Fallen Star') discoverFallenStar();
+        if (lm.name === 'The Eldest Tree') discoverEldest();
       }
     }
   }
@@ -1665,6 +1668,27 @@
     }
   }
 
+  // ---------- The Eldest Tree: the wood's oldest resident keeps a light ----------
+  function discoverEldest() {
+    if (eldest.discovered) return;
+    eldest.discovered = true;
+    audio.chime();
+    showToast("The Eldest Tree — older than the road, older than the valley's name. (E — rest beneath it)", 6000);
+    unlockAch('eldest');
+  }
+
+  function eldestRest() {
+    stamina = STAMINA_MAX;
+    exhausted = false;
+    audio.chime();
+    particles.burst(new THREE.Vector3(eldest.x, eldest.y + 2, eldest.z), new THREE.Color(0xd8ff8a), 22, 3.5, 1.4, 1.2);
+    showDialogue([
+      "You settle against the root-flare, where the bark is worn smooth by a hundred years of riders who came before you.",
+      "Inside the hollow, the tree's ember-light hums — no moth, no bee, no flame you can name. The Eldest Tree has kept it since before the road had a name, and tonight it keeps it for you.",
+      "Your legs stop aching. The canopy ticks overhead, something like a slow heart."
+    ], 'Beneath the Eldest Tree');
+  }
+
   // ---------- Fen the Trapper: the pelt economy ----------
   const PELT_PRICE = 12;   // coin per pelt
   const SHARD_PRICE = 25;  // star-iron pays double what a pelt does
@@ -1814,6 +1838,8 @@
       skyMirrorLean();
     } else if (t.kind === 'fallenstar') {
       fallenStarTouch();
+    } else if (t.kind === 'eldest') {
+      eldestRest();
     } else if (t.kind === 'bell') {
       bellTower.ringT = 3;
       audio.bell();
@@ -1863,6 +1889,8 @@
       if (dsm < 7) { bestD = dsm; best = { kind: 'skymirror' }; }
       const dfs = active().distanceTo(fallenStar.x, fallenStar.z);
       if (dfs < 8) { bestD = dfs; best = { kind: 'fallenstar' }; }
+      const det = active().distanceTo(eldest.x, eldest.z);
+      if (det < 10) { bestD = det; best = { kind: 'eldest' }; }
     }
 
     state.interactTarget = best;
@@ -1883,6 +1911,7 @@
         best.kind === 'lantern' ? 'Press E to release a lantern into the night sky' :
         best.kind === 'skymirror' ? 'Press E to lean over the sky-mirror' :
         best.kind === 'fallenstar' ? 'Press E to touch the fallen star' :
+        best.kind === 'eldest' ? 'Press E to rest beneath the Eldest Tree' :
         'Press E to pay respects';
     } else {
       promptEl.classList.add('hidden');
@@ -2448,6 +2477,25 @@
           fallenStar.x + (Math.random() - 0.5) * 2.4, fallenStar.y + 0.8, fallenStar.z + (Math.random() - 0.5) * 2.4,
           (Math.random() - 0.5) * 0.4, 0.8 + Math.random() * 1.2, (Math.random() - 0.5) * 0.4,
           new THREE.Color(0xff8a40), 1.2 + Math.random(), -0.6);
+      }
+    }
+    // ----- the Eldest Tree: ember-light in the hollow, fireflies gathering after dark -----
+    {
+      const flick = 0.85 + Math.sin(t * 5.3) * 0.1 + Math.sin(t * 13.7) * 0.05;
+      eldest.light.intensity = nightFactor * 1.7 * flick;
+      eldest.emberMat.opacity = nightFactor * 0.85 * flick;
+      eldest.swarmMat.opacity = Math.min(0.9, Math.max(0, nightFactor - 0.35) * 1.15) * (0.8 + Math.sin(t * 2.3) * 0.2);
+      eldest.swarm.visible = eldest.swarmMat.opacity > 0.02;
+      if (eldest.swarm.visible) {
+        const sp = eldest.swarmPos;
+        for (let i = 0; i < eldest.swarmSeeds.length; i++) {
+          const s = eldest.swarmSeeds[i];
+          s.a += s.sp * dt;
+          sp[i * 3] = Math.cos(s.a) * s.r;
+          sp[i * 3 + 1] = s.y + Math.sin(t * 1.7 + s.ph) * 1.4;
+          sp[i * 3 + 2] = Math.sin(s.a) * s.r;
+        }
+        eldest.swarm.geometry.attributes.position.needsUpdate = true;
       }
     }
     updateLanterns(dt, t);
