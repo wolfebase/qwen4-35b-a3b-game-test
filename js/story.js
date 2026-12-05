@@ -232,7 +232,9 @@ const ACHIEVEMENTS = [
   { id: 'moonriver', name: 'The Silver Road', desc: 'Ride beside the river when the full moon lays its road on the water.' },
   { id: 'bluefire', name: 'Blue Fire in the Water', desc: 'Stir the night river and let the blue fire follow your wake.' },
   { id: 'aurorariver', name: 'The Sky Lies Down in the River', desc: "Watch the aurora's reflection move on the water at night." },
-  { id: 'wellwater', name: 'Down to the Water', desc: 'Draw a bucket from the village well.' }
+  { id: 'wellwater', name: 'Down to the Water', desc: 'Draw a bucket from the village well.' },
+  { id: 'eveningstar', name: 'The Light Goes Before the Sun', desc: 'See the morning star come out at dusk or dawn.' },
+  { id: 'firstcrow', name: 'The Farm Wakes', desc: 'Hear the rooster call the farmstead awake at first light.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

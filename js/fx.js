@@ -2216,6 +2216,34 @@ class GameAudio {
     }
   }
 
+  // rooster: cocky four-note call — two bumps, then the cheer-up
+  roosterCrow() {
+    if (!this.enabled || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const notes = [
+      [0, 620, 700, 0.09],
+      [0.16, 620, 680, 0.08],
+      [0.34, 700, 1050, 0.12],
+      [0.52, 1050, 780, 0.16]
+    ];
+    for (const n of notes) {
+      const o = this.ctx.createOscillator();
+      o.type = 'square';
+      o.frequency.setValueAtTime(n[1], t + n[0]);
+      o.frequency.exponentialRampToValueAtTime(n[2], t + n[0] + n[3] * 0.6);
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 1400;
+      f.Q.value = 2;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t + n[0]);
+      g.gain.exponentialRampToValueAtTime(0.05, t + n[0] + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + n[0] + n[3]);
+      o.connect(f).connect(g).connect(this.master);
+      o.start(t + n[0]); o.stop(t + n[0] + n[3] + 0.05);
+    }
+  }
+
   // cricket: a dry three-pulse chirp, barely there
   cricket() {
     if (!this.enabled) return;
@@ -4444,5 +4472,132 @@ class SpringLilies {
     }
     scene.add(g);
     this.group = g;
+  }
+}
+// ============================================================
+//  MorningStar — Venus: the one star that keeps its own hours
+// ============================================================
+function makeStarTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 2, 64, 64, 26);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.35, 'rgba(255,244,214,0.55)');
+  grad.addColorStop(1, 'rgba(255,244,214,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  // four soft spikes so it reads as a star and not a mote
+  g.strokeStyle = 'rgba(255,248,228,0.5)';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(64, 10); g.lineTo(64, 118);
+  g.moveTo(10, 64); g.lineTo(118, 64);
+  g.stroke();
+  return new THREE.CanvasTexture(c);
+}
+
+class MorningStar {
+  constructor(scene) {
+    this.mat = new THREE.MeshBasicMaterial({
+      map: makeStarTexture(), transparent: true, opacity: 0,
+      depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+    });
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), this.mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    scene.add(this.mesh);
+    this.level = 0;
+    // dawn in the east, dusk in the west — the star keeps its own hours
+    this.dawnDir = new THREE.Vector3(0.62, 0.22, 0.35).normalize();
+    this.duskDir = new THREE.Vector3(-0.66, 0.20, -0.28).normalize();
+  }
+  update(dt, time, weather, cam) {
+    const dawn = Math.exp(-Math.pow((time - 0.265) / 0.045, 2));
+    const dusk = Math.exp(-Math.pow((time - 0.755) / 0.045, 2));
+    const w = Math.max(dawn, dusk);
+    const wet = (weather.type === 'rain' || weather.type === 'snow') ? weather.intensity : 0;
+    const target = w * (1 - Math.min(1, wet));
+    this.level += (target - this.level) * Math.min(1, dt * 1.2);
+    const vis = this.level > 0.02;
+    this.mesh.visible = vis;
+    if (!vis) return;
+    const dir = dawn >= dusk ? this.dawnDir : this.duskDir;
+    this.mesh.position.copy(cam.position).addScaledVector(dir, 760);
+    this.mesh.lookAt(cam.position);
+    this.mat.opacity = this.level * (0.75 + 0.25 * Math.sin(performance.now() * 0.003));
+  }
+}
+
+// ============================================================
+//  Rooster — the farmstead's alarm clock, calls at first light
+// ============================================================
+class Rooster {
+  constructor(scene, x, z) {
+    this.x = x; this.z = z;
+    this.y = terrainHeight(x, z);
+    const g = new THREE.Group();
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x9a5a30 });
+    const tailMat = new THREE.MeshLambertMaterial({ color: 0x2e2418 });
+    const combMat = new THREE.MeshLambertMaterial({ color: 0xc23a2e });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), bodyMat);
+    body.scale.set(1, 0.9, 1.25);
+    body.position.y = 0.34;
+    g.add(body);
+    const neck = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), bodyMat);
+    neck.position.set(0, 0.55, 0.2);
+    g.add(neck);
+    const comb = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.16), combMat);
+    comb.position.set(0, 0.68, 0.2);
+    g.add(comb);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 6),
+      new THREE.MeshLambertMaterial({ color: 0xe0a83a }));
+    beak.rotation.x = Math.PI / 2;
+    beak.position.set(0, 0.55, 0.36);
+    g.add(beak);
+    for (let i = 0; i < 3; i++) {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.1), tailMat);
+      f.position.set(0, 0.5 - i * 0.02, -0.28);
+      f.rotation.x = -0.7 - i * 0.25;
+      g.add(f);
+    }
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 5),
+        new THREE.MeshLambertMaterial({ color: 0xc89030 }));
+      leg.position.set(side * 0.09, 0.12, 0.02);
+      g.add(leg);
+    }
+    g.position.set(x, this.y, z);
+    g.rotation.y = 2.2;
+    scene.add(g);
+    this.group = g;
+    this.head = neck;
+    this.crowT = 0;
+    this.peckT = 1 + Math.random() * 3;
+    this.cried = false;
+  }
+  // dawn window 0.21..0.27: one good call, head thrown back
+  update(dt, time, onCrow) {
+    const dawn = time > 0.21 && time < 0.27;
+    if (dawn && !this.cried) { this.cried = true; this.crowT = 1.4; if (onCrow) onCrow(); }
+    if (!dawn) this.cried = false;
+    if (this.crowT > 0) {
+      this.crowT -= dt;
+      const k = Math.sin((1 - this.crowT / 1.4) * Math.PI);
+      this.head.position.y = 0.55 + 0.16 * k;
+      this.head.position.z = 0.2 - 0.06 * k;
+      this.group.position.y = this.y + 0.12 * k;   // small hop
+    } else {
+      this.head.position.y = 0.55;
+      this.head.position.z = 0.2;
+      this.group.position.y = this.y;
+      // idle peck at the dirt
+      this.peckT -= dt;
+      if (this.peckT <= 0) this.peckT = 2 + Math.random() * 5;
+      if (this.peckT < 0.5) {
+        const p = Math.sin((0.5 - this.peckT) * Math.PI * 2);
+        this.head.position.y = 0.55 - Math.max(0, p) * 0.18;
+      }
+    }
   }
 }
