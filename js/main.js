@@ -633,6 +633,7 @@
   const watchtower = buildWatchtower(scene);
   const hideout = buildHideout(scene);
   const camp = buildWaysideCamp(scene);
+  const shrine = buildWayshrine(scene, -60, 100);
   const audio = new GameAudio();
 
   // ---------- achievements ----------
@@ -707,7 +708,8 @@
     { name: 'The Standing Stones', x: stoneCircle.x, z: stoneCircle.z, r: 28 },
     { name: 'The Drawbridge', x: drawbridge.x, z: drawbridge.z, r: 24 },
     { name: "The Hunter's Hideout", x: hideout.x, z: hideout.z, r: 22 },
-    { name: "The Wanderer's Camp", x: camp.x, z: camp.z, r: 18 }
+    { name: "The Wanderer's Camp", x: camp.x, z: camp.z, r: 18 },
+    { name: 'The Wayshrine', x: shrine.x, z: shrine.z, r: 16 }
   ];
   const discovered = new Set();
   let discoveryTimer = null;
@@ -726,6 +728,7 @@
         saveDiscovered();
         if (lm.name === "The Hunter's Hideout") discoverHideout();
         if (lm.name === "The Wanderer's Camp") discoverCamp();
+        if (lm.name === 'The Wayshrine') discoverShrine();
       }
     }
   }
@@ -1376,6 +1379,62 @@
     unlockAch('wayside');
   }
 
+  // ---------- The Wayshrine: an offering stone that blesses riders ----------
+  let shrineGifted = false;   // the wood gives to a rider in need exactly once
+  try { shrineGifted = localStorage.getItem('longRideHome.shrineGifted') === '1'; } catch (e) {}
+  try {
+    if (localStorage.getItem('longRideHome.shrine') === '1') {
+      shrine.blessed = true;
+      shrine.rune.material.opacity = 0.9;
+      shrine.coinGlow.material.opacity = 0.85;
+      shrine.light.intensity = 0.9;
+    }
+  } catch (e) {}
+
+  function discoverShrine() {
+    if (shrine.blessed) return;
+    shrine.blessed = true;
+    try { localStorage.setItem('longRideHome.shrine', '1'); } catch (e) {}
+    shrine.rune.material.opacity = 0.9;
+    shrine.light.intensity = 0.9;
+    audio.chime();
+    showToast("The Wayshrine — an old stone that has been watching the road for a very long time. (E — leave an offering)", 6000);
+    unlockAch('wayshrine');
+  }
+
+  function shrineOffering() {
+    const carry = stats.money || 0;
+    if (carry >= 5) {
+      stats.money -= 5; saveStats();
+      shrine.coinGlow.material.opacity = 0.85;
+      try { localStorage.setItem('longRideHome.shrine', '1'); } catch (e) {}
+      stamina = STAMINA_MAX;
+      exhausted = false;
+      audio.beaconSwell();
+      particles.burst(new THREE.Vector3(shrine.x, shrine.y + 1.5, shrine.z), new THREE.Color(0xa8c8ff), 26, 4, 1.4, 1.2);
+      showDialogue([
+        "You set five coin in the offering bowl. The cairn does not move — but the air around it does, a slow shimmer like heat over summer stone.",
+        "Warmth comes off the marker stone and into your shoulders, down your arms, into Bramble's legs. The road ahead will feel shorter now."
+      ], 'The Wayshrine — an offering', () => { audio.chime(); });
+    } else if (!shrineGifted) {
+      // the wood provides for a rider in need — exactly once
+      shrineGifted = true;
+      try { localStorage.setItem('longRideHome.shrineGifted', '1'); } catch (e) {}
+      stats.money = (stats.money || 0) + 3; saveStats();
+      shrine.coinGlow.material.opacity = 0.5;
+      audio.chime();
+      showDialogue([
+        "You have nothing to give, and you say so out loud to a pile of stones. It feels absurd. You do it anyway.",
+        "When you turn to leave, the offering bowl holds three new coin, warm to the touch. The wood provides for the rider — this once."
+      ], 'The Wayshrine — the wood provides');
+    } else {
+      showDialogue([
+        "The cairn stands quiet. Its rune holds a steady, faint light — it has already answered you, and it will again if the road turns cruel.",
+        "Ride on. The stone will keep watch."
+      ], 'The Wayshrine');
+    }
+  }
+
   function hideoutVisit() {
     const lines = [];
     // stash everything you carry FIRST, so the dialogue can describe the result honestly
@@ -1578,6 +1637,8 @@
       hideoutVisit();
     } else if (t.kind === 'camp') {
       campRest();
+    } else if (t.kind === 'shrine') {
+      shrineOffering();
     } else if (t.kind === 'bell') {
       bellTower.ringT = 3;
       audio.bell();
@@ -1617,6 +1678,8 @@
       if (dho < 7 && hideout.discovered) { bestD = dho; best = { kind: 'hideout' }; }
       const dca = active().distanceTo(camp.x, camp.z);
       if (dca < 8 && camp.discovered) { bestD = dca; best = { kind: 'camp' }; }
+      const dsh = active().distanceTo(shrine.x, shrine.z);
+      if (dsh < 6) { bestD = dsh; best = { kind: 'shrine' }; }
     }
 
     state.interactTarget = best;
@@ -1633,6 +1696,7 @@
         best.kind === 'fish' ? 'Press E to fish at the Blue Spring' :
         best.kind === 'hideout' ? 'Press E to visit the hideout (stash coin & pelts)' :
         best.kind === 'camp' ? 'Press E to rest by the fire · F — fast travel between camps' :
+        best.kind === 'shrine' ? 'Press E to leave an offering at the wayshrine' :
         'Press E to pay respects';
     } else {
       promptEl.classList.add('hidden');
@@ -2121,6 +2185,12 @@
       const t = performance.now() * 0.001;
       camp.fireLight.intensity = (nightFactor > 0.3 ? 2.6 : 1.4) + Math.sin(t * 8 + 1.7) * 0.4 + Math.sin(t * 21) * 0.25;
       if (camp.discovered) camp.emberMat.emissiveIntensity = 0.7 + Math.sin(t * 6) * 0.25;
+      // the wayshrine: once blessed, its rune breathes and the bowl keeps a faint glow
+      if (shrine.blessed) {
+        shrine.rune.material.opacity = 0.7 + Math.sin(t * 1.4) * 0.25;
+        shrine.light.intensity = 0.8 + Math.sin(t * 2.1) * 0.2;
+        if (shrine.coinGlow.material.opacity > 0) shrine.coinGlow.material.opacity = 0.6 + Math.sin(t * 3) * 0.2;
+      }
     }
     updateGlowShrooms(glowShrooms, dt, nightFactor);
     updateBellTower(bellTower, dt);

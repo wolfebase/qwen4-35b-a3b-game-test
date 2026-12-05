@@ -1807,3 +1807,54 @@ function updateDog(dog, dt, riderPos, nightFactor) {
   }
   g.position.y = terrainHeight(g.position.x, g.position.z);
 }
+
+// ---------- The Wayshrine: a small stone cairn that answers riders who leave offerings ----------
+function buildWayshrine(scene, x, z) {
+  const h = terrainHeight(x, z);
+  const group = new THREE.Group();
+  const stoneMat = new THREE.MeshLambertMaterial({ color: 0x8a857c });
+  const mossMat = new THREE.MeshLambertMaterial({ color: 0x5a6a4a });
+
+  // stacked cairn: five stones, each smaller, slightly rotated like generations placed them
+  const sizes = [1.5, 1.2, 0.95, 0.72, 0.5];
+  let y = 0;
+  for (let i = 0; i < sizes.length; i++) {
+    const s = sizes[i];
+    const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(s * 0.62, 0), i % 2 ? stoneMat : mossMat);
+    stone.scale.set(1, 0.62, 0.9);
+    stone.position.set((Math.random() - 0.5) * 0.15, y + s * 0.3, (Math.random() - 0.5) * 0.15);
+    stone.rotation.y = i * 1.3;
+    group.add(stone);
+    y += s * 0.52;
+  }
+  // offering bowl at the base: a shallow dish for coins
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.35, 0.22, 10),
+    new THREE.MeshLambertMaterial({ color: 0x6a5a48 }));
+  bowl.position.set(1.3, 0.11, 0.6);
+  group.add(bowl);
+  // the coin glow inside (hidden until first offering)
+  const coinGlow = new THREE.Mesh(new THREE.CircleGeometry(0.4, 10),
+    new THREE.MeshBasicMaterial({ color: 0xffd870, transparent: true, opacity: 0, depthWrite: false }));
+  coinGlow.rotation.x = -Math.PI / 2;
+  coinGlow.position.set(1.3, 0.24, 0.6);
+  group.add(coinGlow);
+
+  // a standing marker stone behind the cairn with a carved eye-rune
+  const marker = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.6, 0.4), stoneMat);
+  marker.position.set(0, 1.3, -1.6);
+  marker.rotation.z = 0.06;
+  group.add(marker);
+  const runeMat = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.25 });
+  const rune = new THREE.Mesh(new THREE.CircleGeometry(0.28, 12), runeMat);
+  rune.position.set(0, 1.7, -1.38);
+  group.add(rune);
+
+  // faint shrine light — barely there by day, steady at night once blessed
+  const light = new THREE.PointLight(0xa8c8ff, 0.15, 14);
+  light.position.set(0, 2.2, 0);
+  group.add(light);
+
+  group.position.set(x, h, z);
+  scene.add(group);
+  return { group, x, z, y: h, coinGlow, rune, light, blessed: false, blessedAt: 0 };
+}
