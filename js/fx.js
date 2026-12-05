@@ -5321,4 +5321,53 @@ class Kite {
     }
     attr.needsUpdate = true;
   }
+}// ---------- cairns: three stones for the road, stacked by hand ----------
+// Riders leave a stone at the overlooks; the stack wobbles when you set each
+// one and settles. Three stones makes a small monument.
+class Cairn {
+  constructor(scene, x, z) {
+    this.x = x; this.z = z;
+    this.count = 0;
+    const y = terrainHeight(x, z);
+    this.group = new THREE.Group();
+    this.group.position.set(x, y, z);
+    scene.add(this.group);
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.12, 9),
+      new THREE.MeshLambertMaterial({ color: 0x8a8478 }));
+    base.position.y = 0.06;
+    this.group.add(base);
+
+    const stoneMat = new THREE.MeshLambertMaterial({ color: 0x9a948a });
+    this.slots = [];
+    const radii = [0.42, 0.33, 0.24];
+    for (let i = 0; i < 3; i++) {
+      const s = new THREE.Mesh(new THREE.CylinderGeometry(radii[i], radii[i] * 1.12, 0.11, 8), stoneMat);
+      s.position.y = 0.17 + i * 0.11;
+      s.rotation.y = i * 1.3;
+      s.visible = false;
+      this.group.add(s);
+      this.slots.push({ m: s, w: 0 });
+    }
+  }
+
+  addStone(t) {
+    if (this.count >= 3) return this.count;
+    const slot = this.slots[this.count];
+    slot.m.visible = true;
+    slot.m.rotation.y = this.count * 1.3 + Math.random();
+    slot.m.rotation.z = (Math.random() - 0.5) * 0.2;
+    slot.w = 1;
+    this.count++;
+    return this.count;
+  }
+
+  update(dt) {
+    for (const slot of this.slots) {
+      if (slot.w > 0) {
+        slot.w = Math.max(0, slot.w - dt * 1.6);
+        slot.m.rotation.z += Math.sin(slot.w * 22) * 0.02 * slot.w;
+      }
+    }
+  }
 }

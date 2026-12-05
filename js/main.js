@@ -19,7 +19,7 @@
   // the river wears the sky's colors hour by hour
   const C_WATER_DAY = new THREE.Color(0x2a6f8f), C_WATER_DAWN = new THREE.Color(0xb97f63),
         C_WATER_DUSK = new THREE.Color(0xa06048), C_WATER_NIGHT = new THREE.Color(0x142a3e),
-        C_WATER_STORM = new THREE.Color(0x3e5560), C_WATER_ICE = new THREE.Color(0xbfd8e4), waterTint = new THREE.Color();
+        C_WATER_STORM = new THREE.Color(0x3e5560), C_WATER_ICE = new THREE.Color(0xbfd8e4), C_AUR_WATER = new THREE.Color(0x2f6e62), waterTint = new THREE.Color();
   const skyParts = buildSky(scene);
   const trees = buildTrees(scene);
   buildScatter(scene);
@@ -88,6 +88,8 @@
   const steamingPot = new SteamingPot(scene, -120, -140);
   const kite = new Kite(scene);
   let kiteToasted = false;
+  // cairns at the three landmark overlooks — three stones each, set by hand
+  const cairns = [new Cairn(scene, -40, -306), new Cairn(scene, 26, 40), new Cairn(scene, 100, 194)];
   const blizzard = { active: 0, wait: 150 };   // first whitewind ~2.5 min into winter
   // three herons wading the river shallows: the mill ford, below the bridge, the south bend
   const heronList = [buildHeron(scene, 26, 141), buildHeron(scene, -20, -64), buildHeron(scene, -21, -248)];
@@ -2319,6 +2321,7 @@
     if (t.kind === 'snowman') { buildSnowman(); return; }
     if (t.kind === 'pot') { soakPot(); return; }
     if (t.kind === 'kite') { flyKite(); return; }
+    if (t.kind === 'cairn') { stackCairn(t.idx); return; }
 
     if (t.kind === 'npc') {
       if (t.id === 'robin') unlockAch('oldfriend');
@@ -2646,6 +2649,10 @@
       if (dch < 9) { bestD = dch; best = { kind: 'crystal' }; }
       const dsp = active().distanceTo(steamingPot.x, steamingPot.z);
       if (dsp < 5.5) { bestD = dsp; best = { kind: 'pot' }; }
+      for (let ci = 0; ci < cairns.length; ci++) {
+        const dck = active().distanceTo(cairns[ci].x, cairns[ci].z);
+        if (dck < 4 && dck < bestD) { bestD = dck; best = { kind: 'cairn', idx: ci }; }
+      }
       // the kite: once it is up, folding works anywhere; launching waits for the field
       if (kite.flying && !wolfMode) { bestD = 1; best = { kind: 'kite' }; }
       else if (season !== 'winter' && !wolfMode) {
@@ -2715,6 +2722,7 @@
         best.kind === 'snowman' ? 'Press E to build a snowman' :
         best.kind === 'pot' ? 'Press E to soak in the Steaming Pot' :
         best.kind === 'kite' ? (kite.flying ? 'Press E to fold the kite' : 'Press E to fly the kite') :
+        best.kind === 'cairn' ? (cairns[best.idx].count >= 3 ? 'The cairn stands — three stones for the road.' : 'Press E to set a stone on the cairn') :
         'Press E to pay respects';
     } else {
       promptEl.classList.add('hidden');
@@ -2973,6 +2981,18 @@
 
   // ---------- snowmen: rolled up out of deep winter snow, melted by the thaw ----------
   const snowmen = [];
+  function stackCairn(i) {
+    const c = cairns[i];
+    const was = c.count;
+    const n = c.addStone();
+    if (n === was) return;               // already three stones — the cairn stands
+    audio.chime();
+    particles.burst(new THREE.Vector3(c.x, c.group.position.y + 0.4, c.z), new THREE.Color(0xb8b0a4), 8, 1.4, 0.8, 1);
+    if (n === 1) showToast('You set a stone on the cairn. It holds.');
+    else if (n === 2) showToast('A second stone. The wind leans on it, and it holds.');
+    else { unlockAch('cairn'); showToast('Three stones — a small monument for the road.', 4600); }
+  }
+
   function flyKite() {
     const on = kite.toggle();
     audio.chime();
@@ -3251,6 +3271,9 @@
     if (weather.type === 'rain' || weather.type === 'snow') waterTint.lerp(C_WATER_STORM, weather.intensity * 0.6);
     // deep winter: the river glazes over
     if (seasonSnowMix > 0.25) waterTint.lerp(C_WATER_ICE, Math.min(1, (seasonSnowMix - 0.25) / 0.75) * 0.85);
+    // the night river mirrors the aurora: a faint green sheen over the night tint
+    const aurVis = Math.max(0, nightFactor - 0.45) * 1.8;
+    if (aurVis > 0) waterTint.lerp(C_AUR_WATER, Math.min(0.32, aurVis * 0.28));
     water.waterMat.color.lerp(waterTint, Math.min(1, dt * 0.8));
 
     // lore note pickup + bob
@@ -3951,6 +3974,7 @@
     waterfall.setIce(seasonSnowMix);
     steamingPot.update(dt, nightFactor, seasonSnowMix, t);
     kite.update(dt, rider.pos, rider.speed, t);
+    for (const c of cairns) c.update(dt);
     if (!steamingPot.met) {
       const dPot = Math.hypot(rider.pos.x - steamingPot.x, rider.pos.z - steamingPot.z);
       if (dPot < 16) { steamingPot.met = true; showToast('A breath of warm air rises out of the west hills — steam standing in the cold.'); }
@@ -4395,5 +4419,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, ice: () => rider.ice, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, cairns: () => cairns.map(c => c.count), puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, ice: () => rider.ice, forceComet: () => comet.launch() };
 })();
