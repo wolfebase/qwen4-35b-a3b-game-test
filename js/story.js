@@ -281,7 +281,8 @@ const ACHIEVEMENTS = [
   { id: 'skimmer', name: 'The Skimmer', desc: 'Skip a stone five times across the Blue Spring pool.' },
   { id: 'longroad', name: 'The Long Road', desc: 'Ride fifty kilometres — the valley knows your horse by heart.' },
   { id: 'campchef', name: 'Supper on the Fire', desc: 'Cook a fish from your own catch over the wayside camp fire.' },
-  { id: 'fairyring', name: 'The Fairy Ring', desc: 'Stand in the circle of mushrooms at the heart of the Wolfwood after dark.' }
+  { id: 'fairyring', name: 'The Fairy Ring', desc: 'Stand in the circle of mushrooms at the heart of the Wolfwood after dark.' },
+  { id: 'fullbasket', name: 'The Full Basket', desc: 'Log every catch of the Blue Spring — silver fish, boot, golden trout and moon carp — in your journal.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

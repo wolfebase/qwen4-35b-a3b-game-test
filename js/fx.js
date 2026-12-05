@@ -213,6 +213,19 @@ class DayNight {
     // tilt the dome so the pole sits above the northern horizon, then spin it
     this.starDome = new THREE.Group();
     this.starDome.add(this.stars);
+    // time-lapse trails: two ghost copies of the star field lag behind the dome
+    // while the sky is turned by hand (the stargaze wheel), so bright stars
+    // draw short arcs the way a long exposure would see them
+    this.trails = [0.055, 0.12].map((lag, i) => {
+      const m = new THREE.PointsMaterial({
+        color: 0xcfe0ff, size: 2.2 - i * 0.5, transparent: true, opacity: 0,
+        fog: false, alphaMap: makeShadowTexture(), depthWrite: false
+      });
+      const p = new THREE.Points(starGeo, m);
+      p.visible = false;
+      this.starDome.add(p);
+      return { mesh: p, mat: m, lag, dim: i === 0 ? 1 : 0.55 };
+    });
     this.starDome.rotation.z = 0.6;
     this.spinRate = 0.01;   // ambient wheel; stargaze raises it into a timelapse
 
@@ -450,6 +463,13 @@ class DayNight {
     this.starMat.opacity = this.nightFactor * 0.9;
     this.stars.visible = this.nightFactor > 0.05;
     this.starDome.rotation.y += dt * this.spinRate;
+    // trails only while the wheel is actually turning the sky
+    const trailK = Math.min(1, Math.max(0, (this.spinRate - 0.03) * 6));
+    for (const tr of this.trails) {
+      tr.mat.opacity = this.starMat.opacity * 0.5 * trailK * tr.dim;
+      tr.mesh.rotation.y = -tr.lag;
+      tr.mesh.visible = tr.mat.opacity > 0.01;
+    }
     // the Milky Way only reads in truly dark skies — deep night, past the stars' fade-in
     const mwVis = Math.max(0, (this.nightFactor - 0.55) / 0.45);
     this.milkyMat.opacity = mwVis * 0.95;

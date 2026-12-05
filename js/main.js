@@ -562,10 +562,18 @@
   }
   const FISH_TYPES = [
     { name: 'a silver fish', zone: 0.22, msg: '🐟 A silver fish, caught! It wriggles free — but the spring thanks you.' },
-    { name: 'a old boot', zone: 0.22, msg: '🥾 An old boot. Someone\'s lost walk went well, at least. The spring keeps its secret.' },
+    { name: 'an old boot', zone: 0.22, msg: '🥾 An old boot. Someone\'s lost walk went well, at least. The spring keeps its secret.' },
     { name: 'a golden trout', zone: 0.14, msg: '✨ A golden trout! For one held breath it burns like the spring-water itself — then it\'s gone, and you laugh.' },
     { name: 'a moon carp', zone: 0.12, msg: '🌙 A moon carp, pale as the harvest moon. Mara says seeing one means a good year is coming. It lets you keep looking at it a moment longer than fish usually do.' }
   ];
+  // the spring keeps a tally of what it has given you, in the journal
+  const CATCH_KEY = 'longRideHome.catches.v1';
+  let catches = [0, 0, 0, 0];
+  try {
+    const c = JSON.parse(localStorage.getItem(CATCH_KEY));
+    if (Array.isArray(c)) catches = [c[0] | 0, c[1] | 0, c[2] | 0, c[3] | 0];
+  } catch (e) {}
+  function saveCatches() { try { localStorage.setItem(CATCH_KEY, JSON.stringify(catches)); } catch (e) {} }
   function fishingPress() {
     if (fish.phase !== 'strike') return false;
     const inZone = fish.marker >= fish.zoneStart && fish.marker <= fish.zoneStart + fish.zoneWidth;
@@ -580,6 +588,11 @@
       else pick = FISH_TYPES[0];
       stats.fish++; saveStats();
       unlockAch('angler');
+      const pi = FISH_TYPES.indexOf(pick);
+      if (pi >= 0) {
+        catches[pi]++; saveCatches();
+        if (catches.every(n => n > 0)) unlockAch('fullbasket');
+      }
       if (pick === FISH_TYPES[3]) { stats.moonCarp = (stats.moonCarp || 0) + 1; saveStats(); }
       audio.chime();
       particles.burst(new THREE.Vector3(FISH_SPOT.x, terrainHeight(FISH_SPOT.x, FISH_SPOT.z) + 1.5, FISH_SPOT.z), new THREE.Color(pick === FISH_TYPES[2] ? 0xffd878 : 0x55c8e8), 24, 4, 1.2, 1);
@@ -3349,6 +3362,20 @@
         d.innerHTML = '<div class="nt">— a shape in the sky you have not named —</div>';
       }
       sEl.appendChild(d);
+    }
+    // the spring, logged: every catch it has ever given you, by name and count
+    const fEl = document.getElementById('journal-fish');
+    fEl.innerHTML = '';
+    for (let i = 0; i < FISH_TYPES.length; i++) {
+      const d = document.createElement('div');
+      if (catches[i] > 0) {
+        d.className = 'note';
+        d.innerHTML = '<div class="nt">✦ ' + FISH_TYPES[i].name.charAt(0).toUpperCase() + FISH_TYPES[i].name.slice(1) + ' ×' + catches[i] + '</div>';
+      } else {
+        d.className = 'note locked';
+        d.innerHTML = '<div class="nt">— something the spring has not given you yet —</div>';
+      }
+      fEl.appendChild(d);
     }
     const qEl = document.getElementById('journal-quests');
     if (sq.done) qEl.innerHTML = '<div class="quest-done">✓ ' + SIDEQUEST.title + ' — complete</div>';
