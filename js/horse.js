@@ -42,10 +42,12 @@ function buildHorse(scene) {
   muzzle.position.set(0, 1.08, 1.45);
   neckPivot.add(muzzle);
 
+  const ears = [];
   for (const side of [-1, 1]) {
     const ear = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.3, 5), darkMat);
     ear.position.set(side * 0.18, 1.62, 0.62);
     neckPivot.add(ear);
+    ears.push(ear);
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 6), maneMat);
     eye.position.set(side * 0.26, 1.35, 0.95);
     neckPivot.add(eye);
@@ -163,7 +165,7 @@ function buildHorse(scene) {
   }
 
   scene.add(group);
-  return { group, neckPivot, tailPivot, manePivot, legs, rider, hood, cape, jacketMats, hat, hatTop, scarf };
+  return { group, neckPivot, tailPivot, manePivot, legs, rider, hood, cape, jacketMats, hat, hatTop, scarf, ears };
 }
 
 // ---------- Horse controller ----------
@@ -332,6 +334,20 @@ class HorseController {
       const t = performance.now() * 0.001;
       h.manePivot.rotation.x = -windLift * 0.6 + Math.sin(t * 6) * 0.08 * (0.3 + windLift);
       h.manePivot.rotation.z = Math.sin(t * 4.5) * 0.1 * (0.2 + windLift);
+    }
+
+    // ears flick now and then — a horse that never moves them reads as a toy
+    if (h.ears && h.ears.length === 2) {
+      h.earT = (h.earT || 0) - dt;
+      if (h.earT <= 0 && Math.random() < dt * 0.3) { h.earT = 0.45; h.earPh = Math.random() * 6.28; }
+      if (h.earT > 0) {
+        const w = Math.sin(h.earT * 42 + h.earPh) * 0.3 * (h.earT / 0.45);
+        h.ears[0].rotation.z = w;
+        h.ears[1].rotation.z = -w * 0.8;
+      } else if (h.ears[0].rotation.z !== 0 || h.ears[1].rotation.z !== 0) {
+        h.ears[0].rotation.z = 0;
+        h.ears[1].rotation.z = 0;
+      }
     }
 
     // rider leans slightly into turns / speed

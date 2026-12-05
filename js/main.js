@@ -236,6 +236,21 @@
   // ---------- ride statistics ----------
   const stats = { distance: 0, topSpeed: 0, time: 0, fish: 0, pelts: 0, money: 0 };
   try { Object.assign(stats, JSON.parse(localStorage.getItem('longRideHome.stats') || '{}')); } catch (e) {}
+  // ride milestones: every five kilometres the road says something back.
+  // Seeded from the saved distance so a reload never re-toasts a milestone.
+  const MILE_LINES = {
+    1: 'Five kilometres — the village is a smudge of chimney smoke behind you.',
+    2: 'Ten kilometres — the valley starts knowing your horse by name.',
+    3: 'Fifteen kilometres — your stride has settled into the road’s rhythm.',
+    4: 'Twenty kilometres — you could sleep in the saddle now.',
+    5: 'Twenty-five kilometres — halfway around the old loop.',
+    6: 'Thirty kilometres — the hills feel closer than they measured.',
+    7: 'Thirty-five kilometres — Biscuit has stopped checking back for you.',
+    8: 'Forty kilometres — the road is a habit now.',
+    9: 'Forty-five kilometres — the valley knows the whole story by heart.',
+    10: 'Fifty kilometres — the road remembers every hooffall.'
+  };
+  let lastMile = Math.floor(stats.distance / 5000);
   let statAcc = 0;
   function saveStats() {
     try { localStorage.setItem('longRideHome.stats', JSON.stringify(stats)); } catch (e) {}
@@ -1392,7 +1407,7 @@
       const p = ['proud', 'graze', 'turn'][Number(e.code.slice(-1)) - 1];
       setPhotoPose(photoPose === p ? null : p);
     }
-    if (e.code === 'Escape') { const gal = $('photo-gallery'); if (!gal.classList.contains('hidden')) { gal.classList.add('hidden'); return; } if (!$('credits').classList.contains('hidden')) { hideCredits(); return; } if (photoMode) setPhotoMode(false); closeWorldMap(); }
+    if (e.code === 'Escape') { const gal = $('photo-gallery'); if (!gal.classList.contains('hidden')) { gal.classList.add('hidden'); return; } if (!$('credits').classList.contains('hidden')) { hideCredits(); return; } if (!settingsEl.classList.contains('hidden')) { settingsEl.classList.add('hidden'); return; } if (!$('journal').classList.contains('hidden')) { toggleJournal(); return; } if (!$('stats-panel').classList.contains('hidden')) { toggleStats(); return; } if (photoMode) setPhotoMode(false); closeWorldMap(); }
     if (e.code === 'KeyJ') toggleJournal();
     if (e.code === 'KeyM' && state.mode !== 'title') toggleWorldMap();
     if (e.code === 'KeyT' && state.mode !== 'title') toggleStats();
@@ -3671,7 +3686,18 @@
     refreshStaminaVis();
     setObj('', '');
   });
-  if (loadSave()) $('btn-continue').classList.remove('hidden');
+  const contSave = loadSave();
+  if (contSave) {
+    $('btn-continue').classList.remove('hidden');
+    // the title should remember what the save remembers: which chapter, how
+    // far, how many days — a bare "Continue" makes a player guess
+    const chTitle = contSave.mode === 'freeroam'
+      ? 'Free roam'
+      : ((STORY.chapters[Math.min(contSave.chapter, STORY.chapters.length - 1)] || {}).title || 'The ride');
+    const note = $('continue-note');
+    note.textContent = chTitle + ' · ' + fmtDist(stats.distance) + ' · ' + rideDays + (rideDays === 1 ? ' day' : ' days') + ' on the road';
+    note.classList.remove('hidden');
+  }
 
   // ---------- ambient life ----------
   let prevDayTime = null;
@@ -3836,6 +3862,12 @@
     // ride stats accumulation
     if (state.mode !== 'title') {
       stats.distance += Math.abs(active().speed) * dt;
+      const mile = Math.floor(stats.distance / 5000);
+      if (mile > lastMile) {
+        lastMile = mile;
+        showToast(MILE_LINES[mile] || (mile * 5 + ' km — the road remembers every hooffall.'), 5200, true);
+        if (mile >= 10) unlockAch('longroad');
+      }
       stats.topSpeed = Math.max(stats.topSpeed, Math.abs(active().speed));
       stats.time += dt;
       statAcc += dt;
