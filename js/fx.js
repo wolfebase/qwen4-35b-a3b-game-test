@@ -5751,3 +5751,106 @@ class RiverBeaver {
     }
   }
 }
+
+// ---------- the spring pond, lit: bioluminescence in summer, aurora in winter ----------
+// One point field over the pond with two moods: a soft teal glow on warm nights
+// when the water is alive with light, and the aurora's own colors when it runs.
+class PondShimmer {
+  constructor(scene, count = 220) {
+    this.count = count;
+    this.cx = 220; this.cz = 180;
+    this.y = terrainHeight(220, 180) + 1.0;   // a hair above the water plane, or the depth test eats it
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    this.seeds = [];
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * 9.5;
+      const x = this.cx + Math.cos(a) * r, z = this.cz + Math.sin(a) * r;
+      pos[i * 3] = x; pos[i * 3 + 1] = this.y; pos[i * 3 + 2] = z;
+      this.seeds.push({ ph: Math.random() * Math.PI * 2, sp: 0.6 + Math.random() * 1.4, hue: Math.random() });
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 32;
+    const ctx = cv.getContext('2d');
+    const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, 'rgb(255,255,255)');
+    grad.addColorStop(0.45, 'rgb(110,110,110)');
+    grad.addColorStop(1, 'rgb(0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 32, 32);
+    this.mat = new THREE.PointsMaterial({
+      size: 0.7, map: new THREE.CanvasTexture(cv), vertexColors: true, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    this.points = new THREE.Points(geo, this.mat);
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+    scene.add(this.points);
+    // a soft pool of light under the sparkles, so the pond reads as lit, not dotted
+    const gcv = document.createElement('canvas');
+    gcv.width = gcv.height = 64;
+    const gctx = gcv.getContext('2d');
+    const gg = gctx.createRadialGradient(32, 32, 4, 32, 32, 32);
+    gg.addColorStop(0, 'rgba(255,255,255,0.55)');
+    gg.addColorStop(0.6, 'rgba(255,255,255,0.18)');
+    gg.addColorStop(1, 'rgba(255,255,255,0)');
+    gctx.fillStyle = gg;
+    gctx.fillRect(0, 0, 64, 64);
+    this.glowMat = new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(gcv), transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    });
+    this.glow = new THREE.Mesh(new THREE.CircleGeometry(10.5, 40).rotateX(-Math.PI / 2), this.glowMat);
+    // floats a little above the bowl: the rim slope is higher than the water
+    // plane, and the gradient fades to nothing at the edge so the lift reads
+    // as light hovering over the pond, not a disc stuck in the mud
+    this.glow.position.set(this.cx, this.y + 1.2, this.cz);
+    this.glow.visible = false;
+    scene.add(this.glow);
+    this.geo = geo;
+    this.win = 0;
+    this.toasted = false;
+    this.mood = 'none';
+  }
+
+  update(dt, nightFactor, auroraLevel, season) {
+    // cold seasons hold the aurora on the water; warm seasons glow from within
+    // (chapter III: "the water is cold and glows faintly, like a star dissolved in it")
+    let target = 0;
+    if (nightFactor > 0.4) {
+      if (season === 'winter' || season === 'autumn') {
+        this.mood = 'aurora';
+        target = 0.4 + 0.6 * Math.min(1, auroraLevel * 2);   // full when the sky runs with it
+      } else { this.mood = 'bio'; target = 0.85; }
+    }
+    this.win += (target - this.win) * Math.min(1, dt * 0.8);
+    this.glow.visible = this.win > 0.02;
+    this.glowMat.opacity = this.win * (this.mood === 'aurora' ? 0.22 : 0.3);
+    this.glowMat.color.setHex(this.mood === 'aurora' ? 0x7fe8b0 : 0x35e0b0);
+    if (this.win <= 0.02) { this.points.visible = false; return; }
+    this.points.visible = true;
+    const t = performance.now() * 0.001;
+    const ca = this.geo.attributes.color.array;
+    for (let i = 0; i < this.count; i++) {
+      const s = this.seeds[i];
+      const tw = 0.45 + 0.55 * Math.sin(t * s.sp + s.ph);
+      const c = tw * tw * this.win;
+      if (this.mood === 'aurora') {
+        // green to violet across the pond, the sky's own pair
+        ca[i * 3] = c * (0.35 + s.hue * 0.35);
+        ca[i * 3 + 1] = c * 0.95;
+        ca[i * 3 + 2] = c * (0.55 + s.hue * 0.45);
+      } else {
+        // teal bioluminescence, a breath warmer at the heart of the pond
+        ca[i * 3] = c * 0.35;
+        ca[i * 3 + 1] = c * 1.0;
+        ca[i * 3 + 2] = c * 0.85;
+      }
+    }
+    this.geo.attributes.color.needsUpdate = true;
+  }
+}

@@ -263,6 +263,7 @@ const ACHIEVEMENTS = [
   { id: 'beaver', name: 'The Lodge at the Bend', desc: 'Find the beaver and its lodge of crossed branches working the river bend.' },
   { id: 'doublebow', name: 'The Second Bow', desc: 'Watch the fainter reversed bow rise above the first after a rain.' },
   { id: 'weekroad', name: 'A Week on the Road', desc: 'Ride through seven days in the valley.' },
+  { id: 'pondlight', name: 'The Spring, Lit', desc: 'Watch the spring pond glow at night — alive with light in summer, holding the aurora in winter.' },
   { id: 'stargazer', name: 'Reader of the Stars', desc: 'Raise your eyes and read the constellations over the valley.' },
   { id: 'skyward', name: 'The Sky, Read Aloud', desc: 'Hold your gaze until all five constellations have names.' },
   { id: 'skater', name: 'Mirror of Ice', desc: 'Glide the length of the river on the winter ice.' }
