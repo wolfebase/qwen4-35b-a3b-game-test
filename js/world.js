@@ -8,6 +8,9 @@ const WORLD = {
   WATER_LEVEL: -6
 };
 
+// roof materials the builders register so snowfall can whiten them with the terrain
+const SNOW_ROOF_MATS = [];
+
 // ---------- Terrain height function (shared by mesh + placement) ----------
 // The river's centerline curve through the valley — water, terrain carve, and
 // interactions (stone-skipping) all agree on this one formula.
@@ -283,6 +286,7 @@ function buildVillage(scene) {
   const group = new THREE.Group();
   const wallMat = new THREE.MeshLambertMaterial({ color: 0xd8cbb2 });
   const roofMat = new THREE.MeshLambertMaterial({ color: 0x8a4a3a });
+  SNOW_ROOF_MATS.push(roofMat);
 
   function house(x, z, w, d, rh) {
     const h = terrainHeight(x, z);
@@ -331,6 +335,7 @@ function buildCabin(scene) {
   const group = new THREE.Group();
   const wallMat = new THREE.MeshLambertMaterial({ color: 0x6a5138 });
   const roofMat = new THREE.MeshLambertMaterial({ color: 0x4a3a2a });
+  SNOW_ROOF_MATS.push(roofMat);
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(8, 4.5, 6), wallMat);
   body.position.set(x, h + 2.25, z);
