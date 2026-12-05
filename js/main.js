@@ -59,7 +59,8 @@
     mara: makeNPC(cabin.x + 6, cabin.z + 4, 0x4a5a6a),
     silas: makeNPC(lighthouse.x + 8, lighthouse.z + 12, 0x3a3a44),
     thomas: makeNPC(12, 292, 0x6a5a3a),  // old Thomas, sidequest giver in the village
-    robin: makeNPC(120, 215, 0x7a5a6a)   // Robin the cartographer, survey post in the south meadow
+    robin: makeNPC(120, 215, 0x7a5a6a),  // Robin the cartographer, survey post in the south meadow
+    trapper: makeNPC(-238, 118, 0x4a4038) // Fen the trapper, a hide at the western edge of the Wolfwood
   };
 
   // ---------- deer & meadow ----------
@@ -127,7 +128,7 @@
   })();
 
   // ---------- ride statistics ----------
-  const stats = { distance: 0, topSpeed: 0, time: 0, fish: 0 };
+  const stats = { distance: 0, topSpeed: 0, time: 0, fish: 0, pelts: 0, money: 0 };
   try { Object.assign(stats, JSON.parse(localStorage.getItem('longRideHome.stats') || '{}')); } catch (e) {}
   let statAcc = 0;
   function saveStats() {
@@ -148,7 +149,9 @@
       ['Journal pages', notesFound.size + ' / ' + LORE_NOTES.length],
       ['Achievements', achUnlocked.size + ' / ' + ACHIEVEMENTS.length],
       ['Wishing stones', wishStones.filter(s => s.found).length + ' / ' + wishStones.length],
-      ['Fish caught', stats.fish + (stats.moonCarp ? ' (' + stats.moonCarp + ' moon carp)' : '')]
+      ['Fish caught', stats.fish + (stats.moonCarp ? ' (' + stats.moonCarp + ' moon carp)' : '')],
+      ['Pelts gathered', stats.pelts || 0],
+      ['Coin', (stats.money || 0) + ' ⬡']
     ];
     document.getElementById('stats-list').innerHTML =
       rows.map(r => '<div class="row"><span>' + r[0] + '</span><span class="v">' + r[1] + '</span></div>').join('');
@@ -1074,6 +1077,40 @@
   $('credits-skip').addEventListener('click', hideCredits);
 
   // ---------- interaction (E) ----------
+  // ---------- Fen the Trapper: the pelt economy ----------
+  const PELT_PRICE = 12;   // coin per pelt
+  let trapperSales = 0;
+
+  function trapperTalk() {
+    const pelts = stats.pelts || 0;
+    if (pelts > 0) {
+      const earned = pelts * PELT_PRICE;
+      showDialogue([
+        "Fen weighs a pelt on the old brass scale, nods, and adds it to the pile.",
+        "'" + pelts + (pelts === 1 ? ' pelt' : ' pelts') + " — that's " + earned + " coin. The wolf provides; I provide the market. Fair trade.'",
+        "'Come again when the pack has provided more. And rider — whatever you're being followed by in these woods, move faster than it.'"
+      ], 'Fen the Trapper — sold ' + pelts + (pelts === 1 ? ' pelt' : ' pelts') + ' for ' + earned + ' ⬡', () => {
+        stats.money = (stats.money || 0) + earned;
+        stats.pelts = 0;
+        trapperSales++;
+        saveStats();
+        audio.chime();
+        unlockAch('trapperstrade');
+      });
+    } else if (trapperSales === 0) {
+      showDialogue([
+        "Fen the Trapper sits under a tarpaulin awning, a brass scale and a stack of hides around him.",
+        "'Pelts keep me in tea and lamp oil. Hare, fox, anything the wolf provides — I pay " + PELT_PRICE + " coin apiece.'",
+        "'The wolf? Aye, I seen it with you. Good sign. The wood's been choosing allies again.'"
+      ], 'Fen the Trapper');
+    } else {
+      showDialogue([
+        "Fen: 'No pelts yet? The wolf hunts at dusk best. And rider — keep out of the village's sight after dark. The posse ain't friendly.'",
+        "'Three stars on your head and half the valley rides for you. Hide in the tree cover and they lose the scent.'"
+      ], 'Fen the Trapper');
+    }
+  }
+
   function onInteract() {
     // dialogue advance takes priority
     if (!dialogueEl.classList.contains('hidden')) { advanceDialogue(); return; }
@@ -1109,6 +1146,8 @@
         showDialogue(["Old Thomas: 'Mara in the Wolfwood? She keeps to the trees these days. Give her my love when you ride past.'"]);
         return;
       }
+      // Fen the trapper: buys pelts, sells news of the woods
+      if (t.id === 'trapper') { trapperTalk(); return; }
       const lines = NPC_DIALOGUE[t.id] || ['They nod at you, saying nothing.'];
       if (t.id === 'mara' && sq.active && sq.step === 0) {
         showDialogue([
@@ -1171,7 +1210,7 @@
     }
   }
 
-  const NPC_NAMES = { mara: 'Mara', silas: 'Silas', thomas: 'Old Thomas', robin: 'Robin the Cartographer' };
+  const NPC_NAMES = { mara: 'Mara', silas: 'Silas', thomas: 'Old Thomas', robin: 'Robin the Cartographer', trapper: 'Fen the Trapper' };
   function updateInteraction() {
     state.interactTarget = null;
     let best = null, bestD = 7;

@@ -198,7 +198,8 @@ const ACHIEVEMENTS = [
   { id: 'wintertrail',   name: 'Winter Trail',      desc: 'Leave a trail of hoofprints across fresh snow.' },
   { id: 'oldfriend',     name: 'A Friend in the Field', desc: 'Find Robin the cartographer at her survey post.' },
   { id: 'wolfbrother',   name: 'Wolf Brother',          desc: 'Become the grey wolf. (V)' },
-  { id: 'packhunting',   name: 'The Pack Hunts',        desc: 'Take three hares in a single night.' }
+  { id: 'packhunting',   name: 'The Pack Hunts',        desc: 'Take three hares in a single night.' },
+  { id: 'trapperstrade', name: "The Trapper's Trade",   desc: 'Sell your first pelts to Fen at the Wolfwood edge.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
