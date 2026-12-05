@@ -3812,3 +3812,68 @@ class CanopyDrips {
     }
   }
 }
+
+// ---------- Light Shafts: god rays through the Wolfwood canopy at dawn and dusk ----------
+class LightShafts {
+  constructor(scene, cx, cz, count = 6) {
+    this.cx = cx; this.cz = cz;
+    this.level = 0;
+    this.tt = 0;
+    // Opaque grayscale gradient: soft at the sides, faded at both ends (alphaMap-safe)
+    const cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 256;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 64, 256);
+    let g = ctx.createLinearGradient(0, 0, 64, 0);
+    g.addColorStop(0, '#000000'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, '#000000');
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 256);
+    g = ctx.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, '#000000'); g.addColorStop(0.28, '#ffffff');
+    g.addColorStop(0.72, '#ffffff'); g.addColorStop(1, '#000000');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 256);
+    ctx.globalCompositeOperation = 'source-over';
+    const tex = new THREE.CanvasTexture(cv);
+    this.mat = new THREE.MeshBasicMaterial({
+      color: 0xffe6b0, alphaMap: tex, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+    });
+    this.group = new THREE.Group();
+    this.shafts = [];
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.8;
+      const r = 12 + Math.random() * 42;
+      const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+      const w = 6 + Math.random() * 5;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 32), this.mat.clone());
+      m.position.set(x, terrainHeight(x, z) + 13, z);
+      m.rotation.y = Math.random() * Math.PI;
+      m.rotation.z = 0.38 + Math.random() * 0.2;
+      m.renderOrder = 5;
+      this.group.add(m);
+      this.shafts.push({ m, ph: Math.random() * Math.PI * 2, base: 0.5 + Math.random() * 0.28 });
+    }
+    this.group.visible = false;
+    scene.add(this.group);
+  }
+  update(dt, time, dayLight, weatherType, rider) {
+    this.tt += dt;
+    const wrap = (a, b) => { const d = Math.abs(a - b); return Math.min(d, 1 - d); };
+    const dawn = Math.exp(-Math.pow(wrap(time, 0.28) / 0.055, 2));
+    const dusk = 0.62 * Math.exp(-Math.pow(wrap(time, 0.745) / 0.05, 2));
+    const wet = (weatherType === 'rain' || weatherType === 'snow') ? 0 : 1;
+    const dx = rider.x - this.cx, dz = rider.z - this.cz;
+    const near = (dx * dx + dz * dz) < 130 * 130 ? 1 : 0;
+    const target = Math.max(dawn, dusk) * Math.min(1, dayLight * 2.2) * wet * near;
+    this.level += (target - this.level) * Math.min(1, dt * 1.5);
+    const show = this.level > 0.02;
+    this.group.visible = show;
+    if (!show) return;
+    for (const s of this.shafts) {
+      s.m.material.opacity = this.level * s.base * (0.72 + 0.28 * Math.sin(this.tt * 0.6 + s.ph));
+    }
+  }
+}

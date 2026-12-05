@@ -227,7 +227,8 @@ const ACHIEVEMENTS = [
   { id: 'skipper', name: 'Skimstones', desc: 'Skip a stone five times across the river.' },
   { id: 'ringer', name: 'High Gear', desc: 'Ring a horseshoe on the stake at the village green.' },
   { id: 'catfriend', name: 'A Small Warmth', desc: 'Pet the village cat. It pretends not to mind.' },
-  { id: 'otterwatch', name: "The River's Ghost", desc: 'Be close when an otter surfaces a bend ahead.' }
+  { id: 'otterwatch', name: "The River's Ghost", desc: 'Be close when an otter surfaces a bend ahead.' },
+  { id: 'shaftwood', name: 'The Wood Lets Light In', desc: 'Ride under the light shafts of the Wolfwood at dawn or dusk.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
