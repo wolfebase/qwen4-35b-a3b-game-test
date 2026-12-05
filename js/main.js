@@ -1454,6 +1454,7 @@
   const PEAK_ROCK = new THREE.Color(0x5a6472), PEAK_SNOW = new THREE.Color(0xeef2f8);
   const _peakHaze = new THREE.Color();
   const audio = new GameAudio();
+  const frogChorus = new FrogChorus(scene, POND, ripplePool, audio, () => unlockAch('springchorus'));
   const music = new AmbientMusic(audio);
 
   // ---------- achievements ----------
@@ -3627,15 +3628,22 @@
     }
     mmCtx.stroke();
     // landmarks
+    const mmLabels = [];
     for (const lm of LANDMARKS) {
       const px = cx + lm.x * MM_SCALE, py = cy + lm.z * MM_SCALE;
       mmCtx.fillStyle = discovered.has(lm.name) ? '#e8b04a' : 'rgba(232,176,74,0.35)';
       mmCtx.beginPath(); mmCtx.arc(px, py, 2.5, 0, Math.PI * 2); mmCtx.fill();
-      // a discovered place is worth naming: small type beside its dot
+      // a discovered place is worth naming: small type beside its dot,
+      // skipped when a nearer label already owns that strip of the disc
       if (discovered.has(lm.name)) {
-        mmCtx.fillStyle = 'rgba(240,232,216,0.75)';
         mmCtx.font = '7px sans-serif';
-        mmCtx.fillText(lm.name, px + 4, py + 2.5);
+        const tw = mmCtx.measureText(lm.name).width;
+        const clash = mmLabels.some(b => Math.abs(b.y - py) < 9 && px + 4 < b.x1 && b.x0 < px + 4 + tw);
+        if (!clash) {
+          mmLabels.push({ y: py, x0: px + 4, x1: px + 4 + tw });
+          mmCtx.fillStyle = 'rgba(240,232,216,0.75)';
+          mmCtx.fillText(lm.name, px + 4, py + 2.5);
+        }
       }
     }
     // wishing stones (tiny gold dots once found)
@@ -4697,6 +4705,7 @@
     {
       music.update(dt, nightFactor);
       if (nightFactor > 0.6 && weather.type !== 'rain' && Math.random() < dt * 0.12) audio.cricket();
+      frogChorus.update(dt, nightFactor, season, rider.pos, rider.speed, weather.type);
       if (prevDayLight < 0.25 && lastDayLight >= 0.25) { audio.birdChirp(); setTimeout(() => audio.birdChirp(), 750); }
       if (lastDayLight > 0.55 && Math.random() < dt * 0.012) audio.birdChirp();
       prevDayLight = lastDayLight;
@@ -5453,7 +5462,7 @@
     buried: () => (buried ? buried.def.id : null),
     dig: () => { digT = 2.4; return true; },
     stone: () => (skipStone ? skipStone.skips : -1),
-    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();

@@ -2487,6 +2487,29 @@ class GameAudio {
     }
   }
 
+  // a frog croak: square blip gliding down with a sawtooth throat rattle
+  croak(vol) {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'square';
+    o.frequency.setValueAtTime(250 + Math.random() * 70, t);
+    o.frequency.exponentialRampToValueAtTime(150 + Math.random() * 30, t + 0.1);
+    const o2 = this.ctx.createOscillator();
+    o2.type = 'sawtooth';
+    o2.frequency.setValueAtTime(520, t);
+    o2.frequency.exponentialRampToValueAtTime(300, t + 0.1);
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass'; f.frequency.value = 330; f.Q.value = 2.2;
+    const g = this.ctx.createGain();
+    const v = 0.055 * Math.min(1.2, vol || 1);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(v, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(f); o2.connect(f); f.connect(g); g.connect(this.master);
+    o.start(t); o2.start(t); o.stop(t + 0.18); o2.stop(t + 0.18);
+  }
+
   // dawn bird: two or three bright rising chirps
   birdChirp() {
     if (!this.enabled) return;
@@ -6032,6 +6055,152 @@ class CloudSea {
     for (const s of this.sprites) {
       s.position.x += drift;
       if (s.position.x > 460) s.position.x = -460;
+    }
+  }
+}
+
+// ---------- The Spring Chorus: the Blue Spring's night shift ----------
+// Five frogs own the spring after dark: they breathe on the shore ring,
+// inflate their throats when they croak, and sometimes plop into the pool
+// for a ripple. When the rider stops quiet nearby the whole chorus swells
+// and answers; listen to that for 25 s and the spring signs your journal.
+class FrogChorus {
+  constructor(scene, pond, ripplePool, audio, onListen) {
+    this.pond = pond;
+    this.ripple = ripplePool || null;
+    this.audio = audio || null;
+    this.onListen = onListen || null;
+    this.swell = 0;
+    this.listenT = 0;
+    this.chorusT = 1.5;
+    this.listened = false;
+    this.active = false;
+    this.group = new THREE.Group();
+    this.group.visible = false;
+    scene.add(this.group);
+    this.eyeMat = new THREE.MeshBasicMaterial({ color: 0xd9f2a6, transparent: true, opacity: 0 });
+    const bodyGeo = new THREE.SphereGeometry(0.075, 10, 8);
+    const eyeGeo = new THREE.SphereGeometry(0.02, 6, 6);
+    const mats = [0x4a6b3a, 0x5d7a45, 0x3f5c33].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
+    this.frogs = [];
+    for (let i = 0; i < 5; i++) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(bodyGeo, mats[i % 3]);
+      body.scale.set(1, 0.82, 1.25);
+      g.add(body);
+      const e1 = new THREE.Mesh(eyeGeo, this.eyeMat); e1.position.set(-0.034, 0.056, 0.06);
+      const e2 = new THREE.Mesh(eyeGeo, this.eyeMat); e2.position.set(0.034, 0.056, 0.06);
+      g.add(e1); g.add(e2);
+      const f = { g, body, ph: Math.random() * 6.28, state: 'sit', t: Math.random() * 4, next: 1.5 + Math.random() * 5, jumpT: 0, jumpDur: 0.6, croakT: 9, from: null, to: null };
+      this.settle(f);
+      this.group.add(g);
+      this.frogs.push(f);
+    }
+  }
+
+  groundY(x, z) { return terrainHeight(x, z) + 0.04; }
+
+  shorePoint() {
+    const a = Math.random() * Math.PI * 2, r = 2.3 + Math.random() * 1.3;
+    return { x: this.pond.x + Math.cos(a) * r, z: this.pond.z + Math.sin(a) * r };
+  }
+
+  settle(f) {
+    const s = this.shorePoint();
+    f.state = 'sit'; f.t = 0; f.next = 1.5 + Math.random() * 5;
+    f.g.position.set(s.x, this.groundY(s.x, s.z), s.z);
+    f.g.rotation.y = Math.atan2(this.pond.x - s.x, this.pond.z - s.z) + (Math.random() - 0.5) * 0.9;
+    f.body.scale.set(1, 0.82, 1.25);
+  }
+
+  beginJump(f) {
+    const splash = Math.random() < 0.22;
+    let to;
+    if (splash) {
+      const a = Math.random() * Math.PI * 2, r = 0.7 + Math.random() * 1.1;
+      to = { x: this.pond.x + Math.cos(a) * r, z: this.pond.z + Math.sin(a) * r, y: this.pond.y - 0.02 };
+    } else {
+      const s = this.shorePoint();
+      to = { x: s.x, z: s.z, y: this.groundY(s.x, s.z) };
+    }
+    f.from = { x: f.g.position.x, y: f.g.position.y, z: f.g.position.z };
+    f.to = to;
+    f.jumpT = 0;
+    f.jumpDur = 0.55 + Math.random() * 0.25;
+    f.state = 'air';
+  }
+
+  croak(f, dist, mul) {
+    f.croakT = 0;
+    const vol = (1 - dist / 45) * (0.7 + this.swell * 0.5) * (mul || 1);
+    if (vol <= 0.06 || !this.audio || !this.audio.enabled) return;
+    this.audio.croak(Math.min(1.1, vol));
+  }
+
+  update(dt, nightFactor, season, riderPos, riderSpeed, weatherType) {
+    const active = nightFactor > 0.25 && season !== 'winter';
+    if (active !== this.active) {
+      this.active = active;
+      this.group.visible = active;
+      if (!active) this.frogs.forEach(f => this.settle(f));
+    }
+    if (!active) return;
+    this.eyeMat.opacity = Math.min(0.9, (nightFactor - 0.25) * 1.8);
+    const d = Math.hypot(riderPos.x - this.pond.x, riderPos.z - this.pond.z);
+    const near = d < 15 && riderSpeed < 2.5;
+    this.swell += ((near ? 1 : 0) - this.swell) * Math.min(1, dt * (near ? 0.7 : 0.4));
+    if (near && nightFactor > 0.5 && !this.listened) {
+      this.listenT += dt;
+      if (this.listenT > 25) { this.listened = true; if (this.onListen) this.onListen(); }
+    } else if (!near) {
+      this.listenT = Math.max(0, this.listenT - dt * 0.5);
+    }
+    const raining = weatherType === 'rain';
+    for (const f of this.frogs) {
+      f.croakT += dt;
+      if (f.state === 'sit') {
+        f.t += dt;
+        f.body.scale.y = 0.82 * (1 + 0.05 * Math.sin(f.t * 2.2 + f.ph));
+        if (f.croakT < 0.18) f.body.scale.y = 0.82 * (1 + 0.16 * Math.sin((f.croakT / 0.18) * Math.PI));
+        f.next -= dt;
+        if (f.next <= 0) {
+          f.next = (3.5 + Math.random() * 6) / (1 + this.swell * 2.5);
+          if (!raining) this.croak(f, d, 1);
+        }
+        if (Math.random() < dt * 0.05 * (1 + this.swell)) this.beginJump(f);
+      } else if (f.state === 'air') {
+        f.jumpT += dt / f.jumpDur;
+        const t = Math.min(1, f.jumpT);
+        f.g.position.x = f.from.x + (f.to.x - f.from.x) * t;
+        f.g.position.z = f.from.z + (f.to.z - f.from.z) * t;
+        f.g.position.y = f.from.y + (f.to.y - f.from.y) * t + 1.5 * t * (1 - t);
+        f.body.scale.set(0.9, 0.9, 1.45);
+        if (f.jumpT >= 1) {
+          const splash = Math.hypot(f.to.x - this.pond.x, f.to.z - this.pond.z) < 2.0;
+          if (splash) {
+            if (this.ripple) this.ripple.spawn(f.to.x, this.pond.y + 0.03, f.to.z, 1.1, 0.45);
+            f.state = 'paddle'; f.t = 0;
+          } else {
+            f.state = 'sit'; f.t = 0;
+            f.g.position.y = f.to.y;
+            f.body.scale.set(1, 0.82, 1.25);
+          }
+        }
+      } else {
+        f.t += dt;
+        f.g.position.y = this.pond.y - 0.03 + 0.012 * Math.sin(f.t * 6);
+        if (f.t > 1.2) {
+          const s = this.shorePoint();
+          f.from = { x: f.g.position.x, y: this.pond.y - 0.02, z: f.g.position.z };
+          f.to = { x: s.x, z: s.z, y: this.groundY(s.x, s.z) };
+          f.jumpT = 0; f.jumpDur = 0.6; f.state = 'air';
+        }
+      }
+    }
+    this.chorusT -= dt;
+    if (this.chorusT <= 0) {
+      this.chorusT = 0.9 + Math.random() * 1.6;
+      if (this.swell > 0.5 && !raining) this.croak(this.frogs[(Math.random() * this.frogs.length) | 0], d, 0.8);
     }
   }
 }
