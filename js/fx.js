@@ -4204,3 +4204,74 @@ class RiverReeds {
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 }
+
+// ---------- Snow Tracks: hoofprint trail pressed into fresh snow, melting away ----------
+class SnowTracks {
+  constructor(scene, count = 90) {
+    this.count = count;
+    const geo = new THREE.CircleGeometry(0.5, 10);
+    geo.rotateX(-Math.PI / 2); // lie flat; instance matrices place and spin them
+    this.mat = new THREE.MeshBasicMaterial({ color: 0x51677f, transparent: true, opacity: 0.9, depthWrite: false });
+    this.mesh = new THREE.InstancedMesh(geo, this.mat, count);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.frustumCulled = false;
+    scene.add(this.mesh);
+    this.t = [];
+    for (let i = 0; i < count; i++) this.t.push({ alive: false, x: 0, y: 0, z: 0, a: 0, s: 1, life: 0, max: 26 });
+    this.dummy = new THREE.Object3D();
+    // park unspawned instances at zero scale (identity would print at the origin)
+    this.dummy.scale.set(0, 0, 0);
+    this.dummy.updateMatrix();
+    for (let i = 0; i < count; i++) this.mesh.setMatrixAt(i, this.dummy.matrix);
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.distAcc = 0;
+    this.prev = new THREE.Vector2(1e9, 1e9);
+    this.side = 1;
+    this.acc = 0;
+  }
+  spawn(x, z, a, y) {
+    for (let i = 0; i < this.count; i++) {
+      const t = this.t[i];
+      if (t.alive) continue;
+      t.alive = true;
+      t.x = x; t.z = z; t.y = y; t.a = a;
+      t.s = 0.45 + Math.random() * 0.12;
+      t.life = t.max = 22 + Math.random() * 8;
+      return;
+    }
+  }
+  update(dt, rider, heading, speed, snowMix) {
+    // distance-driven: one print pair per ~0.9 m of travel
+    if (this.prev.x < 1e8 && snowMix > 0.3 && speed > 1.5) {
+      const dx = rider.x - this.prev.x, dz = rider.z - this.prev.y;
+      this.acc += Math.sqrt(dx * dx + dz * dz);
+      while (this.acc > 0.9) {
+        this.acc -= 0.9;
+        this.side = -this.side;
+        const px = Math.cos(heading) * this.side * 0.28;
+        const pz = -Math.sin(heading) * this.side * 0.28;
+        const x = rider.x - Math.sin(heading) * 0.4 + px;
+        const z = rider.z - Math.cos(heading) * 0.4 + pz;
+        this.spawn(x, z, heading + Math.random() * 0.4, terrainHeight(x, z) + 0.04);
+      }
+    }
+    this.prev.set(rider.x, rider.z);
+    let any = false;
+    for (let i = 0; i < this.count; i++) {
+      const t = this.t[i];
+      if (!t.alive) continue;
+      t.life -= dt;
+      if (t.life <= 0) { t.alive = false; continue; }
+      any = true;
+      const melt = Math.min(1, t.life / 6);          // shrink as it melts
+      const d = this.dummy;
+      d.position.set(t.x, t.y, t.z);
+      d.rotation.set(0, t.a, 0);
+      d.scale.set(t.s * melt, 1, t.s * 1.35 * melt);
+      d.updateMatrix();
+      this.mesh.setMatrixAt(i, d.matrix);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.visible = any;
+  }
+}
