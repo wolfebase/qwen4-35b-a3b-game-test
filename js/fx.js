@@ -3027,3 +3027,47 @@ class RainRings {
     }
   }
 }
+
+// ---------- Hearth smoke: village chimneys breathe at dawn, dusk and dark ----------
+class ChimneySmoke {
+  constructor(scene, spots, puffsPer = 3) {
+    this.items = [];
+    const geo = new THREE.SphereGeometry(0.55, 7, 6);
+    for (const sp of spots) {
+      for (let k = 0; k < puffsPer; k++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0xcfc9be, transparent: true, opacity: 0, depthWrite: false
+        });
+        const m = new THREE.Mesh(geo, mat);
+        m.visible = false;
+        scene.add(m);
+        this.items.push({
+          m, mat, sp,
+          p: (k + Math.random() * 0.3) / puffsPer,
+          dur: 5 + Math.random() * 3,
+          drift: 0.5 + Math.random() * 0.5
+        });
+      }
+    }
+  }
+
+  update(dt, intensity, wind) {
+    for (const it of this.items) {
+      it.p += dt / it.dur;
+      if (it.p >= 1) it.p -= 1;
+      const p = it.p;
+      const vis = intensity > 0.04 && p < 0.92;
+      it.m.visible = vis;
+      if (!vis) { it.mat.opacity = 0; continue; }
+      const rise = p * 5.2;
+      const sway = Math.sin(p * 9 + it.sp.x) * 0.3;
+      it.m.position.set(
+        it.sp.x + it.drift * wind * p * p * 3 + sway,
+        it.sp.y + rise,
+        it.sp.z + Math.cos(p * 7 + it.sp.z) * 0.2
+      );
+      it.m.scale.setScalar(0.5 + p * 2.1);
+      it.mat.opacity = Math.sin(p * Math.PI) * 0.26 * intensity;
+    }
+  }
+}

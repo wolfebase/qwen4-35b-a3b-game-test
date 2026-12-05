@@ -259,6 +259,9 @@ function buildScatter(scene) {
 }
 
 // ---------- Village of Emberstead (0, 300) ----------
+// Chimney tops across the valley — the hearth-smoke system reads this list.
+const CHIMNEY_SPOTS = [];
+
 function buildVillage(scene) {
   const group = new THREE.Group();
   const wallMat = new THREE.MeshLambertMaterial({ color: 0xd8cbb2 });
@@ -273,6 +276,11 @@ function buildVillage(scene) {
     roof.position.set(x, h + 5 + rh / 2, z);
     roof.rotation.y = Math.PI / 4;
     group.add(roof);
+    // stone chimney on the roof slope — the hearth smoke reads CHIMNEY_SPOTS
+    const chim = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.6, 0.9), roofMat);
+    chim.position.set(x + w * 0.28, h + 5 + rh * 0.45, z + d * 0.28);
+    group.add(chim);
+    CHIMNEY_SPOTS.push({ x: chim.position.x, y: chim.position.y + 1.5, z: chim.position.z });
     return { x, z, y: h };
   }
 
@@ -318,6 +326,7 @@ function buildCabin(scene) {
   // chimney smoke (simple animated sprite-less puffs handled in main loop)
   const chimney = new THREE.Mesh(new THREE.BoxGeometry(1, 2.5, 1), wallMat);
   chimney.position.set(x + 2.5, h + 7, z);
+  CHIMNEY_SPOTS.push({ x: x + 2.5, y: h + 8.4, z: z });
   group.add(chimney);
 
   scene.add(group);
