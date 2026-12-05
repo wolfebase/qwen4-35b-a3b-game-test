@@ -615,6 +615,26 @@
   const otters = new RiverOtter(scene, 3, ripplePool);
   const rainRings = new RainRings(scene);
   const puddles = new Puddles(scene);
+  // riding through a puddle kicks it up: ring, droplets, plop — one splash per
+  // puddle every couple of seconds so a slow crossing doesn't machine-gun
+  function updatePuddleSplash(dt) {
+    if (puddles.wet <= 0.2) return;
+    const p = active().pos;
+    for (const it of puddles.items) {
+      if (it.mat.opacity < 0.15) continue;
+      it.cd = (it.cd || 0) - dt;
+      if (it.cd > 0) continue;
+      const dx = p.x - it.m.position.x, dz = p.z - it.m.position.z;
+      const ca = Math.cos(it.m.rotation.y), sa = Math.sin(it.m.rotation.y);
+      const lx = dx * ca + dz * sa, lz = -dx * sa + dz * ca;
+      const rx = it.m.scale.x, rz = it.m.scale.z;
+      if ((lx * lx) / (rx * rx) + (lz * lz) / (rz * rz) > 1) continue;
+      it.cd = 2.5;
+      ripplePool.spawn(it.m.position.x, it.m.position.y + 0.02, it.m.position.z, rx * 1.8, 0.9);
+      particles.burst(new THREE.Vector3(it.m.position.x, it.m.position.y + 0.15, it.m.position.z), new THREE.Color(0x9ab8d8), 10, 2.5, 0.7, 1);
+      audio.stonePlop(1.6);
+    }
+  }
   const tracks = new Tracks(scene, 70);
   buildCliffPines(scene);
 
@@ -3081,6 +3101,7 @@
     updateStone(dt);
     rainRings.update(dt, active().pos, weather.type === 'rain' ? weather.intensity : 0);
     puddles.update(dt, active().pos, weather);
+    updatePuddleSplash(dt);
     for (const d of dandelionMeshes) {
       if (d.seeds) {
         d.g.rotation.z = Math.sin(t * 1.3 + d.ph) * 0.06;
