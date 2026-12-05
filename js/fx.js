@@ -168,6 +168,63 @@ class DayNight {
     this.starDome = new THREE.Group();
     this.starDome.add(this.stars);
     this.starDome.rotation.z = 0.6;
+
+    // ----- the Milky Way: a great river of faint stars across the dome -----
+    // a tilted great-circle band, dense core + thin halo, plus soft glow clouds
+    const mwGeo = new THREE.BufferGeometry();
+    const MW_N = 2400;
+    const mp = new Float32Array(MW_N * 3);
+    const mc = new Float32Array(MW_N * 3);
+    const mwTilt = 1.05;                       // radians — band leans across the sky
+    const cosT = Math.cos(mwTilt), sinT = Math.sin(mwTilt);
+    for (let i = 0; i < MW_N; i++) {
+      // angle along the band; density biased toward a "core" region
+      let a = Math.random() * Math.PI * 2;
+      if (Math.random() < 0.45) a = 0.6 + (Math.random() - 0.5) * 1.3;   // clump near the core
+      const bandR = 1280;
+      // gaussian-ish spread off the band plane, tighter in the core
+      const nearCore = Math.abs(((a + Math.PI) % (Math.PI * 2)) - Math.PI - 0.6) < 0.7;
+      const spread = (nearCore ? 0.10 : 0.16) * (Math.random() + Math.random() + Math.random() - 1.5);
+      // point on the great circle in band space, then tilt it about X so a good
+      // arc rises high over head (a vertical great circle would sink half below)
+      const x0 = Math.cos(a) * bandR;
+      const y0 = spread * bandR;
+      const z0 = Math.sin(a) * bandR;
+      mp[i * 3] = x0;
+      mp[i * 3 + 1] = y0 * cosT - z0 * sinT + 260;   // tilted plane, lifted clear of the horizon
+      mp[i * 3 + 2] = y0 * sinT + z0 * cosT;
+      // warm-white core stars, cool faint halo stars
+      const warm = nearCore && Math.random() < 0.7;
+      if (warm) { mc[i * 3] = 1.0; mc[i * 3 + 1] = 0.92; mc[i * 3 + 2] = 0.78; }
+      else { mc[i * 3] = 0.72; mc[i * 3 + 1] = 0.8; mc[i * 3 + 2] = 1.0; }
+    }
+    mwGeo.setAttribute('position', new THREE.BufferAttribute(mp, 3));
+    mwGeo.setAttribute('color', new THREE.BufferAttribute(mc, 3));
+    this.milkyMat = new THREE.PointsMaterial({
+      size: 2.4, vertexColors: true, transparent: true, opacity: 0,
+      depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+    });
+    this.milkyWay = new THREE.Points(mwGeo, this.milkyMat);
+    // soft glow clouds along the band — big faint additive sprites read as nebulous light
+    this.milkyClouds = [];
+    const cloudMat = () => new THREE.SpriteMaterial({
+      color: 0xbcc8f0, transparent: true, opacity: 0, fog: false,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const nearCore = Math.abs(((a + Math.PI) % (Math.PI * 2)) - Math.PI - 0.6) < 0.8;
+      const spr = new THREE.Sprite(cloudMat());
+      const r = 1250;
+      const x0 = Math.cos(a) * r, z0 = Math.sin(a) * r;
+      spr.position.set(x0, (-z0) * sinT * 0.9 + (Math.random() - 0.3) * 80 + 260, z0 * cosT);
+      spr.scale.setScalar(nearCore ? 420 + Math.random() * 260 : 240 + Math.random() * 160);
+      if (nearCore) spr.material.color.setHex(0xd8d0c0);   // warmer core glow
+      this.milkyWay.add(spr);
+      this.milkyClouds.push(spr);
+    }
+    this.starDome.add(this.milkyWay);
+
     scene.add(this.starDome);
 
     // moon — with a soft halo and a phase shadow that drifts across a lunar month
@@ -245,6 +302,11 @@ class DayNight {
     this.starMat.opacity = this.nightFactor * 0.9;
     this.stars.visible = this.nightFactor > 0.05;
     this.starDome.rotation.y += dt * 0.01;
+    // the Milky Way only reads in truly dark skies — deep night, past the stars' fade-in
+    const mwVis = Math.max(0, (this.nightFactor - 0.55) / 0.45);
+    this.milkyMat.opacity = mwVis * 0.95;
+    for (const c of this.milkyClouds) c.material.opacity = mwVis * 0.11;
+    this.milkyWay.visible = mwVis > 0.02;
     const moonPos = new THREE.Vector3(-sunX * 900, Math.max(40, -sunY * 700), -200);
     this.moon.position.copy(moonPos);
     this.moon.visible = this.nightFactor > 0.1;
