@@ -739,8 +739,9 @@ class Fireflies {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
     this.mat = new THREE.PointsMaterial({
-      color: 0xd8e878, size: 0.5, transparent: true, opacity: 0,
+      color: 0xd8e878, size: 0.5, transparent: true, opacity: 0, vertexColors: true,
       depthWrite: false, blending: THREE.AdditiveBlending, alphaMap: makeShadowTexture()
     });
     this.points = new THREE.Points(geo, this.mat);
@@ -749,19 +750,35 @@ class Fireflies {
     this.geo = geo;
   }
 
-  update(dt, nightFactor) {
+  update(dt, nightFactor, camPos) {
     this.mat.opacity = Math.max(0, nightFactor - 0.3) * 1.3;
     if (this.mat.opacity <= 0.01) { this.points.visible = false; return; }
     this.points.visible = true;
     const t = performance.now() * 0.001;
     const pos = this.geo.attributes.position.array;
+    const col = this.geo.attributes.color.array;
     for (let i = 0; i < this.count; i++) {
       const s = this.seeds[i];
       pos[i * 3] = s.x + Math.sin(t * s.speed + s.phase) * 2.5;
       pos[i * 3 + 1] += Math.sin(t * 1.7 + s.phase * 2) * 0.004;
       pos[i * 3 + 2] = s.z + Math.cos(t * s.speed * 0.8 + s.phase) * 2.5;
+      // a pulse wave rolls across the valley while every bug still flickers on
+      // its own clock — the meadows breathe in light instead of blinking in
+      // unison like one big lamp
+      const wave = Math.sin(t * 0.85 - (s.x + s.z) * 0.055);
+      const w = Math.max(0, wave);
+      let b = 0.16 + 0.84 * w * w + 0.12 * Math.sin(t * s.speed * 3.1 + s.phase * 5);
+      // a point sprite at arm's length is a screen-filling blob: dim the ones
+      // drifting right past the camera instead
+      if (camPos) {
+        const d = Math.hypot(pos[i * 3] - camPos.x, pos[i * 3 + 1] - camPos.y, pos[i * 3 + 2] - camPos.z);
+        b *= Math.min(1, Math.max(0, (d - 1.5) / 3));
+      }
+      const c = Math.max(0, b);
+      col[i * 3] = c; col[i * 3 + 1] = c; col[i * 3 + 2] = c * 0.85;
     }
     this.geo.attributes.position.needsUpdate = true;
+    this.geo.attributes.color.needsUpdate = true;
   }
 }
 
@@ -1656,14 +1673,21 @@ function buildGlowHalos(scene, lightSources) {
   return halos;
 }
 
-function updateGlowHalos(halos, dt, nightFactor) {
+function updateGlowHalos(halos, dt, nightFactor, camPos) {
   const t = performance.now() * 0.001;
   const on = Math.max(0, nightFactor - 0.1);
   for (const h of halos) {
     const pulse = 0.85 + Math.sin(t * 2 + h.phase) * 0.15;
-    h.mat.opacity = on * 0.35 * pulse;
+    // a fake-bloom sphere at arm's length is a milky full-screen wash, not a
+    // glow: fade each halo out as the camera moves inside it
+    let near = 1;
+    if (camPos) {
+      const d = h.mesh.position.distanceTo(camPos);
+      near = Math.min(1, Math.max(0, (d - h.baseSize * 0.5) / (h.baseSize * 2.2)));
+    }
+    h.mat.opacity = on * 0.35 * pulse * near;
     h.mesh.scale.setScalar(h.baseSize * (1 + Math.sin(t * 1.5 + h.phase) * 0.08));
-    h.mesh.visible = on > 0.02;
+    h.mesh.visible = on > 0.02 && near > 0.01;
   }
 }
 

@@ -362,6 +362,49 @@
     scene.add(m);
     return m;
   })();
+  // ----- fish rise at the Blue Spring: now and then a silver arc and a ring.
+  // The pool is never quite still, and herons never get it right. -----
+  const fishJumpMesh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6),
+    new THREE.MeshLambertMaterial({ color: 0xb8c4cc }));
+  fishJumpMesh.scale.set(0.55, 0.5, 1.5);
+  fishJumpMesh.visible = false;
+  scene.add(fishJumpMesh);
+  const fishJump = { wait: 6 + Math.random() * 12, t: 0, dur: 0, arc: 0, x0: 0, z0: 0, x1: 0, z1: 0 };
+  function updateFishJump(dt) {
+    if (!fishJump.t) {
+      fishJump.wait -= dt;
+      if (fishJump.wait <= 0) {
+        const a = Math.random() * Math.PI * 2;
+        const a1 = a + Math.PI * (0.6 + Math.random() * 0.8);
+        const r0 = Math.random() * 1.5, r1 = Math.random() * 1.7;
+        fishJump.x0 = POND.x + Math.cos(a) * r0; fishJump.z0 = POND.z + Math.sin(a) * r0;
+        fishJump.x1 = POND.x + Math.cos(a1) * r1; fishJump.z1 = POND.z + Math.sin(a1) * r1;
+        fishJump.dur = 0.9 + Math.random() * 0.3;
+        fishJump.arc = 0.7 + Math.random() * 0.5;
+        fishJump.t = 0.0001;
+        fishJump.wait = 9 + Math.random() * 16;
+      }
+    }
+    if (!fishJump.t) { fishJumpMesh.visible = false; return; }
+    fishJump.t += dt;
+    const k = fishJump.t / fishJump.dur;
+    if (k >= 1) {
+      fishJump.t = 0;
+      fishJumpMesh.visible = false;
+      if (active().distanceTo(POND.x, POND.z) < 90) ripplePool.spawn(fishJump.x1, POND.y + 0.03, fishJump.z1, 2.2, 0.9);
+      return;
+    }
+    if (active().distanceTo(POND.x, POND.z) > 90) { fishJumpMesh.visible = false; return; }
+    fishJumpMesh.visible = true;
+    const x = fishJump.x0 + (fishJump.x1 - fishJump.x0) * k;
+    const z = fishJump.z0 + (fishJump.z1 - fishJump.z0) * k;
+    fishJumpMesh.position.set(x, POND.y + Math.sin(Math.PI * k) * fishJump.arc, z);
+    const dx = (fishJump.x1 - fishJump.x0) / fishJump.dur;
+    const dz = (fishJump.z1 - fishJump.z0) / fishJump.dur;
+    const dy = Math.cos(Math.PI * k) * fishJump.arc * Math.PI / fishJump.dur;
+    fishJumpMesh.rotation.y = Math.atan2(dx, dz);
+    fishJumpMesh.rotation.x = -Math.atan2(dy, Math.hypot(dx, dz));
+  }
   let skipStone = null;
   let bestSkip = 0;
   try { bestSkip = parseInt(localStorage.getItem('longRideHome.bestskip') || '0', 10) || 0; } catch (e) {}
@@ -857,6 +900,7 @@
       return { x: cs.x + Math.cos(a) * 2.2, z: cs.z + Math.sin(a) * 2.2, y: cs.y - 2.6 };
     }));
   const moonPath = new RiverMoon(scene);
+  const _auroraTint = new THREE.Color(0x7fe8b0);
   const auroraGlow = new AuroraGlow(scene);
   const well = new VillageWell(scene, 62, 312);
   const lilies = new SpringLilies(scene, 220, 180, terrainHeight(220, 180) + 0.6);
@@ -3952,7 +3996,7 @@
     // village windows glow after dusk; haze thickens in rain/snow
     updateWindowLights(windowLights, dt, nightFactor);
     updateHearth(hearth, particles, dt, nightFactor);
-    updateGlowHalos(glowHalos, dt, nightFactor);
+    updateGlowHalos(glowHalos, dt, nightFactor, camera.position);
     updateDrips(drips, dt, weather.type === 'rain' ? weather.intensity : 0);
     const hazeTarget = baseHazeDensity + (weather.type === 'rain' ? weather.intensity * 0.004 : 0) + (weather.type === 'snow' ? weather.intensity * 0.005 : 0) + fogbank.mix * 0.0085;
     hazeMat.density += (hazeTarget - hazeMat.density) * Math.min(1, dt * 0.5);
@@ -4159,6 +4203,12 @@
       }
     }
     moonPath.update(dt, dn.nightFactor, dn.moonPhase, active().pos);
+    // when the aurora runs, the river takes the sky's own colour
+    if (auroraGlow.level > 0.45 && dn.nightFactor > 0.4) {
+      const k = Math.min(1, (auroraGlow.level - 0.45) * 2.2) * 0.65;
+      moonPath.mat.color.setHex(0xbfd9ff).lerp(_auroraTint, k);
+      moonPath.coreMat.color.setHex(0x9fc4ff).lerp(_auroraTint, k);
+    }
     if (moonPath.level > 0.45 && !achUnlocked.has('moonriver')) {
       const dxm = active().pos.x - riverCenterX(active().pos.z);
       if (Math.abs(dxm) < 25) {
@@ -4262,6 +4312,7 @@
         springGlow.material.opacity = 0;
       }
     }
+    updateFishJump(dt);
     cloudSea.update(dt, dayNight.time, windStrength, auroraGlow.level);
     if (!cloudSeen && cloudSea.op > 0.55 && active().pos.y > 12) {
       cloudSeen = true;
@@ -4338,7 +4389,7 @@
     birds.update(dt, nightFactor, active().pos);
     eagle.update(dt, nightFactor, active().pos, active().speed);
     updateNPCs(dt);
-    fireflies.update(dt, nightFactor);
+    fireflies.update(dt, nightFactor, camera.position);
     aurora.update(dt, nightFactor, t, 1 + seasonSnowMix * 0.7);
     murmur.update(dt, nightFactor, t, active().pos);
     wisps.update(dt, nightFactor, t, active().pos);
@@ -5187,7 +5238,7 @@
     buried: () => (buried ? buried.def.id : null),
     dig: () => { digT = 2.4; return true; },
     stone: () => (skipStone ? skipStone.skips : -1),
-    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();
