@@ -2174,6 +2174,8 @@
       showDialogue(FARM_LINES[farmLineIdx++ % FARM_LINES.length], 'The Old Farmstead');
     } else if (t.kind === 'river') {
       throwStone();
+    } else if (t.kind === 'dandelion') {
+      blowDandelion(t.idx);
     }
   }
 
@@ -2189,6 +2191,49 @@
     "Tacked inside the barn door, a child's chalk drawing: a horse, a barn, and one very tall sun."
   ];
   let farmLineIdx = 0;
+
+  // ---------- dandelion clocks in the south meadow ----------
+  const DANDELIONS = [[52, 214], [70, 228], [45, 232], [78, 208], [60, 242], [38, 210]];
+  const dandelionMeshes = [];
+  {
+    const stemMat = new THREE.MeshLambertMaterial({ color: 0x5a7a3a });
+    const seedMat = new THREE.MeshLambertMaterial({ color: 0xf4f2ea, emissive: 0x555550 });
+    for (const [x, z] of DANDELIONS) {
+      const h = terrainHeight(x, z);
+      const g = new THREE.Group();
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.55, 5), stemMat);
+      stem.position.y = 0.27;
+      g.add(stem);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 7), seedMat);
+      head.position.y = 0.62;
+      g.add(head);
+      g.position.set(x, h, z);
+      scene.add(g);
+      dandelionMeshes.push({ g, head, x, z, seeds: true, regrowT: 0, ph: Math.random() * 6 });
+    }
+  }
+  const DANDELION_LINES = [
+    "You blow. Sixty small parachutes take the wind and spend it elsewhere.",
+    "The clock empties in one breath. The meadow keeps the rest of the argument.",
+    "Seeds wheel over the grass like a tiny, patient snowstorm heading somewhere better."
+  ];
+  let dandelionLineIdx = 0;
+
+  function blowDandelion(i) {
+    const d = dandelionMeshes[i];
+    if (!d || !d.seeds) return;
+    d.seeds = false;
+    d.regrowT = 45 + Math.random() * 45;
+    d.head.visible = false;
+    for (let k = 0; k < 14; k++) {
+      particles.emit(
+        d.x + (Math.random() - 0.5) * 0.3, terrainHeight(d.x, d.z) + 0.7, d.z + (Math.random() - 0.5) * 0.3,
+        (Math.random() - 0.5) * 1.2, 0.6 + Math.random() * 0.8, (Math.random() - 0.5) * 1.2,
+        new THREE.Color(0xf8f6ee), 1.6 + Math.random(), 3);
+    }
+    audio.seedPuff();
+    showToast(DANDELION_LINES[dandelionLineIdx++ % DANDELION_LINES.length], 3800);
+  }
 
   // ---------- stone skipping: flat stones over the river ----------
   const stoneMesh = new THREE.Mesh(
@@ -2323,6 +2368,15 @@
         const drw = active().distanceTo(rowanWaiting.position.x, rowanWaiting.position.z);
         if (drw < 5) { bestD = drw; best = { kind: 'rowan' }; }
       }
+      // dandelion clocks: rider only, nothing else in range
+      if (!wolfMode && !best) {
+        for (let di = 0; di < dandelionMeshes.length; di++) {
+          const d = dandelionMeshes[di];
+          if (!d.seeds) continue;
+          const dd = active().distanceTo(d.x, d.z);
+          if (dd < 2.5) { bestD = dd; best = { kind: 'dandelion', idx: di }; break; }
+        }
+      }
       // the riverbank: stones skip where the water runs flat — rider only, nothing else in range
       if (!wolfMode && !best) {
         const dRiv = Math.abs(active().pos.x - riverCenterX(active().pos.z));
@@ -2355,6 +2409,7 @@
         best.kind === 'mill' ? 'Press E to peer into the mill' :
         best.kind === 'farm' ? 'Press E to look around the farmstead' :
         best.kind === 'river' ? 'Press E to skip stones' :
+        best.kind === 'dandelion' ? 'Press E to blow the dandelion' :
         'Press E to pay respects';
     } else {
       promptEl.classList.add('hidden');
@@ -2823,6 +2878,14 @@
     ripplePool.update(dt);
     updateStone(dt);
     rainRings.update(dt, active().pos, weather.type === 'rain' ? weather.intensity : 0);
+    for (const d of dandelionMeshes) {
+      if (d.seeds) {
+        d.g.rotation.z = Math.sin(t * 1.3 + d.ph) * 0.06;
+      } else {
+        d.regrowT -= dt;
+        if (d.regrowT <= 0) { d.seeds = true; d.head.visible = true; }
+      }
+    }
     // a soaked horse shakes itself dry
     if (!wolfMode && weather.type === 'rain' && weather.intensity > 0.65 && Math.random() < dt * 0.05) horseShakeT = 1.2;
     // dawn mist: the valley breathes fog at first light
@@ -3520,5 +3583,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, forceComet: () => comet.launch() };
 })();
