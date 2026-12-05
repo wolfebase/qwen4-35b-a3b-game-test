@@ -122,3 +122,17 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 - Arriving at a goto objective before its collectibles gives no feedback beyond
   the HUD sub-line; a one-time toast ("the marker waits — the lanterns first")
   would soften it. Not done this tick to keep the audit to fixes only.
+
+## 2026-12-05 night-sky audit (stargaze tick)
+
+- FIXED: milky-way "glow clouds" were untextured additive sprites — hard-edged quads that
+  read as pale rectangles pasted on the night sky (visible whenever 2-3 overlapped the view).
+  Now carry a radial canvas alpha map; the band reads as nebulous light. (fx.js DayNight.)
+- FIXED: aurora ribbons were flat untextured planes; same rectangle artifact at grazing
+  angles. Now carry a curtain alpha map (vertical band fade x edge fade x streaks). (fx.js Aurora.)
+- ADDED: stargaze (K) — camera lifts to the sky, five named constellations fade in on
+  clear nights (The Rider, Bramble, The Lantern, The River Serpent, The Old Bear),
+  achievement "Reader of the Stars", one-time hint toast at first nightfall.
+- NOTE: hunting the rectangle artifact cost several wrong probes (hiding the wrong group,
+  mis-filtered traversals); the reliable method was screen-direction angle sweeps returning
+  object type/colour/opacity lists, not visual guessing.

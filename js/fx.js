@@ -270,10 +270,22 @@ class DayNight {
       depthWrite: false, blending: THREE.AdditiveBlending, fog: false
     });
     this.milkyWay = new THREE.Points(mwGeo, this.milkyMat);
-    // soft glow clouds along the band — big faint additive sprites read as nebulous light
+    // soft glow clouds along the band — big faint additive sprites read as nebulous light.
+    // They need a radial alpha map: an untextured sprite is a hard-edged quad, and at
+    // night twenty-odd overlapping quads read as pale rectangles pasted on the sky.
+    const glowCv = document.createElement('canvas');
+    glowCv.width = glowCv.height = 128;
+    const glowCx = glowCv.getContext('2d');
+    const glowGrad = glowCx.createRadialGradient(64, 64, 2, 64, 64, 62);
+    glowGrad.addColorStop(0, 'rgba(255,255,255,1)');
+    glowGrad.addColorStop(0.5, 'rgba(255,255,255,0.45)');
+    glowGrad.addColorStop(1, 'rgba(255,255,255,0)');
+    glowCx.fillStyle = glowGrad;
+    glowCx.fillRect(0, 0, 128, 128);
+    const glowTex = new THREE.CanvasTexture(glowCv);
     this.milkyClouds = [];
     const cloudMat = () => new THREE.SpriteMaterial({
-      color: 0xbcc8f0, transparent: true, opacity: 0, fog: false,
+      color: 0xbcc8f0, transparent: true, opacity: 0, fog: false, map: glowTex,
       blending: THREE.AdditiveBlending, depthWrite: false
     });
     for (let i = 0; i < 26; i++) {
@@ -649,12 +661,33 @@ class Aurora {
     this.group = new THREE.Group();
     this.ribbons = [];
     const colors = [0x3ae8a0, 0x4ac8e8, 0x8a5ae8, 0x3ae8a0];
+    // soft curtain alpha: fades top/bottom and at the edges, with vertical streaks.
+    // Without it the ribbons read as hard-edged rectangles against the night sky.
+    const cv = document.createElement('canvas');
+    cv.width = 256; cv.height = 64;
+    const cx = cv.getContext('2d');
+    const img = cx.createImageData(256, 64);
+    for (let y = 0; y < 64; y++) {
+      const v = y / 63;
+      const band = Math.sin(Math.PI * Math.min(1, Math.max(0, (v - 0.06) / 0.88)));
+      for (let x = 0; x < 256; x++) {
+        const u = x / 255;
+        const edge = Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.02) / 0.96)));
+        const streak = 0.7 + 0.3 * Math.sin(u * 90 + Math.sin(u * 23) * 3);
+        const a = Math.max(0, band * edge * streak);
+        const i = (y * 256 + x) * 4;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.round(a * 255);
+        img.data[i + 3] = 255;
+      }
+    }
+    cx.putImageData(img, 0, 0);
+    this.alphaTex = new THREE.CanvasTexture(cv);
     // ribbons placed around the sky at different azimuths so they wrap the horizon
     const azimuths = [0, Math.PI * 0.6, Math.PI * 1.1, Math.PI * 1.7];
     for (let r = 0; r < 4; r++) {
       const geo = new THREE.PlaneGeometry(1100, 190, 56, 1);
       const mat = new THREE.MeshBasicMaterial({
-        color: colors[r], transparent: true, opacity: 0,
+        color: colors[r], transparent: true, opacity: 0, alphaMap: this.alphaTex,
         side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false
       });
       const mesh = new THREE.Mesh(geo, mat);

@@ -245,7 +245,8 @@ const ACHIEVEMENTS = [
   { id: 'vistaRidge', name: 'The Valley, Whole at Once', desc: 'Stop on the Western Ridge and take in all of it.' },
   { id: 'vistaGate', name: 'Smoke Over Emberstead', desc: 'Pause on Gate Ridge and look back at the village.' },
   { id: 'winterfall', name: 'The White Valley', desc: 'Turn the world to winter and watch the valley go quiet under snow.' },
-  { id: 'snowman', name: 'Winter Company', desc: 'Roll a snowman up out of the deep winter snow.' }
+  { id: 'snowman', name: 'Winter Company', desc: 'Roll a snowman up out of the deep winter snow.' },
+  { id: 'stargazer', name: 'Reader of the Stars', desc: 'Raise your eyes and read the constellations over the valley.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
