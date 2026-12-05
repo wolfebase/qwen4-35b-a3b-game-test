@@ -418,6 +418,102 @@ class Birds {
   }
 }
 
+// ---------- The Golden Eagle: one great bird circling the high country by day ----------
+class Eagle {
+  constructor(scene) {
+    this.group = new THREE.Group();
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x3a2c1a });
+    const headMat = new THREE.MeshLambertMaterial({ color: 0xd8c078 });   // the golden nape
+    const wingMat = new THREE.MeshLambertMaterial({ color: 0x2c2114, side: THREE.DoubleSide });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 1.7), bodyMat);
+    this.group.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), headMat);
+    head.position.set(0, 0.18, 0.95);
+    this.group.add(head);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.3, 5),
+      new THREE.MeshLambertMaterial({ color: 0x3a3a3a }));
+    beak.position.set(0, 0.14, 1.2);
+    beak.rotation.x = Math.PI / 2;
+    this.group.add(beak);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 0.9), bodyMat);
+    tail.position.set(0, 0.02, -1.1);
+    this.group.add(tail);
+
+    // wings: long tapered planes anchored at the shoulders
+    const wingGeo = new THREE.BufferGeometry();
+    wingGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+      0, 0, 0.55,   2.6, 0.1, 0.25,   3.4, 0.05, -0.15,
+      0, 0, 0.55,   3.4, 0.05, -0.15,   0, 0, -0.75
+    ], 3));
+    wingGeo.computeVertexNormals();
+    this.wingL = new THREE.Mesh(wingGeo, wingMat);
+    this.wingR = new THREE.Mesh(wingGeo, wingMat);
+    this.wingR.scale.x = -1;
+    this.wingL.position.set(0.2, 0.1, 0);
+    this.wingR.position.set(-0.2, 0.1, 0);
+    this.group.add(this.wingL, this.wingR);
+
+    this.group.scale.setScalar(1.6);
+    scene.add(this.group);
+
+    // state: a wide thermal circuit over the high country (cliffs → stone circle → mill)
+    this.centerX = -20; this.centerZ = -140;
+    this.radius = 120;
+    this.alt = 78;
+    this.angle = Math.random() * Math.PI * 2;
+    this.glideT = 0;
+    this.glide = false;
+    this.scared = 0;
+  }
+
+  update(dt, nightFactor, playerPos, playerSpeed) {
+    const visible = nightFactor < 0.6;
+    this.group.visible = visible;
+    if (!visible) return;
+
+    // occasionally break the circuit into a long glide (wings locked, no flapping)
+    this.glideT -= dt;
+    if (this.glideT <= 0) {
+      this.glide = !this.glide && Math.random() < 0.3;
+      this.glideT = this.glide ? 4 + Math.random() * 4 : 6 + Math.random() * 8;
+    }
+
+    // a rider galloping far beneath sends it climbing away — and earns the rider's respect
+    if (playerPos) {
+      const dx = this.group.position.x - playerPos.x, dz = this.group.position.z - playerPos.z;
+      const dy = this.group.position.y - playerPos.y;
+      if (Math.hypot(dx, dz) < 34 && dy < 110 && dy > -4 && Math.abs(playerSpeed || 0) > 9) {
+        this.scared = 2.5;
+        if (this.onScared) this.onScared();
+      }
+    }
+    if (this.scared > 0) this.scared -= dt;
+
+    const speed = this.scared > 0 ? 0.55 : (this.glide ? 0.16 : 0.24);   // rad/s around the circuit
+    this.angle += speed * dt;
+    const r = this.radius + Math.sin(this.angle * 2.3) * 22;             // the thermal wanders
+    const x = this.centerX + Math.cos(this.angle) * r;
+    const z = this.centerZ + Math.sin(this.angle) * r;
+    const y = this.alt + Math.sin(this.angle * 1.7) * 9 + (this.scared > 0 ? 26 : 0);
+    this.group.position.set(x, y, z);
+    // face along the path
+    const ahead = this.angle + 0.08;
+    const ax = this.centerX + Math.cos(ahead) * r, az = this.centerZ + Math.sin(ahead) * r;
+    this.group.rotation.y = Math.atan2(ax - x, az - z);
+    this.group.rotation.z = Math.cos(this.angle) * 0.18;                 // bank into the turn
+
+    // wings: slow majestic flap while gliding-stopping, locked spread while gliding
+    const t = performance.now() * 0.001;
+    if (this.glide) {
+      this.wingL.rotation.z = 0.06; this.wingR.rotation.z = -0.06;
+    } else {
+      const flap = Math.sin(t * 2.2) * 0.3;
+      this.wingL.rotation.z = flap; this.wingR.rotation.z = -flap;
+    }
+  }
+}
+
 // ---------- Fireflies (night only, near village & woods) ----------
 class Fireflies {
   constructor(scene, count = 130) {

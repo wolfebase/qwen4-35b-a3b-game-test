@@ -608,6 +608,8 @@
   const dayNight = new DayNight(scene, skyParts.sky, skyParts.sun, skyParts.amb, scene.fog);
   dayNight._camera = camera;
   const birds = new Birds(scene, 6);
+  const eagle = new Eagle(scene);
+  eagle.onScared = () => unlockAch('eagleseye');
   const fireflies = new Fireflies(scene, 150);
   const aurora = new Aurora(scene);
   const shootingStars = new ShootingStars(scene);
@@ -2104,6 +2106,7 @@
     lastDayLight = dn.dayLight;
     weather.update(dt, active().pos);
     birds.update(dt, nightFactor, active().pos);
+    eagle.update(dt, nightFactor, active().pos, active().speed);
     fireflies.update(dt, nightFactor);
     aurora.update(dt, nightFactor, t);
     shootingStars.update(dt, nightFactor);
