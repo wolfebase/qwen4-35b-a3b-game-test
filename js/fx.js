@@ -758,6 +758,71 @@ class Comet {
   }
 }
 
+// ---------- Motes: sunlit pollen & dust drifting in the living air (day only) ----------
+class Motes {
+  constructor(scene, count = 320) {
+    this.count = count;
+    this.pos = new Float32Array(count * 3);
+    this.seeds = [];
+    for (let i = 0; i < count; i++) {
+      this.seeds.push({
+        vx: (Math.random() - 0.5) * 0.5,
+        vy: 0.08 + Math.random() * 0.22,
+        vz: (Math.random() - 0.5) * 0.5,
+        phase: Math.random() * Math.PI * 2,
+        swayAmp: 0.3 + Math.random() * 0.7
+      });
+      this.pos[i * 3] = (Math.random() - 0.5) * 70;
+      this.pos[i * 3 + 1] = Math.random() * 14;
+      this.pos[i * 3 + 2] = (Math.random() - 0.5) * 70;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    this.mat = new THREE.PointsMaterial({
+      color: 0xfff2cc, size: 0.16, transparent: true, opacity: 0,
+      depthWrite: false, blending: THREE.AdditiveBlending
+    });
+    this.points = new THREE.Points(geo, this.mat);
+    this.points.frustumCulled = false;
+    scene.add(this.points);
+    this.geo = geo;
+    this.inited = false;
+  }
+
+  // dayLight: 0 at night → 1 high noon. Motes fade in with the sun and ride the air around the player.
+  update(dt, t, playerPos, dayLight) {
+    const target = Math.max(0, Math.min(1, dayLight - 0.15)) * 0.5;
+    this.mat.opacity += (target - this.mat.opacity) * Math.min(1, dt * 2);
+    this.points.visible = this.mat.opacity > 0.01;
+    if (!this.points.visible) return;
+
+    // first frame after becoming visible: center the cloud on the player
+    if (!this.inited) {
+      for (let i = 0; i < this.count; i++) {
+        this.pos[i * 3] = playerPos.x + (Math.random() - 0.5) * 70;
+        this.pos[i * 3 + 1] = playerPos.y + Math.random() * 12;
+        this.pos[i * 3 + 2] = playerPos.z + (Math.random() - 0.5) * 70;
+      }
+      this.inited = true;
+    }
+    const R = 35;   // wrap radius around the player
+    for (let i = 0; i < this.count; i++) {
+      const s = this.seeds[i];
+      this.pos[i * 3] += (s.vx + Math.sin(t * 0.6 + s.phase) * s.swayAmp * 0.4) * dt;
+      this.pos[i * 3 + 1] += s.vy * dt;
+      this.pos[i * 3 + 2] += (s.vz + Math.cos(t * 0.5 + s.phase * 1.3) * s.swayAmp * 0.4) * dt;
+      // gentle wrap so the cloud always surrounds the rider
+      let dx = this.pos[i * 3] - playerPos.x;
+      let dz = this.pos[i * 3 + 2] - playerPos.z;
+      if (dx > R) this.pos[i * 3] -= R * 2; else if (dx < -R) this.pos[i * 3] += R * 2;
+      if (dz > R) this.pos[i * 3 + 2] -= R * 2; else if (dz < -R) this.pos[i * 3 + 2] += R * 2;
+      const dy = this.pos[i * 3 + 1] - playerPos.y;
+      if (dy > 14) this.pos[i * 3 + 1] -= 14; else if (dy < -2) this.pos[i * 3 + 1] += 14;
+    }
+    this.geo.attributes.position.needsUpdate = true;
+  }
+}
+
 // ---------- Campfire (particle fire + light) ----------
 function buildCampfires(scene) {
   const spots = [
@@ -1658,6 +1723,31 @@ class GameAudio {
     f.frequency.exponentialRampToValueAtTime(80, t + 1.8);
     const g = this.ctx.createGain();
     g.gain.value = 0.4;
+    src.connect(f).connect(g).connect(this.master);
+    src.start(t);
+  }
+
+  // water splash: a short bright noise burst with a falling bandpass — hooves in the ford
+  splash(strength = 1) {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime;
+    const len = Math.floor(this.ctx.sampleRate * 0.35);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.pow(1 - i / len, 2.2);
+      d[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(2400 + Math.random() * 800, t);
+    f.frequency.exponentialRampToValueAtTime(500, t + 0.3);
+    f.Q.value = 0.7;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.16 * strength, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
     src.connect(f).connect(g).connect(this.master);
     src.start(t);
   }

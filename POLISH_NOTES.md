@@ -2,6 +2,11 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-05 (motes tick)
+
+**Fixed:**
+- ~~Ford reads as a subtle dip; no splash at the hooves~~ — crossing the river now kicks up pale-blue splash particles at the feet (rate scales with speed) plus a short filtered-noise splash sound (`GameAudio.splash`). Verified by pinning the rider in the ford at speed: ~5 splash particles alive at steady state.
+
 ## 2026-12-05 (lantern tick)
 
 **Fixed:**
@@ -26,5 +31,5 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Open (non-critical):**
 - ~~Wolf-mode toggle parity~~ — fixed in the lantern tick: V now queues during dialogue and lands when the talk ends (see top section).
-- The ford reads as a subtle dip from high camera angles; the water sheet is only 0.6 m deep so it's visually quiet. Could add splash particles at the hooves when crossing (nice-to-have).
+- ~~The ford reads as a subtle dip~~ — fixed in the motes tick: splash particles + splash sound at the hooves when crossing (see top section).
 - Spring hollow floor sits well below the waterline but has no water mesh except the small pool — intentional (it's a dry bowl with a glowing pool), no action needed.

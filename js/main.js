@@ -611,6 +611,7 @@
   const eagle = new Eagle(scene);
   eagle.onScared = () => unlockAch('eagleseye');
   const fireflies = new Fireflies(scene, 150);
+  const motes = new Motes(scene, 320);
   const aurora = new Aurora(scene);
   const shootingStars = new ShootingStars(scene);
   const storm = new Storm(scene);
@@ -2228,6 +2229,19 @@
           weather.type === 'snow' ? 'snow' : 'dirt');
       }
     }
+    // ----- ford splash: hooves and paws through the shallow river -----
+    if (active().pos.y < WORLD.WATER_LEVEL + 0.5 && Math.abs(active().speed) > 3) {
+      splashAcc += dt * Math.min(12, Math.abs(active().speed));
+      if (splashAcc >= 1) {
+        splashAcc = 0;
+        const p = active().pos;
+        particles.emit(
+          p.x + (Math.random() - 0.5) * 1.4, p.y + 0.15, p.z + (Math.random() - 0.5) * 1.4,
+          (Math.random() - 0.5) * 2.4, 1.6 + Math.random() * 2.2, (Math.random() - 0.5) * 2.4,
+          new THREE.Color(0xbfe8ff), 0.5, 6);
+        if (Math.random() < 0.3) audio.splash(Math.min(1, Math.abs(active().speed) / 14));
+      }
+    }
 
     // ----- B-key head shake: Bramble flicks her ears and shakes her mane -----
     if (horseShakeT > 0) {
@@ -2309,6 +2323,7 @@
     updateGlowShrooms(glowShrooms, dt, nightFactor);
     updateBellTower(bellTower, dt);
     dragonflies.update(dt, dn.dayLight);
+    motes.update(dt, t, active().pos, dn.dayLight);
     // lightning: flash + a visible bolt striking somewhere out in the storm, then thunder rolls in
     const prevFlash = storm.flashT;
     storm.update(dt, weather.intensity, () => audio.thunder());
@@ -2440,7 +2455,7 @@
     // village windows glow at night handled via porch light boost
     checkDiscovery();
   }
-  let dustTimer = 0, thunderTimer = 12, nightFactor = 0, input_gallop_flag = false, trackAcc = 0, lastDayLight = 1, starsSeen = 0, breathAcc = 0, birdTimer = 4, wasRaining = false, horseShakeT = 0, snowTrailDist = 0, stonePulseT = 0;
+  let dustTimer = 0, thunderTimer = 12, nightFactor = 0, input_gallop_flag = false, trackAcc = 0, lastDayLight = 1, starsSeen = 0, breathAcc = 0, birdTimer = 4, wasRaining = false, horseShakeT = 0, snowTrailDist = 0, stonePulseT = 0, splashAcc = 0;
   let prevNightFactor = 0, cometNightCooldown = 1;
 
   // ---------- HUD updates ----------
