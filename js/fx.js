@@ -4092,3 +4092,96 @@ class RiverGlow {
     this.points.visible = anyAlive || this.inWater;
   }
 }
+
+// ---------- River Reeds: swaying blades along both banks of the river ----------
+class RiverReeds {
+  constructor(scene, clumps = 110, per = 5) {
+    this.tt = 0;
+    const total = clumps * per;
+    const geo = new THREE.PlaneGeometry(0.14, 1.5, 1, 3);
+    geo.translate(0, 0.75, 0); // pivot at the base so sway bends from the root
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    this.mesh = new THREE.InstancedMesh(geo, mat, total);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.frustumCulled = false; // geometry bounds are one blade at the origin
+    this.blades = [];
+    const cA = new THREE.Color(0x3f6a34), cB = new THREE.Color(0x8aa04a), c = new THREE.Color();
+    let n = 0;
+    let tries = 0;
+    while (n < total && tries < total * 30) {
+      tries++;
+      const z = -430 + Math.random() * 860;
+      const side = Math.random() < 0.5 ? -1 : 1;
+      // march outward until the bank rises out of the water: reeds belong at the edge
+      let edge = -1;
+      for (let d = 1; d < 22; d += 0.4) {
+        if (terrainHeight(riverCenterX(z) + side * d, z) >= WORLD.WATER_LEVEL + 0.1) { edge = d; break; }
+      }
+      if (edge < 0) continue;
+      const x = riverCenterX(z) + side * (edge + 0.3 + Math.random() * 1.5);
+      const h = terrainHeight(x, z);
+      if (h > WORLD.WATER_LEVEL + 3.0) continue;
+      for (let b = 0; b < per && n < total; b++, n++) {
+        this.blades.push({
+          x: x + (Math.random() - 0.5) * 0.9,
+          y: h,
+          z: z + (Math.random() - 0.5) * 0.9,
+          h: 1.4 + Math.random() * 0.9,
+          ph: Math.random() * Math.PI * 2,
+          sp: 0.9 + Math.random() * 0.7,
+          tilt: (Math.random() - 0.5) * 0.16,
+          yaw: Math.random() * Math.PI
+        });
+        c.copy(cA).lerp(cB, Math.random());
+        this.mesh.setColorAt(n, c);
+      }
+    }
+    this.count = n;
+    this.mesh.count = n;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    this.dummy = new THREE.Object3D();
+    scene.add(this.mesh);
+    // cattail heads: brown sausages on a fraction of the blades, riding the same sway
+    this.heads = [];
+    for (let i = 0; i < this.count; i++) {
+      if (Math.random() < 0.45) this.heads.push(i);
+    }
+    const hgeo = new THREE.CylinderGeometry(0.07, 0.055, 0.45, 6);
+    const hmat = new THREE.MeshLambertMaterial({ color: 0x6a4a2a });
+    this.headMesh = new THREE.InstancedMesh(hgeo, hmat, this.heads.length);
+    this.headMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.headMesh.frustumCulled = false;
+    scene.add(this.headMesh);
+    this._up = new THREE.Vector3();
+    this._q = new THREE.Quaternion();
+    this._e = new THREE.Euler();
+  }
+  update(dt, wind) {
+    this.tt += dt;
+    const w = 0.35 + wind * 0.9;
+    for (let i = 0; i < this.count; i++) {
+      const b = this.blades[i];
+      const s = Math.sin(this.tt * b.sp + b.ph);
+      const d = this.dummy;
+      d.position.set(b.x, b.y, b.z);
+      d.rotation.set(Math.cos(this.tt * b.sp * 0.8 + b.ph) * 0.06 * w, b.yaw, b.tilt + s * 0.1 * w);
+      d.scale.set(1, b.h / 1.5, 1);
+      d.updateMatrix();
+      this.mesh.setMatrixAt(i, d.matrix);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+    for (let k = 0; k < this.heads.length; k++) {
+      const b = this.blades[this.heads[k]];
+      const s2 = Math.sin(this.tt * b.sp + b.ph);
+      this._e.set(Math.cos(this.tt * b.sp * 0.8 + b.ph) * 0.06 * w, b.yaw, b.tilt + s2 * 0.1 * w);
+      this._q.setFromEuler(this._e);
+      this._up.set(0, b.h * 0.92, 0).applyQuaternion(this._q);
+      this.dummy.position.set(b.x + this._up.x, b.y + this._up.y, b.z + this._up.z);
+      this.dummy.rotation.copy(this._e);
+      this.dummy.scale.set(1, 1, 1);
+      this.dummy.updateMatrix();
+      this.headMesh.setMatrixAt(k, this.dummy.matrix);
+    }
+    this.headMesh.instanceMatrix.needsUpdate = true;
+  }
+}
