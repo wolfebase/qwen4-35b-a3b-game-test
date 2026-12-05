@@ -3440,3 +3440,105 @@ class VillageCat {
     }
   }
 }
+
+// ---------- River otters: the river's own residents ----------
+// Swim the current, dive when a rider comes too close, surface a bend ahead,
+// and sometimes haul out on the bank to sit up and wash their face.
+class RiverOtter {
+  constructor(scene, count = 3, ripples = null) {
+    this.ripples = ripples;
+    this.list = [];
+    const fur = new THREE.MeshLambertMaterial({ color: 0x4a3826 });
+    const snoutMat = new THREE.MeshLambertMaterial({ color: 0x6a5638 });
+    for (let i = 0; i < count; i++) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), fur);
+      body.scale.set(1.7, 0.85, 0.85);
+      g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), fur);
+      head.position.set(0.42, 0.14, 0);
+      g.add(head);
+      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), snoutMat);
+      snout.position.set(0.55, 0.1, 0);
+      g.add(snout);
+      for (const s of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.045, 5, 4), fur);
+        ear.position.set(0.38, 0.26, s * 0.09);
+        g.add(ear);
+      }
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.05, 0.12), fur);
+      tail.position.set(-0.62, 0, 0);
+      g.add(tail);
+      scene.add(g);
+      const z0 = -200 + Math.random() * 400;
+      this.list.push({
+        g, head, tail,
+        z: z0, dir: Math.random() < 0.5 ? 1 : -1,
+        speed: 1.4 + Math.random() * 0.8,
+        off: (Math.random() - 0.5) * 10,
+        state: 'swim', t: 4 + Math.random() * 8,
+        wakeT: Math.random(),
+        justSurfaced: false
+      });
+    }
+  }
+
+  update(dt, riderPos, t) {
+    for (const o of this.list) {
+      const g = o.g;
+      o.t -= dt;
+      if (o.state === 'swim') {
+        o.z += o.dir * o.speed * dt;
+        if (Math.abs(o.z) > 380) o.dir *= -1;
+        const off = o.off + Math.sin(t * 0.5 + o.z * 0.05) * 3;
+        const x = riverCenterX(o.z) + off;
+        g.position.set(x, WORLD.WATER_LEVEL - 0.1 + Math.sin(t * 2.2 + o.z) * 0.04, o.z);
+        g.rotation.y = o.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+        g.rotation.z = Math.sin(t * 3 + o.z) * 0.06;
+        o.tail.rotation.y = Math.sin(t * 6 + o.z) * 0.4;
+        o.head.rotation.y = 0;
+        // wake rings off the bow
+        o.wakeT -= dt;
+        if (o.wakeT <= 0 && this.ripples) {
+          o.wakeT = 1.1 + Math.random() * 0.5;
+          this.ripples.spawn(x, WORLD.WATER_LEVEL - 0.14, o.z, 2.4, 1.1);
+        }
+        // too close? down they go, and up a bend ahead
+        if (Math.hypot(riderPos.x - x, riderPos.z - o.z) < 8) {
+          o.state = 'dive';
+          o.t = 2.2 + Math.random() * 1.5;
+          o.diveT0 = o.t;
+        } else if (o.t <= 0) {
+          // haul out on the bank for a spell
+          o.state = 'sit';
+          o.t = 5 + Math.random() * 6;
+          const side = Math.random() < 0.5 ? 1 : -1;
+          o.bankX = riverCenterX(o.z) + side * 13;
+        }
+      } else if (o.state === 'dive') {
+        const sink = Math.min(1, (o.diveT0 - o.t) / 0.4);
+        g.position.y = WORLD.WATER_LEVEL - 0.1 - sink * 0.7;
+        if (o.t <= 0) {
+          o.z += o.dir * 12;                     // surface a bend ahead
+          o.justSurfaced = true;
+          o.state = 'swim';
+          o.t = 5 + Math.random() * 9;
+          if (this.ripples) this.ripples.spawn(g.position.x, WORLD.WATER_LEVEL - 0.14, o.z, 3.2, 1.2);
+        }
+      } else {
+        // lying on the bank, washing the face
+        const dx = o.bankX - g.position.x;
+        if (Math.abs(dx) > 0.2) g.position.x += Math.sign(dx) * 1.2 * dt;
+        g.position.y = terrainHeight(g.position.x, o.z) + 0.16;
+        g.rotation.z += (0 - g.rotation.z) * Math.min(1, dt * 3);
+        g.rotation.y = o.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+        o.head.rotation.y = Math.sin(t * 5 + o.z) * 0.5;              // face-washing
+        o.tail.rotation.y = Math.sin(t * 2 + o.z) * 0.2;
+        if (o.t <= 0) {
+          o.state = 'swim';
+          o.t = 6 + Math.random() * 8;
+        }
+      }
+    }
+  }
+}
