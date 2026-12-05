@@ -2858,6 +2858,14 @@
       horse.neckPivot.rotation.y = Math.sin(performance.now() * 0.03) * 0.35 * s;
       if (horseShakeT <= 0) horse.neckPivot.rotation.y = 0;
     }
+    // mane and tail ride the wind and the gallop — they were built to move
+    if (!wolfMode) {
+      const spN = Math.min(1, Math.abs(rider.speed) / 22);
+      horse.tailPivot.rotation.x = 0.15 + spN * 1.05 + Math.sin(t * 2.2) * 0.06 * (0.4 + spN);
+      horse.tailPivot.rotation.z = Math.sin(t * 1.7 + 1) * 0.07 * (0.4 + spN);
+      horse.manePivot.rotation.x = Math.sin(t * 7.3) * 0.1 * (0.3 + spN) + windStrength * 0.04;
+      horse.manePivot.rotation.z = Math.sin(t * 5.1 + 2) * 0.06 * (0.3 + spN);
+    }
 
     // ----- riding achievements -----
     if (Math.hypot(active().pos.x, active().pos.z - 300) > 45) unlockAch('first_ride');

@@ -595,9 +595,10 @@ class Fireflies {
       // clusters: village, wolfwood, and the Blue Spring (the spring's glow a little bluer)
       const r = Math.random();
       let cx, cz;
-      if (r < 0.45) { cx = 0; cz = 300; }
-      else if (r < 0.75) { cx = -180; cz = 60; }
-      else { cx = 220; cz = 180; }   // the Blue Spring hollow
+      if (r < 0.35) { cx = 0; cz = 300; }
+      else if (r < 0.58) { cx = -180; cz = 60; }
+      else if (r < 0.73) { cx = 220; cz = 180; }   // the Blue Spring hollow
+      else { cx = 90; cz = 200; }                  // the south meadows and the farmstead
       const x = cx + (Math.random() - 0.5) * 90;
       const z = cz + (Math.random() - 0.5) * 90;
       pos[i * 3] = x;
