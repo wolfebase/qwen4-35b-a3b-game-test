@@ -85,12 +85,36 @@ class Weather {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
 
     // rain: thin streaks via small elongated points; snow: soft round
+    // soft round flakes: a bare PointsMaterial draws hard squares, and blizzard
+    // flake sizes (0.55) make them obvious
     this.rainMat = new THREE.PointsMaterial({ color: 0x9ab8d8, size: 0.14, transparent: true, opacity: 0, depthWrite: false });
-    this.snowMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.3, transparent: true, opacity: 0, depthWrite: false });
+    this.snowMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.3, transparent: true, opacity: 0, depthWrite: false, alphaMap: makeShadowTexture() });
     this.points = new THREE.Points(geo, this.rainMat);
     this.points.frustumCulled = false;
     scene.add(this.points);
     this.geo = geo;
+
+    // blizzard streaks: thin fast puffs ripping sideways, only visible while
+    // the gust flag is up — the difference between snowfall and a whiteout
+    const scv = document.createElement('canvas');
+    scv.width = scv.height = 64;
+    const sc2 = scv.getContext('2d');
+    const sg = sc2.createRadialGradient(32, 32, 2, 32, 32, 30);
+    sg.addColorStop(0, 'rgba(255,255,255,0.9)');
+    sg.addColorStop(0.6, 'rgba(255,255,255,0.35)');
+    sg.addColorStop(1, 'rgba(255,255,255,0)');
+    sc2.fillStyle = sg; sc2.fillRect(0, 0, 64, 64);
+    const streakTex = new THREE.CanvasTexture(scv);
+    this.streaks = [];
+    for (let i = 0; i < 28; i++) {
+      const mat = new THREE.SpriteMaterial({ map: streakTex, transparent: true, opacity: 0, depthWrite: false, color: 0xeef4f6 });
+      const s = new THREE.Sprite(mat);
+      s.scale.set(6 + Math.random() * 5, 0.5, 1);
+      scene.add(s);
+      this.streaks.push({ s, mat, sp: Math.random(), ph: Math.random() * 6.28, y: 1 + Math.random() * 22, init: false });
+    }
+    this.gust = 0;
+    this.streakT = 0;
   }
 
   setType(type) {
@@ -100,9 +124,27 @@ class Weather {
     this.points.material = type === 'snow' ? this.snowMat : this.rainMat;
   }
 
-  update(dt, center) {
+  update(dt, center, gust = 0) {
     // ease intensity
     this.intensity += (this.targetIntensity - this.intensity) * Math.min(1, dt * 0.5);
+
+    // blizzard streaks ride the gust flag; snowfall alone leaves them dark
+    this.gust += (gust - this.gust) * Math.min(1, dt * 0.5);
+    this.streakT += dt;
+    const gustVis = this.gust * (this.type === 'snow' ? 1 : 0);
+    for (const p of this.streaks) {
+      if (!p.init) {
+        p.s.position.set(center.x + (Math.random() - 0.5) * 120, center.y + p.y, center.z + (Math.random() - 0.5) * 120);
+        p.init = true;
+      }
+      p.s.position.x += (14 + p.sp * 12) * dt * (0.25 + gustVis * 1.4);
+      p.s.position.y = center.y + p.y + Math.sin(this.streakT * 0.8 + p.ph) * 1.5;
+      if (p.s.position.x > center.x + 60) p.s.position.x = center.x - 60;
+      if (Math.abs(p.s.position.z - center.z) > 70) p.s.position.z = center.z + (Math.random() - 0.5) * 120;
+      p.mat.opacity = gustVis * (0.14 + p.sp * 0.12);
+    }
+    this.snowMat.size = 0.3 + this.gust * 0.25;
+
     const vis = this.type === 'none' ? 0 : this.intensity;
     this.rainMat.opacity = this.type === 'rain' ? vis * 0.7 : 0;
     this.snowMat.opacity = this.type === 'snow' ? vis * 0.9 : 0;
@@ -110,14 +152,14 @@ class Weather {
     this.points.visible = true;
 
     const pos = this.geo.attributes.position.array;
-    const fall = this.type === 'snow' ? 6 : 42;
+    const fall = this.type === 'snow' ? 6 + this.gust * 7 : 42;
     const drift = this.type === 'snow' ? 1.2 : 0.5;
     const t = performance.now() * 0.001;
 
     for (let i = 0; i < this.count; i++) {
       pos[i * 3 + 1] -= fall * this.speeds[i] * dt;
       if (this.type === 'snow') {
-        pos[i * 3] += Math.sin(t * 1.3 + i) * drift * dt;
+        pos[i * 3] += (Math.sin(t * 1.3 + i) * drift + this.gust * 16) * dt;
         pos[i * 3 + 2] += Math.cos(t * 1.1 + i * 0.7) * drift * dt;
       }
       // recycle around the camera center
@@ -166,7 +208,7 @@ class DayNight {
       sp[i * 3 + 2] = Math.sin(a) * Math.sin(e) * r;
     }
     starGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-    this.starMat = new THREE.PointsMaterial({ color: 0xcfe0ff, size: 2.2, transparent: true, opacity: 0, fog: false });
+    this.starMat = new THREE.PointsMaterial({ color: 0xcfe0ff, size: 2.2, transparent: true, opacity: 0, fog: false, alphaMap: makeShadowTexture() });
     this.stars = new THREE.Points(starGeo, this.starMat);
     // tilt the dome so the pole sits above the northern horizon, then spin it
     this.starDome = new THREE.Group();
@@ -217,7 +259,7 @@ class DayNight {
       geo.setAttribute('position', new THREE.BufferAttribute(cp, 3));
       const starMat = new THREE.PointsMaterial({
         color: 0xeaf2ff, size: sh.size, transparent: true, opacity: 0,
-        fog: false, depthWrite: false
+        fog: false, depthWrite: false, alphaMap: makeShadowTexture()
       });
       const pts = new THREE.Points(geo, starMat);
       this.starDome.add(pts);
