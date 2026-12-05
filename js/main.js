@@ -419,6 +419,7 @@
   // ---------- butterflies, tracks, cliff pines ----------
   const butterflies = new Butterflies(scene, 16);
   const mist = new MistField(scene, 34);
+  const skyFlock = new SkyFlock(scene);
   const tracks = new Tracks(scene, 70);
   buildCliffPines(scene);
 
@@ -2699,6 +2700,8 @@
 
     // butterflies + hoof tracks (dayLight computed below; use last frame's value)
     butterflies.update(dt, lastDayLight);
+    // daytime bird flocks: only in settled weather — the sky empties when storms roll in
+    if (weather.type === 'none' && weather.intensity < 0.3) skyFlock.update(dt, lastDayLight);
     // dawn mist: the valley breathes fog at first light
     const mistFactor = mist.update(dt, dayNight.time);
     if (mistFactor > 0.55 && prevMist <= 0.55 && !mist.notified) {
@@ -3380,5 +3383,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, forceComet: () => comet.launch() };
 })();

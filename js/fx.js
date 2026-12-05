@@ -2797,3 +2797,89 @@ class MistField {
     return f;
   }
 }
+
+// ---------- Daytime bird flocks: a loose band crossing the high sky ----------
+// Every couple of minutes in good light, a flock wanders over the valley —
+// the daytime sky's answer to the evening murmuration.
+class SkyFlock {
+  constructor(scene, count = 18) {
+    this.scene = scene;
+    this.active = false;
+    this.timer = 35 + Math.random() * 50;   // the first crossing comes sooner
+    this.head = 0;
+    this.dir = 1;
+    this.startX = 0; this.z0 = 0; this.y0 = 80;
+    this.speed = 13;
+    this.group = new THREE.Group();
+    this.group.visible = false;
+    scene.add(this.group);
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x3a3f4a });
+    const wingMat = new THREE.MeshLambertMaterial({ color: 0x2e323c, side: THREE.DoubleSide });
+    this.birds = [];
+    for (let i = 0; i < count; i++) {
+      const b = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.72), bodyMat);
+      b.add(body);
+      const wl = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.42), wingMat);
+      wl.position.set(-0.62, 0.06, 0);
+      const wr = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.42), wingMat);
+      wr.position.set(0.62, 0.06, 0);
+      b.add(wl, wr);
+      b.userData = {
+        ox: (Math.random() - 0.5) * 28,
+        oy: (Math.random() - 0.5) * 11,
+        oz: (Math.random() - 0.5) * 28,
+        ph: Math.random() * Math.PI * 2,
+        sp: 0.8 + Math.random() * 0.45
+      };
+      this.group.add(b);
+      this.birds.push({ g: b, wl, wr });
+    }
+  }
+
+  launch() {
+    this.dir = Math.random() < 0.5 ? 1 : -1;
+    this.startX = -this.dir * 340;
+    this.z0 = (Math.random() - 0.5) * 560;
+    this.y0 = 68 + Math.random() * 32;
+    this.head = 0;
+    this.speed = 11 + Math.random() * 5;
+    this.active = true;
+    this.group.visible = true;
+  }
+
+  update(dt, dayLight) {
+    if (!this.active) {
+      this.timer -= dt;
+      if (this.timer <= 0) {
+        this.timer = 100 + Math.random() * 140;
+        if (dayLight > 0.45 && Math.random() < 0.65) this.launch();
+      }
+      return;
+    }
+    this.head += this.speed * dt;
+    if (this.head > 660) {
+      this.active = false;
+      this.group.visible = false;
+      return;
+    }
+    const t = performance.now() * 0.001;
+    this.group.position.set(
+      this.startX + this.dir * this.head,
+      this.y0 + Math.sin(this.head * 0.01) * 4,
+      this.z0 + Math.sin(this.head * 0.006) * 18
+    );
+    this.group.rotation.y = this.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    for (const bd of this.birds) {
+      const u = bd.g.userData;
+      bd.g.position.set(
+        u.ox + Math.sin(t * 0.7 + u.ph) * 1.7,
+        u.oy + Math.sin(t * 1.1 + u.ph * 2) * 0.9,
+        u.oz
+      );
+      const flap = Math.sin(t * 7 * u.sp + u.ph);
+      bd.wl.rotation.z = flap * 0.55;
+      bd.wr.rotation.z = -flap * 0.55;
+    }
+  }
+}
