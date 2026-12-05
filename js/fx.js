@@ -755,7 +755,7 @@ class Fireflies {
       pos[i * 3] = x;
       pos[i * 3 + 1] = terrainHeight(x, z) + 1 + Math.random() * 3;
       pos[i * 3 + 2] = z;
-      this.seeds.push({ x, z, phase: Math.random() * Math.PI * 2, speed: 0.5 + Math.random() });
+      this.seeds.push({ x, z, phase: Math.random() * Math.PI * 2, speed: 0.5 + Math.random(), g: 0 });
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -770,7 +770,7 @@ class Fireflies {
     this.geo = geo;
   }
 
-  update(dt, nightFactor, camPos) {
+  update(dt, nightFactor, camPos, lanternPos) {
     this.mat.opacity = Math.max(0, nightFactor - 0.3) * 1.3;
     if (this.mat.opacity <= 0.01) { this.points.visible = false; return; }
     this.points.visible = true;
@@ -779,9 +779,28 @@ class Fireflies {
     const col = this.geo.attributes.color.array;
     for (let i = 0; i < this.count; i++) {
       const s = this.seeds[i];
-      pos[i * 3] = s.x + Math.sin(t * s.speed + s.phase) * 2.5;
-      pos[i * 3 + 1] += Math.sin(t * 1.7 + s.phase * 2) * 0.004;
-      pos[i * 3 + 2] = s.z + Math.cos(t * s.speed * 0.8 + s.phase) * 2.5;
+      let px = s.x + Math.sin(t * s.speed + s.phase) * 2.5;
+      let py = pos[i * 3 + 1] + Math.sin(t * 1.7 + s.phase * 2) * 0.004;
+      let pz = s.z + Math.cos(t * s.speed * 0.8 + s.phase) * 2.5;
+      // a lit lantern is the brightest thing in the meadow at night: nearby
+      // bugs gather around it in a slow orbit instead of drifting on alone
+      if (lanternPos) {
+        // the gather factor is state, not a per-frame step: the drift position
+        // is rebuilt from the seed every frame, so a single step never lands
+        const d = Math.hypot(lanternPos.x - s.x, lanternPos.z - s.z);
+        const gate = Math.min(1, Math.max(0, (18 - d) / 10));
+        s.g += (gate - s.g) * Math.min(1, dt * 0.9);
+        if (s.g > 0.01) {
+          const oa = t * 0.7 + s.phase * 3;
+          const or = 0.9 + (i % 4) * 0.4;
+          px += (lanternPos.x + Math.cos(oa) * or - px) * s.g;
+          py += (lanternPos.y + 0.5 + Math.sin(t * 1.3 + s.phase) * 0.5 - py) * s.g;
+          pz += (lanternPos.z + Math.sin(oa) * or - pz) * s.g;
+        }
+      } else if (s.g > 0) {
+        s.g = Math.max(0, s.g - dt * 0.5);
+      }
+      pos[i * 3] = px; pos[i * 3 + 1] = py; pos[i * 3 + 2] = pz;
       // a pulse wave rolls across the valley while every bug still flickers on
       // its own clock — the meadows breathe in light instead of blinking in
       // unison like one big lamp
@@ -799,6 +818,40 @@ class Fireflies {
     }
     this.geo.attributes.position.needsUpdate = true;
     this.geo.attributes.color.needsUpdate = true;
+  }
+}
+
+// ---------- Lantern swarm: a handful of bugs that dance around a lit lantern ----------
+// The valley's fireflies live in clusters and can't always be near the rider;
+// this small swarm is the lantern's own company — it fades in with the flame
+// and orbits it while the light is lit after dark.
+class LanternSwarm {
+  constructor(scene, count = 8) {
+    this.items = [];
+    const geo = new THREE.SphereGeometry(0.09, 6, 5);
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xd8e878, transparent: true, opacity: 0, fog: false });
+      const m = new THREE.Mesh(geo, mat);
+      m.visible = false;
+      scene.add(m);
+      this.items.push({ mesh: m, mat, r: 0.8 + Math.random() * 1.4, sp: 0.8 + Math.random() * 1.2, ph: Math.random() * 6.28, yb: 0.3 + Math.random() * 0.8 });
+    }
+    this.on = 0;
+  }
+  update(dt, nightFactor, lanternPos, lanternOn) {
+    const target = lanternOn && nightFactor > 0.35 ? 1 : 0;
+    this.on += (target - this.on) * Math.min(1, dt * 2);
+    const t = performance.now() * 0.001;
+    for (const f of this.items) {
+      f.mat.opacity = this.on * (0.5 + Math.sin(t * 2.4 + f.ph) * 0.4);
+      f.mesh.visible = f.mat.opacity > 0.02 && !!lanternPos;
+      if (!f.mesh.visible) continue;
+      const a = t * f.sp + f.ph;
+      f.mesh.position.set(
+        lanternPos.x + Math.cos(a) * f.r,
+        lanternPos.y + 0.4 + Math.sin(t * 1.7 + f.ph) * f.yb,
+        lanternPos.z + Math.sin(a) * f.r);
+    }
   }
 }
 

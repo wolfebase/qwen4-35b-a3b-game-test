@@ -1144,6 +1144,20 @@
 
   // ---------- photo mode ----------
   let photoMode = false;
+  // film looks for the gallery: cycle with U while in photo mode
+  const PHOTO_FILTERS = [
+    { name: 'plain', css: '' },
+    { name: 'golden hour', css: 'sepia(0.32) saturate(1.3) brightness(1.06)' },
+    { name: 'moonlit', css: 'saturate(0.72) brightness(1.14) contrast(1.08)' },
+    { name: 'storybook', css: 'saturate(1.4) contrast(1.14) sepia(0.1)' },
+    { name: 'silverprint', css: 'grayscale(1) contrast(1.12) brightness(1.04)' }
+  ];
+  let photoFilter = 0;
+  function updatePhotoHint() {
+    const h = document.querySelector('#photomode .hint');
+    if (h) h.textContent = 'Photo mode — drag to look · F to capture · U filter: ' + PHOTO_FILTERS[photoFilter].name
+      + ' · 1 head high / 2 grazing / 3 to the camera · P or Esc to exit · the world keeps moving';
+  }
   const POSE_LABELS = {
     proud: 'Head high, chest out — the portrait pose.',
     graze: 'Nose to the grass, pretending this is all about lunch.',
@@ -1162,7 +1176,7 @@
     if (!on) setPhotoPose(null);
     document.getElementById('photomode').classList.toggle('hidden', !on);
     document.getElementById('hud').style.opacity = on ? '0' : '1';
-    if (on) camYawOffset = 0;
+    if (on) { camYawOffset = 0; updatePhotoHint(); }
     refreshStaminaVis();
   }
 
@@ -1217,7 +1231,10 @@
     const w = 960;
     c.width = w;
     c.height = Math.max(1, Math.round(src.height * (w / src.width)));
-    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    const ctx2 = c.getContext('2d');
+    ctx2.filter = PHOTO_FILTERS[photoFilter].css || 'none';
+    ctx2.drawImage(src, 0, 0, c.width, c.height);
+    ctx2.filter = 'none';
     photos.unshift({ url: c.toDataURL('image/jpeg', 0.8), when: new Date(), whenMs: Date.now(), caption: placeCaption() });
     if (photos.length > 8) photos.pop();
     persistPhotos();
@@ -1269,6 +1286,8 @@
   const eagle = new Eagle(scene);
   eagle.onScared = () => unlockAch('eagleseye');
   const fireflies = new Fireflies(scene, 150);
+  const lanternSwarm = new LanternSwarm(scene, 8);
+  const _lanternVec = new THREE.Vector3();
   const motes = new Motes(scene, 320);
   const aurora = new Aurora(scene);
   const shootingStars = new ShootingStars(scene);
@@ -1575,6 +1594,11 @@
     if (photoMode && (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3')) {
       const p = ['proud', 'graze', 'turn'][Number(e.code.slice(-1)) - 1];
       setPhotoPose(photoPose === p ? null : p);
+    }
+    if (photoMode && e.code === 'KeyU') {
+      photoFilter = (photoFilter + 1) % PHOTO_FILTERS.length;
+      showToast('Filter — ' + PHOTO_FILTERS[photoFilter].name, 2600);
+      updatePhotoHint();
     }
     if (e.code === 'Escape') { const gal = $('photo-gallery'); if (!gal.classList.contains('hidden')) { gal.classList.add('hidden'); return; } if (!$('credits').classList.contains('hidden')) { hideCredits(); return; } if (!settingsEl.classList.contains('hidden')) { settingsEl.classList.add('hidden'); return; } if (!$('journal').classList.contains('hidden')) { toggleJournal(); return; } if (!$('stats-panel').classList.contains('hidden')) { toggleStats(); return; } if (photoMode) setPhotoMode(false); closeWorldMap(); }
     if (e.code === 'KeyJ') toggleJournal();
@@ -4482,7 +4506,10 @@
     birds.update(dt, nightFactor, active().pos);
     eagle.update(dt, nightFactor, active().pos, active().speed);
     updateNPCs(dt);
-    fireflies.update(dt, nightFactor, camera.position);
+    fireflies.update(dt, nightFactor, camera.position,
+      lanternOn ? lanternLight.getWorldPosition(_lanternVec) : null);
+    lanternSwarm.update(dt, nightFactor,
+      lanternOn ? lanternLight.getWorldPosition(_lanternVec) : null, lanternOn);
     updateFairyRing(dt, nightFactor);
     aurora.update(dt, nightFactor, t, 1 + seasonSnowMix * 0.7);
     murmur.update(dt, nightFactor, t, active().pos);
