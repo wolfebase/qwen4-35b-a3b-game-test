@@ -1985,7 +1985,7 @@ class GameAudio {
     try {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.5;
+      this.master.gain.value = this.vol != null ? this.vol : 0.5;
       this.master.connect(this.ctx.destination);
       this.enabled = true;
       this.startWind();
@@ -2014,7 +2014,7 @@ class GameAudio {
     this._wf.gain.setTargetAtTime(target, this.ctx.currentTime, 0.5);
   }
 
-  setVolume(v) { if (this.master) this.master.gain.value = v; }
+  setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = v; }
 
   // speed-scaled wind: call every frame with current speed (m/s)
   setWind(speed, gallopping) {

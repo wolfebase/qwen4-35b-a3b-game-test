@@ -3219,12 +3219,17 @@
 
   // ---------- minimap ----------
   const mmCanvas = document.getElementById('minimap-canvas');
+  const mmWrap = document.getElementById('minimap');
   const mmCtx = mmCanvas.getContext('2d');
   const MM_SCALE = 170 / (WORLD.SIZE * 1.05);   // whole world fits
   // the map disc follows the season — the world stopped being green-in-December
   const MM_TINT = { spring: '#41703c', summer: '#3a5a32', autumn: '#77683a', winter: '#c9d6de' };
   function drawMinimap() {
-    if (document.getElementById('set-minimap').value === 'off') return;
+    // "off" hides the whole disc — an early return alone left the last frame
+    // frozen on screen like a stuck photograph
+    const mmOff = document.getElementById('set-minimap').value === 'off';
+    mmWrap.style.display = mmOff ? 'none' : '';
+    if (mmOff) return;
     const cx = 85, cy = 85;
     mmCtx.clearRect(0, 0, 170, 170);
     // terrain tint
@@ -3476,6 +3481,23 @@
     }
   }
 
+  // ---------- settings that outlive a reload ----------
+  // volume and minimap are preferences; time of day and weather are the scene's
+  // current state and deliberately reset on a fresh visit
+  const PREF_KEY = 'longRideHome.prefs.v1';
+  const prefs = { vol: 0.5, minimap: 'on' };
+  try {
+    const p = JSON.parse(localStorage.getItem(PREF_KEY) || 'null');
+    if (p && typeof p === 'object') {
+      if (typeof p.vol === 'number' && isFinite(p.vol)) prefs.vol = Math.min(1, Math.max(0, p.vol));
+      if (p.minimap === 'on' || p.minimap === 'off') prefs.minimap = p.minimap;
+    }
+  } catch (e) {}
+  function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) {} }
+  $('set-vol').value = String(prefs.vol);
+  $('set-minimap').value = prefs.minimap;
+  audio.setVolume(prefs.vol);   // remembered before the audio context exists
+
   // ---------- settings panel ----------
   const settingsEl = $('settings');
   $('settings-btn').addEventListener('click', () => {
@@ -3505,7 +3527,8 @@
     seasonAnchorDay = rideDays;
     try { localStorage.setItem('longRideHome.seasonAnchor', String(seasonAnchorDay)); } catch (err) {}
   });
-  $('set-vol').addEventListener('input', e => { if (!audio.ctx) audio.init(); audio.setVolume(parseFloat(e.target.value)); });
+  $('set-vol').addEventListener('input', e => { if (!audio.ctx) audio.init(); audio.setVolume(parseFloat(e.target.value)); prefs.vol = parseFloat(e.target.value); savePrefs(); });
+  $('set-minimap').addEventListener('change', e => { prefs.minimap = e.target.value; savePrefs(); });
 
   // ---------- stamina bar: only while riding, never on the title screen or in photo mode ----------
   const staminaWrap = $('stamina-wrap');
