@@ -553,6 +553,7 @@
     document.getElementById('photomode').classList.toggle('hidden', !on);
     document.getElementById('hud').style.opacity = on ? '0' : '1';
     if (on) camYawOffset = 0;
+    refreshStaminaVis();
   }
 
   // ---------- photo captures: F in photo mode snaps the canvas into a gallery ----------
@@ -1032,6 +1033,7 @@
     unlockAch('homecoming');
     fireworks.launch(12);   // celebration over Emberstead
     $('freeroam').classList.remove('hidden');
+    refreshStaminaVis();
     objText.textContent = ''; objSub.textContent = '';
     beaconCol.visible = false;
     save();
@@ -1326,12 +1328,21 @@
   $('set-weather').addEventListener('change', e => weather.setType(e.target.value));
   $('set-vol').addEventListener('input', e => { if (!audio.ctx) audio.init(); audio.setVolume(parseFloat(e.target.value)); });
 
+  // ---------- stamina bar: only while riding, never on the title screen or in photo mode ----------
+  const staminaWrap = $('stamina-wrap');
+  function refreshStaminaVis() {
+    const show = state.mode !== 'title' && !photoMode;
+    staminaWrap.classList.toggle('hidden', !show);
+  }
+  refreshStaminaVis();   // start hidden behind the title screen
+
   // ---------- title screen ----------
   $('btn-new').addEventListener('click', () => {
     audio.init();
     state.mode = 'story';
     titleEl.classList.add('hidden');
     hud.classList.remove('hidden');
+    refreshStaminaVis();
     startChapter(0);
   });
   $('btn-continue').addEventListener('click', () => {
@@ -1340,6 +1351,7 @@
     state.mode = 'story';
     titleEl.classList.add('hidden');
     hud.classList.remove('hidden');
+    refreshStaminaVis();
     if (s) {
       rider.pos.x = s.pos[0]; rider.pos.z = s.pos[1];
       rider.heading = s.heading || 0;
@@ -1357,6 +1369,7 @@
     titleEl.classList.add('hidden');
     hud.classList.remove('hidden');
     $('freeroam').classList.remove('hidden');
+    refreshStaminaVis();
     objText.textContent = '';
   });
   if (loadSave()) $('btn-continue').classList.remove('hidden');
