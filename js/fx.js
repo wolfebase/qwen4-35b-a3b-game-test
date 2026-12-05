@@ -4773,6 +4773,7 @@ class SpringLilies {
     const g = new THREE.Group();
     const padMat = new THREE.MeshLambertMaterial({ color: 0x4a8a42, side: THREE.DoubleSide });
     const bloomMat = new THREE.MeshLambertMaterial({ color: 0xf0a0c0 });
+    this.blooms = [];
     for (let i = 0; i < 9; i++) {
       const a = Math.random() * Math.PI * 2;
       const r = 3 + Math.random() * 6.5;
@@ -4787,10 +4788,23 @@ class SpringLilies {
         const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), bloomMat);
         bloom.position.set(x, py + 0.12, z);
         g.add(bloom);
+        this.blooms.push(bloom);
       }
     }
     scene.add(g);
     this.group = g;
+    this.py = py;
+    this.open = 1;
+  }
+  // water lilies keep their own hours: blooms open with the sun and close
+  // down to their pads after dark, the way the real things do
+  update(dt, nightFactor) {
+    const target = nightFactor > 0.45 ? 0 : 1;
+    this.open += (target - this.open) * Math.min(1, dt * 0.7);
+    for (const b of this.blooms) {
+      b.scale.setScalar(0.22 + 0.78 * this.open);
+      b.position.y = this.py + 0.05 + 0.07 * this.open;
+    }
   }
 }
 // ============================================================

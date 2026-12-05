@@ -961,6 +961,8 @@
   const auroraGlow = new AuroraGlow(scene);
   const well = new VillageWell(scene, 62, 312);
   const lilies = new SpringLilies(scene, 220, 180, terrainHeight(220, 180) + 0.6);
+  let coatWet = 0;
+  const _wetBlue = new THREE.Color(0x2a3a4a);
   const glow = new RiverGlow(scene);
   const reeds = new RiverReeds(scene);
   const snowTracks = new SnowTracks(scene);
@@ -4430,6 +4432,30 @@
       }
     }
     updateFishJump(dt);
+    lilies.update(dt, nightFactor);
+    // rain soaks the coat: everything on the horse and rider darkens and cools
+    // while it's wet, and dries out slowly once the sky clears
+    {
+      const wetTarget = weather.type === 'rain' ? Math.min(1, weather.intensity) : 0;
+      // soaks in slower than it dries out
+      coatWet += (wetTarget - coatWet) * Math.min(1, dt * (wetTarget > coatWet ? 0.5 : 1.2));
+      if (coatWet > 0.01) {
+        const k = 1 - 0.34 * coatWet;
+        horse.group.traverse(o => {
+          if (!o.isMesh || !o.material || !o.material.color) return;
+          const m = o.material;
+          if (m.userData.base == null) m.userData.base = m.color.getHex();
+          m.color.setHex(m.userData.base).multiplyScalar(k).lerp(_wetBlue, 0.22 * coatWet);
+        });
+      } else if (horse.group.userData.wetApplied) {
+        horse.group.traverse(o => {
+          if (!o.isMesh || !o.material || !o.material.color || o.material.userData.base == null) return;
+          o.material.color.setHex(o.material.userData.base);
+        });
+        horse.group.userData.wetApplied = false;
+      }
+      horse.group.userData.wetApplied = coatWet > 0.01;
+    }
     cloudSea.update(dt, dayNight.time, windStrength, auroraGlow.level);
     if (!cloudSeen && cloudSea.op > 0.55 && active().pos.y > 12) {
       cloudSeen = true;
