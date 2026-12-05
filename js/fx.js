@@ -5854,3 +5854,58 @@ class PondShimmer {
     this.geo.attributes.color.needsUpdate = true;
   }
 }
+
+// ---------- Cloud sea: an inversion layer the valley floats above ----------
+// A deck of soft flattened billboards at mid height; brightest at dawn and
+// dusk, thin blue-grey at night, a low haze by day. Reads as weather only
+// when the terrain rises above it, which is the point: the peaks become
+// islands in a white sea.
+class CloudSea {
+  constructor(scene, count = 64) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 128;
+    const g = cv.getContext('2d');
+    const rad = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+    rad.addColorStop(0, 'rgba(255,255,255,0.85)');
+    rad.addColorStop(0.55, 'rgba(255,255,255,0.38)');
+    rad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = rad;
+    g.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(cv);
+    this.mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, color: 0xffffff });
+    this.sprites = [];
+    for (let i = 0; i < count; i++) {
+      const s = new THREE.Sprite(this.mat);
+      const a = Math.random() * Math.PI * 2;
+      const r = 40 + Math.random() * 400;
+      s.position.set(Math.cos(a) * r, 14 + (Math.random() - 0.5) * 5, Math.sin(a) * r);
+      const w = 70 + Math.random() * 90;
+      s.scale.set(w, w * (0.22 + Math.random() * 0.12), 1);
+      s.material.rotation = 0;
+      scene.add(s);
+      this.sprites.push(s);
+    }
+    this.op = 0;
+    this._white = new THREE.Color(0xffffff);
+    this._pink = new THREE.Color(0xf6d7bc);
+    this._amber = new THREE.Color(0xe8b088);
+    this._night = new THREE.Color(0x39445c);
+    this._c = new THREE.Color();
+  }
+  update(dt, time, wind) {
+    // dawn and dusk windows around t=0.25 and t=0.75
+    const d = Math.max(0, 1 - Math.abs(time - 0.25) / 0.13);
+    const k = Math.max(0, 1 - Math.abs(time - 0.75) / 0.13);
+    const night = (time < 0.14 || time > 0.86) && d < 0.1 && k < 0.1;
+    this.op = Math.min(0.95, 0.16 + 0.74 * Math.max(d, k * 0.85) + (night ? 0.14 : 0));
+    this.mat.opacity = this.op;
+    this._c.copy(this._white).lerp(this._pink, d).lerp(this._amber, k * 0.7);
+    if (night) this._c.lerp(this._night, 0.75);
+    this.mat.color.copy(this._c);
+    const drift = (0.4 + wind) * 2.2 * dt;
+    for (const s of this.sprites) {
+      s.position.x += drift;
+      if (s.position.x > 460) s.position.x = -460;
+    }
+  }
+}

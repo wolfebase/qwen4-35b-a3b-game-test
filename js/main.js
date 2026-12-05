@@ -34,9 +34,14 @@
   const marker = buildMarker(scene);
   const clouds = buildClouds(scene);
   const cloudShadows = new CloudShadows(scene, clouds);
+  const skyCloudMat = clouds.children[0].children[0].material;
+  const _cloudPink = new THREE.Color(0xf0c0a0);
+  const _cloudNight = new THREE.Color(0x2a3242);
   const dew = new DewSparkle(scene);
   const frostSparkle = new FrostSparkle(scene);
   const pondShimmer = new PondShimmer(scene);
+  const cloudSea = new CloudSea(scene, 110);
+  let cloudSeen = false;
   const cat = new VillageCat(scene, 42, 299);   // naps by the green, away from the horseshoe stake
   const festoon = new FestoonLights(scene, [[36, 290], [50, 290], [54, 302], [38, 302]]);
   const leafFall = new LeafFall(scene, -180, 60, 110, 70);
@@ -1275,6 +1280,19 @@
           if (!inFoot(cx, cz)) { behind.x = cx; behind.z = cz; break; }
         }
         behind.y = terrainHeight(behind.x, behind.z) + height;
+      }
+    }
+
+    // ridge avoidance: on summit ridges the ground between camera and rider
+    // can sit above the sight line and fill the frame with rock — lift the
+    // camera just enough that the sight line clears the slope
+    {
+      const targetY = pl.pos.y + 2.2;
+      for (let i = 1; i <= 6; i++) {
+        const f = i / 7;
+        const g = terrainHeight(behind.x + (pl.pos.x - behind.x) * f, behind.z + (pl.pos.z - behind.z) * f) + 1.5;
+        const minY = (g - targetY * f) / (1 - f);
+        if (minY > behind.y) behind.y = minY;
       }
     }
 
@@ -3418,6 +3436,16 @@
         }
       }
     }
+    // sky clouds keep their own light — lambert alone goes muddy olive
+    // under dim dawn light against a pink sky
+    {
+      const ct = dayNight.time;
+      const cd = Math.max(0, 1 - Math.abs(ct - 0.25) / 0.13);
+      const ck = Math.max(0, 1 - Math.abs(ct - 0.75) / 0.13);
+      skyCloudMat.color.setHex(0xffffff).lerp(_cloudPink, cd * 0.55).lerp(_cloudPink, ck * 0.4);
+      if (ct < 0.14 || ct > 0.86) skyCloudMat.color.lerp(_cloudNight, 0.75);
+      skyCloudMat.emissive.copy(skyCloudMat.color).multiplyScalar(0.5);
+    }
     // clouds drift
     for (const c of clouds.children) {
       c.position.x += c.userData.speed * dt;
@@ -3826,6 +3854,12 @@
       showToast('The frost catches the starlight — the whole valley, scattered with cold diamonds.', 5000);
     }
     pondShimmer.update(dt, nightFactor, auroraGlow.level, season);
+    cloudSea.update(dt, dayNight.time, windStrength);
+    if (!cloudSeen && cloudSea.op > 0.55 && active().pos.y > 12) {
+      cloudSeen = true;
+      unlockAch('cloudfloor');
+      showToast('The valley drops away under a sea of cloud — from up here the peaks are island shores.', 5200);
+    }
     if (pondShimmer.win > 0.5 && !pondShimmer.toasted) {
       pondShimmer.toasted = true;
       unlockAch('pondlight');
@@ -4702,5 +4736,6 @@
 
   // debug hook (used by automated tests; harmless in play)
   window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, fogbank: () => ({ phase: fogbank.phase, mix: +fogbank.mix.toFixed(2), wait: Math.round(fogbank.wait) }), forceFog: () => { fogbank.wait = 0.01; }, cairns: () => cairns.map(c => c.count), ducks: () => ducks.members.map(m => m.g.visible ? [Math.round(m.g.position.x), Math.round(m.g.position.z), +m.g.position.y.toFixed(2)] : null), best: () => [...bestSeen], flags: () => flags.met, breath: () => breath.live, frost: () => +frostSparkle.win.toFixed(2), beaver: () => ({ state: beaver.state, met: beaver.met, x: +beaver.group.position.x.toFixed(1), z: +beaver.group.position.z.toFixed(1) }), doubleBow: () => { rainbow.appear(); rainbow.double = true; rainbow.doubleFlag = true; return true; }, days: () => rideDays, grandpa: () => !!grandpaNpc, grandpaPos: () => grandpaNpc ? [grandpaNpc.x, grandpaNpc.z] : null, pondLight: () => ({ win: +pondShimmer.win.toFixed(2), mood: pondShimmer.mood }), dog: () => ({ following: dogFollowing, x: +biscuit.group.position.x.toFixed(1), z: +biscuit.group.position.z.toFixed(1) }), puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();
