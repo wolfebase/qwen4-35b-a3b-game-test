@@ -1,0 +1,220 @@
+// ============================================================
+//  Story data for "The Long Ride Home"
+// ============================================================
+
+// ---------- Rainbows: appear after the rain clears, in the sun's direction ----------
+const RAINBOW_COLORS = [0xff5a5a, 0xffa94d, 0xffe066, 0x8ce99a, 0x66d9e8, 0x748ffc, 0xb197fc];
+
+// ---------- Wildlife: foxes that dart between cover at dawn and dusk ----------
+const FOX_SPAWNS = [
+  { x: -150, z: 30 }, { x: -120, z: 90 }, { x: -185, z: 10 },   // Wolfwood edge
+  { x: 90, z: 40 }, { x: 140, z: -30 },                          // east meadows
+  { x: -60, z: -200 }, { x: 40, z: -250 }                        // south fields
+];
+
+const STORY = {
+  title: "The Long Ride Home",
+  prologue: [
+    "The letter came three days ago, carried over the pass by a stranger with a grey horse.",
+    "Grandpa Aldous, who taught you to ride before you could walk, is fading. The village of Emberstead has not been the same since the old lighthouse went dark.",
+    "You are the last of his family who still knows the way. The storm season is coming, and there is only one road left: the long ride home.",
+    "Your mare Bramble waits at the gate. She always did know when something mattered."
+  ],
+
+  chapters: [
+    {
+      id: 1,
+      title: "Chapter I — The Road South",
+      intro: [
+        "The old road south winds through the Greenwold, tall grass brushing your stirrups.",
+        "Grandpa's marker is ahead, where the road bends toward the hills. Ride to it."
+      ],
+      outro: [
+        "You find the marker: a plain stone by a split oak. 'Ride slow, kid,' it says, in his handwriting.",
+        "He rode this road every week for forty years. You understand now why he never moved closer."
+      ],
+      objectives: [
+        { type: "goto", x: 60, z: -140, radius: 9, label: "Ride to Grandpa's marker" },
+        { type: "collect", item: "lantern", count: 3, label: "Collect lanterns along the way" }
+      ],
+      collectSpots: [ { x: 20, z: -60 }, { x: 45, z: -100 }, { x: 55, z: -125 } ]
+    },
+    {
+      id: 2,
+      title: "Chapter II — The Wolfwood",
+      intro: [
+        "The road ends where the Wolfwood begins. Grandpa's journal warned you: 'The wood takes the loud and keeps the kind.'",
+        "An old hermit lives at the edge of the trees — Mara, who knew Grandpa for decades. Find her cabin."
+      ],
+      outro: [
+        "Mara reads the letter twice, then sets it down. 'So it's come to this. The lighthouse keeper's last kin.'",
+        "'The light went out because the old beacon oil is gone. But there is a spring in the hills that burns like oil, blue and clean. My grandmother tapped it. I'll show you — if you ride with me tomorrow.'"
+      ],
+      objectives: [
+        { type: "goto", x: -180, z: 60, radius: 9, label: "Find Mara's cabin in the Wolfwood" }
+      ]
+    },
+    {
+      id: 3,
+      title: "Chapter III — The Blue Spring",
+      intro: [
+        "Dawn. Mara rides ahead, marking trees with white stone as you go.",
+        "The spring is hidden in a hollow past the ridge. Fill your lanterns from the blue water — gather three."
+      ],
+      outro: [
+        "The water is cold and glows faintly, like a star dissolved in it. Mara smiles as you tie the lanterns shut.",
+        "'Now,' she says, 'we ride for the light.'"
+      ],
+      objectives: [
+        { type: "goto", x: 220, z: 180, radius: 10, label: "Ride to the hidden hollow" },
+        { type: "collect", item: "spring", count: 3, label: "Fill lanterns at the blue spring" }
+      ],
+      collectSpots: [ { x: 210, z: 195 }, { x: 232, z: 172 }, { x: 218, z: 160 } ]
+    },
+    {
+      id: 4,
+      title: "Chapter IV — The Climb",
+      intro: [
+        "The lighthouse stands on the Windward Cliffs, and the only way up is the old shepherds' path.",
+        "Mara's voice is gone now — she turned back at the ridge. 'The cliff remembers you,' she called. 'Even if you forget.'",
+        "Climb to the lighthouse gate."
+      ],
+      outro: [
+        "The gate hangs open. Inside, the great beacon tower is dark and silent, a hundred steps of spiral iron.",
+        "At the top, the old lamp housing waits — and so does something else. A stranger, feeding what's left of a fire in the hearth below."
+      ],
+      objectives: [
+        { type: "goto", x: -40, z: -320, radius: 10, label: "Climb to the lighthouse gate" }
+      ]
+    },
+    {
+      id: 5,
+      title: "Chapter V — The Keeper",
+      intro: [
+        "The stranger does not look up. 'Aldous sent you? He said you would come. Said the world would need one last rider.'"
+      ],
+      outro: [
+        "The stranger is Silas — the lighthouse keeper's apprentice, who stayed when everyone else left.",
+        "'The oil is gone, but the spring-water burns,' he says, looking at your lanterns. 'Light it, and Emberstead will see the road home for years to come.'",
+        "Together you climb the hundred steps. You pour the blue fire into the great lamp. It catches — a flame like a morning star.",
+        "Below, in the valley, one by one, windows light up. Someone is ringing the village bell."
+      ],
+      objectives: [
+        { type: "goto", x: -40, z: -345, radius: 8, label: "Climb the tower to the lamp" }
+      ]
+    },
+    {
+      id: 6,
+      title: "Chapter VI — The Long Ride Home",
+      intro: [
+        "The light burns. The storm breaks harmlessly offshore.",
+        "Now there is only one road left to ride: home. Emberstead waits in the valley, and Grandpa's porch light is on."
+      ],
+      outro: [
+        "You ride down the switchbacks with the wind in your mane and the beacon turning behind you.",
+        "Emberstead. The bakery, the forge, the schoolyard — everything exactly as he remembered it, because he never stopped remembering it.",
+        "Grandpa Aldous is on the porch, wrapped in a blanket, smiling. 'Ride slow,' he says. And you do.",
+        "— THE END —",
+        "Thank you for riding. Free roam is yours now: the whole world is open."
+      ],
+      objectives: [
+        { type: "goto", x: 0, z: 300, radius: 12, label: "Ride home to Emberstead" }
+      ]
+    }
+  ]
+};
+
+// Dialogue for NPCs (index by npc id)
+const NPC_DIALOGUE = {
+  mara: [
+    "Mara: 'The wood is quieter than it used to be. Ride kind, and it will ride kind with you.'",
+    "Mara: 'Grandpa Aldous used to bring me bread every solstice. Forty years, never missed.'"
+  ],
+  silas: [
+    "Silas: 'Aldous kept the light for fifty years. His boots wore through at the same spot on the stairs.'"
+  ],
+  robin: [
+    "Robin the cartographer: 'Every map is a portrait of the person who drew it. Mine keeps changing — that's the point.'",
+    "Robin: 'The valley keeps secrets. Wishin' stones, foxes at dusk, stars that fall at midnight... I've dedicated my life to writing them all down.'",
+    "Robin: 'If you find a wishing stone, press your palm to its rune. They're warmer than they look. Always have been.'"
+  ]
+};
+
+// ---------- Lore notes: scattered collectible pages of Grandpa's journal ----------
+const LORE_NOTES = [
+  { id: 'journal1', x: 30, z: 260, title: 'Journal — the first day',
+    text: "Bramble was a bad-tempered colt when I got her. She bit. Then she decided I hadn't. Sixty years later she still decides, every morning, whether I ride or walk. So far she has always decided." },
+  { id: 'journal2', x: -150, z: 20, title: 'Journal — the Wolfwood',
+    text: "Mara asks why I keep coming out this far for bread and conversation. The truth is the wood is the only place left where nobody knows my name. Here I am just a man and a old dog and the trees don't care either way." },
+  { id: 'journal3', x: 205, z: 165, title: 'Journal — the spring',
+    text: "Found the blue spring again this year, up in the hollow. It burns cold. Silas says that's impossible. Silas has never seen his mother ride a horse in a storm, which is the last time I saw her either." },
+  { id: 'journal4', x: -60, z: -280, title: 'Journal — the cliffs',
+    text: "Fifty years of climbing these switchbacks and my knees file a complaint every single time. The lighthouse doesn't care. That's why I like it. It asks nothing of you except that you show up." },
+  { id: 'journal5', x: 120, z: -60, title: 'Journal — on storms',
+    text: "The storm season came early this year. I lit the beacon and watched it sweep the valleys and thought: every light in every window out there is someone deciding the dark doesn't win tonight. Good people, all of them. Tired, but good." },
+  { id: 'journal6', x: -250, z: 140, title: 'Journal — Mara',
+    text: "Mara says the wood takes the loud and keeps the kind. I think she means it literally. The trees lean away from shouting and grow toward kindness. I have tested this. With a lute. It was not a good experiment." },
+  { id: 'journal7', x: 80, z: 120, title: 'Journal — on riding',
+    text: "A child asked me today how I ride so sure across open ground. I said: you don't look at where you're going, you look at where you're not. She looked confused. She'll get it in thirty years, or she won't. Either way, ride anyway." },
+  { id: 'journal8', x: -20, z: -180, title: 'Journal — the letter',
+    text: "If you are reading this, kid, then I was right about you. Don't gild it. Don't make a speech. Just ride home the way you always have — slow enough to see the world, fast enough to beat the rain." }
+];
+
+// ---------- Side quest: a letter for Mara ----------
+const SIDEQUEST = {
+  id: 'letter-for-mara',
+  title: 'A Letter for Mara',
+  giver: 'thomas',
+  steps: [
+    { type: 'goto', x: -172, z: 56, radius: 9, label: 'Deliver the letter to Mara' },
+    { type: 'return', label: 'Ride back to Old Thomas in Emberstead' }
+  ]
+};
+
+// ---------- Achievements ----------
+const ACHIEVEMENTS = [
+  { id: 'first_ride',   name: 'First Ride',        desc: 'Take Bramble out of the village.' },
+  { id: 'gallop',       name: 'Wind in the Mane',  desc: 'Reach a full gallop.' },
+  { id: 'explorer',     name: 'Wanderer',          desc: 'Discover 5 landmarks.' },
+  { id: 'cartographer', name: 'Cartographer',      desc: 'Discover every landmark.' },
+  { id: 'scholar',      name: "Grandpa's Scholar", desc: 'Find all 8 journal pages.' },
+  { id: 'kindness',     name: 'Kindness Kept',     desc: 'Complete the letter for Mara.' },
+  { id: 'keeper',       name: 'The Keeper',        desc: 'Light the lighthouse beacon.' },
+  { id: 'homecoming',   name: 'Homecoming',        desc: 'Finish the story.' },
+  { id: 'stylist',      name: 'Stylist',           desc: 'Change Bramble\'s coat at the stable.' },
+  { id: 'stormrider',   name: 'Stormrider',        desc: 'Gallop in the rain.' },
+  { id: 'night_rider',  name: 'Night Rider',       desc: 'Ride at full gallop under the stars.' },
+  { id: 'photographer', name: 'The Poet of Valleys', desc: 'Take in photo mode.' },
+  { id: 'leaper',       name: 'Fearless',          desc: 'Clear all three logs on the fields road.' },
+  { id: 'lamplighter',  name: 'Lamplighter',       desc: 'Light every lantern along the roads.' },
+  { id: 'angler',       name: 'Angler',            desc: 'Catch a fish at the Blue Spring.' },
+  { id: 'stargazer',    name: 'Wish Upon a Star',  desc: 'Watch three shooting stars on a single night ride.' },
+  { id: 'afterglow',    name: 'Afterglow',          desc: 'Watch a rainbow rise after the rain.' },
+  { id: 'foxwhisperer', name: 'Fox Whisperer',      desc: 'Come within a hoofstep of a wild fox.' },
+  { id: 'wishfinder',   name: 'Wishfinder',         desc: 'Find all five wishing stones.' },
+  { id: 'fireworkkeeper', name: 'Firework Keeper',  desc: 'Set off fireworks from the village green after dark.' },
+  { id: 'starherder',    name: 'Star Herder',       desc: 'Ride through a meadow of falling stars at midnight.' },
+  { id: 'fullmoon',      name: 'Silver Path',       desc: 'Gallop under a full moon.' },
+  { id: 'wintertrail',   name: 'Winter Trail',      desc: 'Leave a trail of hoofprints across fresh snow.' },
+  { id: 'oldfriend',     name: 'A Friend in the Field', desc: 'Find Robin the cartographer at her survey post.' }
+];
+
+// ---------- Wishing stones: hidden carved stones; find and touch them ----------
+const WISHING_STONES = [
+  { id: 'wish1', x: -260, z: -180, hint: 'They say the high west meadow hides a stone that remembers rain.' },
+  { id: 'wish2', x: 300, z: 60,   hint: 'East of the old mill, a stone drinks the morning first.' },
+  { id: 'wish3', x: -60, z: -380, hint: 'Below the cliffs, where the sea wind never sleeps, a stone waits.' },
+  { id: 'wish4', x: 180, z: 260,  hint: 'In the south fields, a child once buried a wish under a round stone.' },
+  { id: 'wish5', x: -200, z: 220, hint: 'Deep in the Wolfwood, a stone wears a crown of moss.' }
+];
+
+// Ambient world flavor lines that occasionally appear while riding
+const AMBIENT_LINES = [
+  "The wind carries the smell of rain and pine.",
+  "A heron lifts off the river, unhurried.",
+  "Somewhere far off, a dog barks twice, then stops.",
+  "The grass bends in long waves under the wind.",
+  "You pass a fencepost with an old horseshoe nailed to it — luck, left for whoever needed it.",
+  "Clouds race overhead, casting quick shadows over the hills.",
+  "The road is empty. The sky is not."
+];

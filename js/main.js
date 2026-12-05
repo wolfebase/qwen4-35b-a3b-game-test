@@ -1,0 +1,1747 @@
+// ============================================================
+//  Main: game loop, camera, input, story engine, UI
+// ============================================================
+
+(function () {
+  // ---------- renderer / scene ----------
+  const container = document.getElementById('game');
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2000);
+
+  // ---------- world ----------
+  buildTerrain(scene);
+  const water = buildWater(scene);
+  const skyParts = buildSky(scene);
+  buildTrees(scene);
+  buildScatter(scene);
+  const village = buildVillage(scene);
+  const cabin = buildCabin(scene);
+  const lighthouse = buildLighthouse(scene);
+  const marker = buildMarker(scene);
+  const clouds = buildClouds(scene);
+  buildFences(scene);
+
+  // ---------- horse ----------
+  const horse = buildHorse(scene);
+  const rider = new HorseController(horse);
+  rider.pos.set(0, terrainHeight(0, 320), 320);
+
+  // ---------- NPCs ----------
+  function makeNPC(x, z, color) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.1, 0.45),
+      new THREE.MeshLambertMaterial({ color }));
+    body.position.y = 1.15;
+    g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8),
+      new THREE.MeshLambertMaterial({ color: 0xc98d6b }));
+    head.position.y = 1.95;
+    g.add(head);
+    const y = terrainHeight(x, z);
+    g.position.set(x, y, z);
+    scene.add(g);
+    return { group: g, x, z };
+  }
+  const npcs = {
+    mara: makeNPC(cabin.x + 6, cabin.z + 4, 0x4a5a6a),
+    silas: makeNPC(lighthouse.x + 8, lighthouse.z + 12, 0x3a3a44),
+    thomas: makeNPC(12, 292, 0x6a5a3a),  // old Thomas, sidequest giver in the village
+    robin: makeNPC(120, 215, 0x7a5a6a)   // Robin the cartographer, survey post in the south meadow
+  };
+
+  // ---------- deer & meadow ----------
+  const deerList = buildDeer(scene, 9);
+  buildMeadow(scene);
+  const bridge = buildBridge(scene);
+  const sheepList = buildSheep(scene, 7);
+  const rabbitList = buildRabbits(scene, 6);
+  const windmill = buildWindmill(scene);
+  const jumpLogs = buildJumpLogs(scene);
+  const villageGate = buildVillageGate(scene);
+  const glowShrooms = buildGlowShrooms(scene, 16);
+  buildReeds(scene);
+  const bellTower = buildBellTower(scene);
+  const roadLanterns = buildRoadLanterns(scene);
+  const signpost = buildSignpost(scene);
+  const surveyPost = buildSurveyPost(scene, 122, 213);   // Robin's post in the south meadow
+  const dragonflies = new Dragonflies(scene, 8);
+  const stoneCircle = buildStoneCircle(scene);
+  const tailFireflies = new TailFireflies(scene, 7);
+  const drawbridge = buildDrawbridge(scene);
+  const windChimes = buildWindChimes(scene, village.houses.slice(0, 5));
+  const lighthouseBeam = new LighthouseBeam(scene, lighthouse);
+  const windowLights = buildWindowLights(scene, village.houses.slice(0, 6));
+  const hearth = buildHearth(scene, village.grandpa);
+
+  // ---------- glow halos on the brightest lights (fake bloom) ----------
+  const glowHalos = buildGlowHalos(scene, [
+    { pos: new THREE.Vector3(lighthouse.x, lighthouse.lampY, lighthouse.z), color: 0x88ddff, size: 6 },          // beacon
+    ...roadLanterns.map(l => ({ pos: new THREE.Vector3(l.x + 0.8, l.y + 2.95, l.z), color: 0xffaa55, size: 1.4 })),
+    { pos: new THREE.Vector3(village.grandpa.x + 5, village.grandpa.y + 4, village.grandpa.z + 5), color: 0xffcc77, size: 2 }, // porch light
+    ...village.houses.slice(0, 6).map(h => ({ pos: new THREE.Vector3(h.x, h.y + 2.6, h.z + 3.6), color: 0xffb060, size: 1.2 }))
+  ]);
+
+  // ---------- rain drip anchors (village eaves + bridge) ----------
+  const dripAnchors = [
+    ...village.houses.slice(0, 6).map(h => ({ x: h.x, y: h.y + 5, z: h.z + 3.5 })),
+    { x: drawbridge.x, y: WORLD.WATER_LEVEL + 6, z: drawbridge.z }
+  ];
+  const drips = buildDripPoints(scene, dripAnchors);
+
+  // ---------- atmospheric haze: exponential fog that thickens with weather ----------
+  const hazeMat = new THREE.FogExp2(0xc8d8e4, 0.0016);
+  scene.fog = hazeMat;
+  let baseHazeDensity = 0.0016;
+
+  // ---------- saddlebags (visible on the horse) ----------
+  (function buildSaddlebags() {
+    const bagMat = new THREE.MeshLambertMaterial({ color: 0x5a4230 });
+    const strapMat = new THREE.MeshLambertMaterial({ color: 0x3a2a1a });
+    for (const side of [-1, 1]) {
+      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.62, 0.75), bagMat);
+      bag.position.set(side * 0.85, 2.1, -0.35);
+      horse.group.add(bag);
+      const flap = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.2, 0.77), strapMat);
+      flap.position.set(side * 0.85, 2.42, -0.35);
+      horse.group.add(flap);
+    }
+    // bedroll behind the saddle
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.1, 8),
+      new THREE.MeshLambertMaterial({ color: 0x7a6a4a }));
+    roll.rotation.z = Math.PI / 2;
+    roll.position.set(0, 2.5, -1.0);
+    horse.group.add(roll);
+  })();
+
+  // ---------- ride statistics ----------
+  const stats = { distance: 0, topSpeed: 0, time: 0, fish: 0 };
+  try { Object.assign(stats, JSON.parse(localStorage.getItem('longRideHome.stats') || '{}')); } catch (e) {}
+  let statAcc = 0;
+  function saveStats() {
+    try { localStorage.setItem('longRideHome.stats', JSON.stringify(stats)); } catch (e) {}
+  }
+  function toggleStats() {
+    const el = document.getElementById('stats-panel');
+    if (el.classList.contains('hidden')) { renderStats(); el.classList.remove('hidden'); }
+    else el.classList.add('hidden');
+  }
+  function fmtDist(m) { return m >= 1000 ? (m / 1000).toFixed(2) + ' km' : Math.round(m) + ' m'; }
+  function renderStats() {
+    const rows = [
+      ['Distance ridden', fmtDist(stats.distance)],
+      ['Top speed', Math.round(stats.topSpeed * 3.6) + ' km/h'],
+      ['Time in the saddle', fmtTime(stats.time)],
+      ['Landmarks discovered', discovered.size + ' / ' + LANDMARKS.length],
+      ['Journal pages', notesFound.size + ' / ' + LORE_NOTES.length],
+      ['Achievements', achUnlocked.size + ' / ' + ACHIEVEMENTS.length],
+      ['Wishing stones', wishStones.filter(s => s.found).length + ' / ' + wishStones.length],
+      ['Fish caught', stats.fish + (stats.moonCarp ? ' (' + stats.moonCarp + ' moon carp)' : '')]
+    ];
+    document.getElementById('stats-list').innerHTML =
+      rows.map(r => '<div class="row"><span>' + r[0] + '</span><span class="v">' + r[1] + '</span></div>').join('');
+  }
+  function fmtTime(s) {
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    return h > 0 ? h + 'h ' + m + 'm' : m + 'm ' + Math.floor(s % 60) + 's';
+  }
+  document.getElementById('stats-btn').addEventListener('click', toggleStats);
+  document.getElementById('stats-btn').classList.remove('hidden');
+  document.getElementById('stats-close').addEventListener('click', () => document.getElementById('stats-panel').classList.add('hidden'));
+
+  // ---------- fishing minigame at the Blue Spring ----------
+  const FISH_SPOT = { x: 220, z: 180 };
+  const fish = { active: false, phase: 'wait', marker: 0, dir: 1, zoneStart: 0, zoneWidth: 0.22, waitT: 0, resultT: 0 };
+  function startFishing() {
+    fish.active = true; fish.phase = 'wait'; fish.waitT = 1.5 + Math.random() * 3;
+    document.getElementById('fishing').classList.remove('hidden');
+    document.getElementById('fish-sub').textContent = 'Wait for the fish to rise…';
+    document.getElementById('fish-zone').style.width = '0%';
+    document.getElementById('fish-marker').style.left = '0%';
+  }
+  function endFishing(msg) {
+    fish.active = false;
+    document.getElementById('fishing').classList.add('hidden');
+    if (msg) showToast(msg, 3500);
+  }
+  function updateFishing(dt) {
+    if (!fish.active) return;
+    if (fish.phase === 'wait') {
+      fish.waitT -= dt;
+      if (fish.waitT <= 0) {
+        fish.phase = 'strike';
+        fish.marker = 0; fish.dir = 1;
+        // the bite speed depends on what's biting: pick the catch first, size the zone to it
+        const night = nightFactor > 0.5;
+        const roll = Math.random();
+        let zw = 0.22;
+        if (night && roll < 0.12) zw = 0.12;         // moon carp: tiny zone, fast marker
+        else if (roll < 0.18) zw = 0.14;             // golden trout
+        fish.zoneWidth = zw;
+        fish.markerSpeed = zw < 0.15 ? 1.25 : 0.9;   // rare fish also run faster
+        fish.zoneStart = 0.15 + Math.random() * (0.7 - fish.zoneWidth);
+        const zone = document.getElementById('fish-zone');
+        zone.style.left = (fish.zoneStart * 100) + '%';
+        zone.style.width = (fish.zoneWidth * 100) + '%';
+        document.getElementById('fish-sub').textContent = 'NOW! Press E when the glow is in the blue zone!';
+      }
+    } else if (fish.phase === 'strike') {
+      fish.marker += fish.dir * dt * (fish.markerSpeed || 0.9);
+      if (fish.marker >= 1) { fish.marker = 1; fish.dir = -1; }
+      if (fish.marker <= 0) { fish.marker = 0; fish.dir = 1; }
+      document.getElementById('fish-marker').style.left = (fish.marker * 100) + '%';
+    }
+  }
+  const FISH_TYPES = [
+    { name: 'a silver fish', zone: 0.22, msg: '🐟 A silver fish, caught! It wriggles free — but the spring thanks you.' },
+    { name: 'a old boot', zone: 0.22, msg: '🥾 An old boot. Someone\'s lost walk went well, at least. The spring keeps its secret.' },
+    { name: 'a golden trout', zone: 0.14, msg: '✨ A golden trout! For one held breath it burns like the spring-water itself — then it\'s gone, and you laugh.' },
+    { name: 'a moon carp', zone: 0.12, msg: '🌙 A moon carp, pale as the harvest moon. Mara says seeing one means a good year is coming. It lets you keep looking at it a moment longer than fish usually do.' }
+  ];
+  function fishingPress() {
+    if (fish.phase !== 'strike') return false;
+    const inZone = fish.marker >= fish.zoneStart && fish.marker <= fish.zoneStart + fish.zoneWidth;
+    if (inZone) {
+      // rarer catches at night; the golden trout and moon carp only stir after dark
+      const night = nightFactor > 0.5;
+      let pick;
+      const roll = Math.random();
+      if (night && roll < 0.12) pick = FISH_TYPES[3];        // moon carp 12% at night
+      else if (roll < 0.18) pick = FISH_TYPES[2];            // golden trout 18%
+      else if (roll < 0.34) pick = FISH_TYPES[1];            // boot
+      else pick = FISH_TYPES[0];
+      stats.fish++; saveStats();
+      unlockAch('angler');
+      if (pick === FISH_TYPES[3]) { stats.moonCarp = (stats.moonCarp || 0) + 1; saveStats(); }
+      audio.chime();
+      particles.burst(new THREE.Vector3(FISH_SPOT.x, terrainHeight(FISH_SPOT.x, FISH_SPOT.z) + 1.5, FISH_SPOT.z), new THREE.Color(pick === FISH_TYPES[2] ? 0xffd878 : 0x55c8e8), 24, 4, 1.2, 1);
+      endFishing(pick.msg);
+    } else {
+      endFishing('It slipped off the line. The spring ripples, unimpressed.');
+    }
+    return true;
+  }
+  document.getElementById('fish-cancel').addEventListener('click', () => endFishing());
+
+  // ---------- snow caps on the cliffs (fade in with snow weather) ----------
+  const snowMat = new THREE.MeshLambertMaterial({ color: 0xf4f8fc, transparent: true, opacity: 0 });
+  const snowCaps = [];
+  (function scatterSnow() {
+    let placed = 0, tries = 0;
+    const capGeo = new THREE.SphereGeometry(1, 7, 5);
+    while (placed < 46 && tries < 900) {
+      tries++;
+      const a = Math.random() * Math.PI * 2;
+      const r = 15 + Math.random() * 100;
+      const x = -40 + Math.cos(a) * r, z = -330 + Math.sin(a) * r;
+      const h = terrainHeight(x, z);
+      if (h < 20) continue;
+      const cap = new THREE.Mesh(capGeo, snowMat);
+      const s = 1.5 + Math.random() * 3.5;
+      cap.scale.set(s, s * 0.28, s);
+      cap.position.set(x, h + 0.15, z);
+      scene.add(cap);
+      snowCaps.push(cap);
+      placed++;
+    }
+  })();
+
+  // ---------- wet-look coat in rain ----------
+  let wetLevel = 0;   // 0 dry, 1 soaked
+
+  // ---------- horse naming ----------
+  let horseName = 'Bramble';
+  try { horseName = localStorage.getItem('longRideHome.horseName') || 'Bramble'; } catch (e) {}
+  function setHorseName(name) {
+    horseName = (name || '').trim() || 'Bramble';
+    document.getElementById('horse-name-hud').textContent = horseName;
+    try { localStorage.setItem('longRideHome.horseName', horseName); } catch (e) {}
+  }
+  setHorseName(horseName);
+  document.getElementById('horse-name').value = horseName;
+  document.getElementById('horse-name-save').addEventListener('click', () => {
+    setHorseName(document.getElementById('horse-name').value);
+    audio.chime();
+  });
+
+  // ---------- lore notes (world pickups) ----------
+  const noteMeshes = [];
+  for (const n of LORE_NOTES) {
+    const y = terrainHeight(n.x, n.z);
+    const g = new THREE.Group();
+    const page = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.1, 1.4),
+      new THREE.MeshLambertMaterial({ color: 0xe8dcc0, side: THREE.DoubleSide, emissive: 0x554422, emissiveIntensity: 0.35 })
+    );
+    g.add(page);
+    const glow = new THREE.PointLight(0xf5d998, 0.7, 10);
+    g.add(glow);
+    g.position.set(n.x, y + 1.6, n.z);
+    scene.add(g);
+    noteMeshes.push({ def: n, mesh: g, taken: false, baseY: y + 1.6 });
+  }
+
+  // ---------- stable (coat customization) near the village ----------
+  const STABLE = { x: -28, z: 288 };
+  (function buildStable() {
+    const h = terrainHeight(STABLE.x, STABLE.z);
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0x7a5a3a });
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0x5a3a2a });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(10, 5, 7), wallMat);
+    body.position.set(STABLE.x, h + 2.5, STABLE.z);
+    scene.add(body);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(8, 3.4, 4), roofMat);
+    roof.position.set(STABLE.x, h + 5 + 1.7, STABLE.z);
+    roof.rotation.y = Math.PI / 4;
+    scene.add(roof);
+    // lantern post at the door
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 3, 6),
+      new THREE.MeshLambertMaterial({ color: 0x3a2a1a }));
+    post.position.set(STABLE.x + 6, h + 1.5, STABLE.z + 4);
+    scene.add(post);
+    const lamp = new THREE.PointLight(0xffbb66, 1.1, 22);
+    lamp.position.set(STABLE.x + 6, h + 3.2, STABLE.z + 4);
+    scene.add(lamp);
+  })();
+
+  // ---------- horse coats ----------
+  const COATS = [
+    { name: 'Bay',      coat: 0x6b4226, dark: 0x3a2417, mane: 0x241610 },
+    { name: 'Black',    coat: 0x2e2a28, dark: 0x1a1816, mane: 0x0e0c0a },
+    { name: 'Chestnut', coat: 0x9a5a2a, dark: 0x6a3a1a, mane: 0x4a2810 },
+    { name: 'Grey',     coat: 0x8a8a8e, dark: 0x5a5a5e, mane: 0x3a3a3e },
+    { name: 'Palomino', coat: 0xd8b060, dark: 0xa8843a, mane: 0xf0e0c0 },
+    { name: 'Roan',     coat: 0x8a5a4a, dark: 0x5f3d32, mane: 0x2e1c16 }
+  ];
+  let currentCoat = 0;
+  function applyCoat(idx) {
+    currentCoat = idx;
+    const c = COATS[idx];
+    // recolor horse meshes by material identity
+    horse.group.traverse(o => {
+      if (!o.isMesh) return;
+      const m = o.material;
+      if (m === horse._matCoat) m.color.setHex(c.coat);
+    });
+    try { localStorage.setItem('longRideHome.coat', idx); } catch (e) {}
+  }
+  // tag materials once built
+  horse._matCoat = null;
+  horse.group.traverse(o => {
+    if (o.isMesh && o.material.color && o.material.color.getHex() === 0x6b4226) horse._matCoat = o.material;
+  });
+  try {
+    const saved = parseInt(localStorage.getItem('longRideHome.coat'));
+    if (!isNaN(saved) && COATS[saved]) applyCoat(saved);
+  } catch (e) {}
+
+  // ---------- saddle blanket & mane styles ----------
+  const BLANKET_COLORS = { none: null, '0x8a2e2e': 0x8a2e2e, '0x2e4a7a': 0x2e4a7a, '0x3a6a3a': 0x3a6a3a, '0x6a4a8a': 0x6a4a8a, '0xd8cbb2': 0xd8cbb2 };
+  let blanketMesh = null;
+  function applyBlanket(key) {
+    if (blanketMesh) { scene.remove(blanketMesh); blanketMesh = null; }
+    const col = BLANKET_COLORS[key];
+    if (col !== undefined && col !== null) {
+      blanketMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.35, 0.12, 1.35),
+        new THREE.MeshLambertMaterial({ color: col })
+      );
+      // sit on the horse's back, parented to the horse group so it follows
+      blanketMesh.position.set(0, 2.56, -0.1);
+      horse.group.add(blanketMesh);
+    }
+    try { localStorage.setItem('longRideHome.blanket', key); } catch (e) {}
+  }
+  function applyMane(style) {
+    // remove previous extras
+    if (horse._maneExtra) { horse.neckPivot.remove(horse._maneExtra); horse._maneExtra = null; }
+    if (style === 'long') {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.7, 0.5),
+        new THREE.MeshLambertMaterial({ color: horse._matCoat ? 0x241610 : 0x241610 }));
+      m.position.set(0, 0.1, -0.15);
+      m.rotation.x = 0.9;
+      horse.neckPivot.add(m);
+      horse._maneExtra = m;
+    } else if (style === 'white') {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.2),
+        new THREE.MeshLambertMaterial({ color: 0xf0ece0 }));
+      m.position.set(0, 1.35, 1.1);   // forehead streak
+      m.rotation.x = 0.35;
+      horse.neckPivot.add(m);
+      horse._maneExtra = m;
+    }
+    try { localStorage.setItem('longRideHome.mane', style); } catch (e) {}
+  }
+  document.getElementById('blanket-select').addEventListener('change', e => applyBlanket(e.target.value));
+  document.getElementById('mane-select').addEventListener('change', e => applyMane(e.target.value));
+  try {
+    const b = localStorage.getItem('longRideHome.blanket');
+    if (b !== null) { document.getElementById('blanket-select').value = b; applyBlanket(b); }
+    const m = localStorage.getItem('longRideHome.mane');
+    if (m) { document.getElementById('mane-select').value = m; applyMane(m); }
+  } catch (e) {}
+
+  // ---------- butterflies, tracks, cliff pines ----------
+  const butterflies = new Butterflies(scene, 16);
+  const tracks = new Tracks(scene, 70);
+  buildCliffPines(scene);
+
+  // stable UI
+  const coatListEl = document.getElementById('coat-list');
+  COATS.forEach((c, i) => {
+    const d = document.createElement('div');
+    d.className = 'coat' + (i === currentCoat ? ' sel' : '');
+    d.style.background = '#' + c.coat.toString(16).padStart(6, '0');
+    d.innerHTML = '<span>' + c.name + '</span>';
+    d.addEventListener('click', () => {
+      applyCoat(i);
+      unlockAch('stylist');
+      coatListEl.querySelectorAll('.coat').forEach((el, j) => el.classList.toggle('sel', j === i));
+    });
+    coatListEl.appendChild(d);
+  });
+  document.getElementById('stable-close').addEventListener('click', () => {
+    document.getElementById('stable').classList.add('hidden');
+  });
+
+  // ---------- side quest state ----------
+  const sq = { active: false, step: 0, done: false };
+  try {
+    const s = JSON.parse(localStorage.getItem('longRideHome.sidequest') || 'null');
+    if (s) { sq.active = s.active; sq.step = s.step; sq.done = s.done; }
+  } catch (e) {}
+  function saveSidequest() {
+    try { localStorage.setItem('longRideHome.sidequest', JSON.stringify(sq)); } catch (e) {}
+  }
+
+  // ---------- world map (M) with fast travel ----------
+  const wmCanvas = document.getElementById('worldmap-canvas');
+  const wmCtx = wmCanvas.getContext('2d');
+  const WM = { size: 640, scale: 640 / WORLD.SIZE };
+  function w2m(x, z) { return [ (x + WORLD.HALF) * WM.scale, (z + WORLD.HALF) * WM.scale ]; }
+
+  function drawWorldMap() {
+    const c = wmCtx;
+    // parchment base
+    c.fillStyle = '#1a2416';
+    c.fillRect(0, 0, WM.size, WM.size);
+    // terrain shading by height (coarse grid)
+    const cell = 8;
+    for (let py = 0; py < WM.size; py += cell) {
+      for (let px = 0; px < WM.size; px += cell) {
+        const wx = px / WM.scale - WORLD.HALF, wz = py / WM.scale - WORLD.HALF;
+        const h = terrainHeight(wx, wz);
+        let col;
+        if (h < WORLD.WATER_LEVEL + 1) col = '#2a5a78';
+        else if (h > 26) col = '#5a564e';
+        else if (h > 14) col = '#3e5a34';
+        else col = '#33512c';
+        c.fillStyle = col;
+        c.fillRect(px, py, cell, cell);
+      }
+    }
+    // river highlight
+    c.strokeStyle = 'rgba(90, 170, 210, 0.8)'; c.lineWidth = 4;
+    c.beginPath();
+    for (let z = -WORLD.HALF; z <= WORLD.HALF; z += 15) {
+      const rx = -10 + Math.sin(z * 0.01) * 30;
+      const [px, py] = w2m(rx, z);
+      z === -WORLD.HALF ? c.moveTo(px, py) : c.lineTo(px, py);
+    }
+    c.stroke();
+    // meadow tint
+    const [mx, my] = w2m(60, 220);
+    c.fillStyle = 'rgba(232, 170, 120, 0.15)';
+    c.beginPath(); c.arc(mx, my, 70 * WM.scale, 0, Math.PI * 2); c.fill();
+
+    // landmarks
+    c.textAlign = 'center';
+    for (const lm of LANDMARKS) {
+      const [px, py] = w2m(lm.x, lm.z);
+      const known = discovered.has(lm.name);
+      c.fillStyle = known ? '#e8b04a' : 'rgba(232,176,74,0.3)';
+      c.beginPath(); c.arc(px, py, 5, 0, Math.PI * 2); c.fill();
+      if (known) {
+        c.font = '13px Georgia';
+        c.fillStyle = '#f0e8d8';
+        c.strokeStyle = 'rgba(0,0,0,0.8)'; c.lineWidth = 3;
+        c.strokeText(lm.name, px, py - 10);
+        c.fillText(lm.name, px, py - 10);
+      }
+    }
+    // campfires
+    for (const f of campsys.fires) {
+      const [px, py] = w2m(f.x, f.z);
+      c.fillStyle = '#ff8830';
+      c.beginPath(); c.arc(px, py, 3, 0, Math.PI * 2); c.fill();
+    }
+    // wishing stones: gold diamond once found, faint rune-glow dot before
+    for (const s of wishStones) {
+      const [px, py] = w2m(s.group.position.x, s.group.position.z);
+      if (s.found) {
+        c.fillStyle = '#ffe066';
+        c.save(); c.translate(px, py); c.rotate(Math.PI / 4);
+        c.fillRect(-3, -3, 6, 6); c.restore();
+      } else {
+        c.fillStyle = 'rgba(159, 232, 255, 0.4)';
+        c.beginPath(); c.arc(px, py, 2.5, 0, Math.PI * 2); c.fill();
+      }
+    }
+    // notes found indicator (tiny)
+    for (const n of noteMeshes) {
+      if (n.taken) continue;
+      const [px, py] = w2m(n.def.x, n.def.z);
+      c.fillStyle = 'rgba(245, 217, 152, 0.5)';
+      c.fillRect(px - 1.5, py - 1.5, 3, 3);
+    }
+    // objective
+    const goto = currentGoto();
+    if (goto) {
+      const [px, py] = w2m(goto.x, goto.z);
+      c.strokeStyle = '#ff6a4a'; c.lineWidth = 2;
+      c.beginPath(); c.arc(px, py, 9 + Math.sin(performance.now() * 0.004) * 2, 0, Math.PI * 2); c.stroke();
+    }
+    // player
+    const [px, py] = w2m(rider.pos.x, rider.pos.z);
+    c.save();
+    c.translate(px, py);
+    c.rotate(-rider.heading + Math.PI);
+    c.fillStyle = '#ffffff';
+    c.beginPath(); c.moveTo(0, -8); c.lineTo(5.5, 6); c.lineTo(-5.5, 6); c.closePath(); c.fill();
+    c.restore();
+  }
+
+  function toggleWorldMap() {
+    const el = document.getElementById('worldmap');
+    if (el.classList.contains('hidden')) { el.classList.remove('hidden'); drawWorldMap(); }
+    else el.classList.add('hidden');
+  }
+  function closeWorldMap() { document.getElementById('worldmap').classList.add('hidden'); }
+
+  wmCanvas.addEventListener('click', e => {
+    const rect = wmCanvas.getBoundingClientRect();
+    const mx = (e.clientX - rect.left) * (WM.size / rect.width);
+    const my = (e.clientY - rect.top) * (WM.size / rect.height);
+    // fast travel to nearest discovered landmark within 30px
+    let best = null, bestD = 30;
+    for (const lm of LANDMARKS) {
+      if (!discovered.has(lm.name)) continue;
+      const [px, py] = w2m(lm.x, lm.z);
+      const d = Math.hypot(mx - px, my - py);
+      if (d < bestD) { bestD = d; best = lm; }
+    }
+    if (best) {
+      rider.pos.set(best.x + 6, 0, best.z + 6);
+      rider.pos.y = terrainHeight(rider.pos.x, rider.pos.z);
+      camTarget.copy(rider.pos);
+      closeWorldMap();
+      audio.chime();
+      particles.burst(new THREE.Vector3(rider.pos.x, rider.pos.y + 2, rider.pos.z), new THREE.Color(0x88ddff), 30, 5, 1.2, 0);
+      showToast('Traveled to ' + best.name + '.');
+    }
+  });
+
+  // ---------- photo mode ----------
+  let photoMode = false;
+  function setPhotoMode(on) {
+    if (on) unlockAch('photographer');
+    photoMode = on;
+    document.getElementById('photomode').classList.toggle('hidden', !on);
+    document.getElementById('hud').style.opacity = on ? '0' : '1';
+    if (on) camYawOffset = 0;
+  }
+
+  // ---------- photo captures: F in photo mode snaps the canvas into a gallery ----------
+  const photos = [];   // { url, when } newest first
+  let pendingCapture = false;
+  function capturePhoto() {
+    renderer.render(scene, camera);   // ensure the buffer is fresh before reading it
+    const url = renderer.domElement.toDataURL('image/png');
+    photos.unshift({ url, when: new Date() });
+    if (photos.length > 12) photos.pop();
+    audio.chime();
+    showToast('📷 Captured — press G to open your gallery.', 2600);
+  }
+  function toggleGallery() {
+    const el = document.getElementById('photo-gallery');
+    if (!el.classList.contains('hidden')) { el.classList.add('hidden'); return; }
+    const grid = document.getElementById('gallery-grid');
+    grid.innerHTML = '';
+    if (photos.length === 0) {
+      grid.innerHTML = '<div class="empty">No photos yet. Enter photo mode (P) and press F to capture the valley.</div>';
+    } else {
+      photos.forEach((p, i) => {
+        const img = document.createElement('img');
+        img.src = p.url;
+        img.title = p.when.toLocaleTimeString();
+        img.addEventListener('click', () => {
+          const a = document.createElement('a');
+          a.href = p.url;
+          a.download = 'long-ride-home-' + (photos.length - i) + '.png';
+          a.click();
+        });
+        grid.appendChild(img);
+      });
+    }
+    el.classList.remove('hidden');
+  }
+
+  // ---------- FX systems ----------
+  const particles = new Particles(scene);
+  const weather = new Weather(scene);
+  const dayNight = new DayNight(scene, skyParts.sky, skyParts.sun, skyParts.amb, scene.fog);
+  dayNight._camera = camera;
+  const birds = new Birds(scene, 6);
+  const fireflies = new Fireflies(scene, 150);
+  const aurora = new Aurora(scene);
+  const shootingStars = new ShootingStars(scene);
+  const storm = new Storm(scene);
+  const bolt = new LightningBolt(scene);
+  const ducks = buildDucks(scene, 6);
+  const campsys = buildCampfires(scene);
+  const rainbow = new Rainbow(scene);
+  const petals = new PetalDrift(scene);
+  const glints = new WaterGlints(scene);
+  const foxes = new Foxes(scene, FOX_SPAWNS);
+  const meteors = new MeteorShower(scene);
+  const wishStones = buildWishingStones(scene, WISHING_STONES);
+  try {
+    const found = JSON.parse(localStorage.getItem('longRideHome.wishes') || '[]');
+    for (const s of wishStones) if (found.includes(s.def.id)) { s.found = true; s.rune.material.color.set(0xffe066); }
+  } catch (e) {}
+  const fireworks = new Fireworks(scene, particles);
+  buildRoads(scene);
+  const watchtower = buildWatchtower(scene);
+  const audio = new GameAudio();
+
+  // ---------- achievements ----------
+  let achUnlocked = new Set();
+  try { achUnlocked = new Set(JSON.parse(localStorage.getItem('longRideHome.ach') || '[]')); } catch (e) {}
+  const achQueue = [];
+  let achShowing = false;
+  function unlockAch(id) {
+    if (achUnlocked.has(id)) return;
+    achUnlocked.add(id);
+    try { localStorage.setItem('longRideHome.ach', JSON.stringify([...achUnlocked])); } catch (e) {}
+    achQueue.push(id);
+    renderAchPanel();
+    pumpAchToast();
+  }
+  function pumpAchToast() {
+    if (achShowing || achQueue.length === 0) return;
+    achShowing = true;
+    const id = achQueue.shift();
+    const def = ACHIEVEMENTS.find(a => a.id === id);
+    document.getElementById('ach-toast-name').textContent = def.name;
+    document.getElementById('ach-toast-desc').textContent = def.desc;
+    const toast = document.getElementById('ach-toast');
+    toast.classList.add('show');
+    audio.chime();
+    setTimeout(() => {
+      toast.classList.remove('show');
+      achShowing = false;
+      setTimeout(pumpAchToast, 600);
+    }, 3400);
+  }
+  function renderAchPanel() {
+    const el = document.getElementById('ach-list');
+    el.innerHTML = '';
+    for (const a of ACHIEVEMENTS) {
+      const got = achUnlocked.has(a.id);
+      const d = document.createElement('div');
+      d.className = 'ach ' + (got ? 'got' : 'locked');
+      d.innerHTML = '<div class="an">' + (got ? '✓ ' : '🔒 ') + a.name + '</div><div class="ad">' + a.desc + '</div>';
+      el.appendChild(d);
+    }
+    document.getElementById('ach-btn').textContent = '🏆 ' + achUnlocked.size + '/' + ACHIEVEMENTS.length;
+  }
+  document.getElementById('ach-btn').addEventListener('click', () => {
+    document.getElementById('ach-panel').classList.toggle('hidden');
+  });
+  document.getElementById('ach-btn').classList.remove('hidden');
+  renderAchPanel();
+
+  // ---------- stamina / sprint ----------
+  let stamina = 100;
+  let exhausted = false;
+  const STAMINA_MAX = 100;
+
+  // hoof dust color helper
+  const DUST_COLOR = new THREE.Color(0x9a8a68);
+  const SPARK_COLOR = new THREE.Color(0xffd878);
+  const RAIN_SPLASH = new THREE.Color(0x8ab4d8);
+
+  // ---------- landmarks & discovery ----------
+  const LANDMARKS = [
+    { name: 'Emberstead', x: 0, z: 300, r: 60 },
+    { name: "Grandpa's Marker", x: 60, z: -140, r: 25 },
+    { name: 'The Wolfwood', x: -180, z: 60, r: 70 },
+    { name: "Mara's Cabin", x: cabin.x, z: cabin.z, r: 20 },
+    { name: 'The Blue Spring', x: 220, z: 180, r: 35 },
+    { name: 'Windward Cliffs', x: -40, z: -300, r: 60 },
+    { name: 'The Last Light', x: lighthouse.x, z: lighthouse.z, r: 30 },
+    { name: "Watcher's Tower", x: watchtower.x, z: watchtower.z, r: 25 },
+    { name: 'Rope Bridge', x: bridge.x, z: bridge.z, r: 22 },
+    { name: 'The Old Windmill', x: windmill.x, z: windmill.z, r: 30 },
+    { name: 'The Standing Stones', x: stoneCircle.x, z: stoneCircle.z, r: 28 },
+    { name: 'The Drawbridge', x: drawbridge.x, z: drawbridge.z, r: 24 }
+  ];
+  const discovered = new Set();
+  let discoveryTimer = null;
+  function checkDiscovery() {
+    for (const lm of LANDMARKS) {
+      if (!discovered.has(lm.name) && rider.distanceTo(lm.x, lm.z) < lm.r) {
+        discovered.add(lm.name);
+        if (discovered.size >= 5) unlockAch('explorer');
+        if (discovered.size >= LANDMARKS.length) unlockAch('cartographer');
+        const el = document.getElementById('discovery');
+        document.getElementById('discovery-name').textContent = lm.name;
+        el.style.opacity = 1;
+        audio.chime();
+        clearTimeout(discoveryTimer);
+        discoveryTimer = setTimeout(() => el.style.opacity = 0, 3000);
+        saveDiscovered();
+      }
+    }
+  }
+  function saveDiscovered() {
+    try { localStorage.setItem('longRideHome.discovered', JSON.stringify([...discovered])); } catch (e) {}
+  }
+  try {
+    const d = JSON.parse(localStorage.getItem('longRideHome.discovered') || '[]');
+    d.forEach(n => discovered.add(n));
+  } catch (e) {}
+
+  // ---------- goal beacon (floating light column at current objective) ----------
+  const beaconCol = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.6, 2.4, 60, 10, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xe8b04a, transparent: true, opacity: 0.28, side: THREE.DoubleSide, fog: false })
+  );
+  beaconCol.visible = false;
+  scene.add(beaconCol);
+
+  // ---------- input ----------
+  const keys = {};
+  window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (e.code === 'KeyE') onInteract();
+    if (e.code === 'KeyC') cycleCamera();
+    if (e.code === 'KeyR') respawnOnNearestRoad();
+    if (e.code === 'KeyP' && state.mode !== 'title') setPhotoMode(!photoMode);
+    if (e.code === 'Escape') { const gal = $('photo-gallery'); if (!gal.classList.contains('hidden')) { gal.classList.add('hidden'); return; } if (!$('credits').classList.contains('hidden')) { hideCredits(); return; } if (photoMode) setPhotoMode(false); closeWorldMap(); }
+    if (e.code === 'KeyJ') toggleJournal();
+    if (e.code === 'KeyM' && state.mode !== 'title') toggleWorldMap();
+    if (e.code === 'KeyT' && state.mode !== 'title') toggleStats();
+    if (e.code === 'KeyB' && state.mode !== 'title') { audio.whinny(); horseShakeT = 1.2; }
+    if (e.code === 'KeyN' && state.mode !== 'title') cycleTimeFlow();
+    if (e.code === 'KeyF' && photoMode) { pendingCapture = true; }
+    if (e.code === 'KeyG' && state.mode !== 'title') toggleGallery();
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  // mouse drag to orbit camera
+  let camYawOffset = 0, dragging = false, lastMX = 0;
+  renderer.domElement.addEventListener('mousedown', e => { dragging = true; lastMX = e.clientX; });
+  window.addEventListener('mouseup', () => dragging = false);
+  window.addEventListener('mousemove', e => {
+    if (dragging) { camYawOffset += (e.clientX - lastMX) * 0.005; lastMX = e.clientX; }
+  });
+
+  // ---------- camera modes ----------
+  const CAM_MODES = ['chase', 'close', 'cinematic'];
+  let camMode = 0;
+  function cycleCamera() { camMode = (camMode + 1) % CAM_MODES.length; showToast(cameraLabel()); }
+  function cameraLabel() { return 'Camera: ' + CAM_MODES[camMode]; }
+
+  // N key: cycle the flow of time — normal, double, paused, then back to auto-normal
+  const TIME_FLOWS = [
+    { speed: 1 / 480, auto: true,  label: 'Time flows on.' },
+    { speed: 1 / 240, auto: true,  label: 'Time hurries — the sun races overhead.' },
+    { speed: 0,       auto: false, label: 'Time holds its breath.' },
+    { speed: 1 / 90,  auto: true,  label: 'Time flies — night before you know it.' }
+  ];
+  let timeFlowIdx = 0;
+  function cycleTimeFlow() {
+    timeFlowIdx = (timeFlowIdx + 1) % TIME_FLOWS.length;
+    const f = TIME_FLOWS[timeFlowIdx];
+    dayNight.speed = f.speed;
+    dayNight.auto = f.auto;
+    showToast(f.label, 2500);
+    if (f.auto) document.getElementById('set-time').value = 'auto';
+  }
+
+  const camTarget = new THREE.Vector3(
+    rider.pos.x - Math.sin(rider.heading) * 11,
+    rider.pos.y + 5.5,
+    rider.pos.z - Math.cos(rider.heading) * 11
+  );
+  function updateCamera(dt) {
+    const mode = CAM_MODES[camMode];
+    const h = rider.heading + camYawOffset;
+    let dist, height, lookAhead;
+    if (mode === 'chase')      { dist = 11; height = 5.5; lookAhead = 6; }
+    else if (mode === 'close') { dist = 6.5; height = 3.2; lookAhead = 4; }
+    else                       { dist = 16; height = 9; lookAhead = 8; }
+
+    const behind = new THREE.Vector3(
+      rider.pos.x - Math.sin(h) * dist,
+      0,
+      rider.pos.z - Math.cos(h) * dist
+    );
+    behind.y = terrainHeight(behind.x, behind.z) + height;
+
+    camTarget.lerp(behind, Math.min(1, dt * 4));
+    camera.position.copy(camTarget);
+
+    const look = new THREE.Vector3(
+      rider.pos.x + Math.sin(rider.heading) * lookAhead,
+      rider.pos.y + 2.5,
+      rider.pos.z + Math.cos(rider.heading) * lookAhead
+    );
+    camera.lookAt(look);
+
+    // subtle camera shake at full gallop for a sense of speed
+    const sp = Math.abs(rider.speed);
+    if (sp > 20) {
+      const shake = (sp - 20) / 8 * 0.06;
+      const t = performance.now() * 0.001;
+      camera.position.x += Math.sin(t * 37) * shake;
+      camera.position.y += Math.sin(t * 43) * shake;
+    }
+  }
+
+  // ---------- story engine ----------
+  const SAVE_KEY = 'longRideHome.save.v1';
+  const state = {
+    mode: 'title',            // title | story | freeroam
+    chapter: 0,               // index into STORY.chapters
+    phase: 'idle',            // intro | objective | outro | done
+    collected: 0,
+    dialogueQueue: [],        // array of {text, chapter}
+    onDialogueEnd: null,
+    interactTarget: null,     // {kind:'npc'|'goal', ...}
+    beaconLit: false,
+    ambientTimer: 25
+  };
+
+  let collectibles = [];      // current chapter's collectible items
+
+  function save() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        mode: state.mode === 'freeroam' ? 'freeroam' : 'story',
+        chapter: state.chapter,
+        phase: state.phase === 'outro' ? 'objective' : state.phase, // resume at objectives
+        beaconLit: state.beaconLit,
+        pos: [rider.pos.x, rider.pos.z],
+        heading: rider.heading
+      }));
+    } catch (e) { /* private mode etc. */ }
+  }
+  function loadSave() {
+    try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; }
+  }
+
+  // ---------- UI helpers ----------
+  const $ = id => document.getElementById(id);
+  const hud = $('hud'), titleEl = $('title'), dialogueEl = $('dialogue');
+  const objText = $('obj-text'), objSub = $('obj-sub');
+  const promptEl = $('prompt'), toastEl = $('toast');
+
+  let toastTimer = null;
+  function showToast(text, ms = 3500) {
+    toastEl.textContent = text;
+    toastEl.style.opacity = 1;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.style.opacity = 0, ms);
+  }
+
+  let chapterCardTimer = null;
+  function showChapterCard(num, name) {
+    $('cc-num').textContent = num;
+    $('cc-name').textContent = name;
+    const card = $('chapter-card');
+    card.classList.add('show');
+    clearTimeout(chapterCardTimer);
+    chapterCardTimer = setTimeout(() => card.classList.remove('show'), 3200);
+  }
+
+  // ---------- dialogue system ----------
+  let typeTimer = null, fullText = '', typing = false;
+  function showDialogue(lines, chapterLabel, onEnd) {
+    state.dialogueQueue = lines.slice();
+    state.onDialogueEnd = onEnd || null;
+    $('dlg-chapter').textContent = chapterLabel || '';
+    dialogueEl.classList.remove('hidden');
+    nextLine();
+  }
+  function nextLine() {
+    if (state.dialogueQueue.length === 0) {
+      dialogueEl.classList.add('hidden');
+      const cb = state.onDialogueEnd;
+      state.onDialogueEnd = null;
+      if (cb) cb();
+      return;
+    }
+    fullText = state.dialogueQueue.shift();
+    $('dlg-text').textContent = '';
+    typing = true;
+    let i = 0;
+    clearInterval(typeTimer);
+    typeTimer = setInterval(() => {
+      i += 2;
+      $('dlg-text').textContent = fullText.slice(0, i);
+      if (i >= fullText.length) { clearInterval(typeTimer); typing = false; }
+    }, 18);
+  }
+  function advanceDialogue() {
+    if (typing) { // skip to end of line
+      clearInterval(typeTimer); typing = false;
+      $('dlg-text').textContent = fullText;
+      return;
+    }
+    nextLine();
+  }
+  $('dialogue-box').addEventListener('click', advanceDialogue);
+
+  // ---------- chapter flow ----------
+  function startChapter(idx) {
+    state.chapter = idx;
+    const ch = STORY.chapters[idx];
+    state.collected = 0;
+    state.phase = 'intro';
+
+    // clear old collectibles
+    for (const c of collectibles) scene.remove(c.mesh);
+    collectibles = [];
+
+    showChapterCard('Chapter ' + romanize(idx + 1), ch.title.replace(/^Chapter [IVX]+ — /, ''));
+
+    showDialogue(ch.intro, ch.title, () => {
+      state.phase = 'objective';
+      spawnObjectives(ch);
+      updateObjectiveHUD();
+      save();
+    });
+  }
+
+  function romanize(n) {
+    return ['I','II','III','IV','V','VI','VII','VIII'][n - 1] || n;
+  }
+
+  function spawnObjectives(ch) {
+    if (ch.collectSpots && ch.objectives.some(o => o.type === 'collect')) {
+      const color = ch.id === 3 ? 0x55c8e8 : 0xe8b04a;
+      collectibles = buildCollectibles(scene, ch.collectSpots, color);
+    }
+  }
+
+  function currentGoto() {
+    if (state.phase !== 'objective') return null;
+    const ch = STORY.chapters[state.chapter];
+    return ch.objectives.find(o => o.type === 'goto');
+  }
+
+  function updateObjectiveHUD() {
+    if (state.mode !== 'story') { objText.textContent = ''; objSub.textContent = ''; beaconCol.visible = false; return; }
+    const ch = STORY.chapters[state.chapter];
+    if (!ch) return;
+    if (state.phase === 'intro') { objText.textContent = '…'; objSub.textContent = ''; beaconCol.visible = false; return; }
+
+    const goto = currentGoto();
+    const collect = ch.objectives.find(o => o.type === 'collect');
+    let parts = [], subs = [];
+    if (goto) parts.push(goto.label);
+    if (collect && state.collected < collect.count) {
+      parts.push(collect.label);
+      subs.push(state.collected + ' / ' + collect.count);
+    }
+    objText.textContent = parts.join('  ·  ');
+    objSub.textContent = subs.join('');
+
+    // beacon at goto target
+    if (goto) {
+      const gy = terrainHeight(goto.x, goto.z);
+      beaconCol.position.set(goto.x, gy + 30, goto.z);
+      beaconCol.visible = true;
+    } else {
+      beaconCol.visible = false;
+    }
+  }
+
+  function checkObjectives() {
+    if (state.mode !== 'story' || state.phase !== 'objective') return;
+    const ch = STORY.chapters[state.chapter];
+
+    // collectibles pickup
+    for (const c of collectibles) {
+      if (!c.taken && rider.distanceTo(c.mesh.position.x, c.mesh.position.z) < 4.5) {
+        c.taken = true;
+        particles.burst(c.mesh.position, ch.id === 3 ? new THREE.Color(0x55c8e8) : SPARK_COLOR, 26, 4, 1.1, 1.5);
+        scene.remove(c.mesh);
+        state.collected++;
+        audio.chime();
+        showToast('✦ ' + (ch.id === 3 ? 'Lantern filled with spring-light' : 'Lantern collected') + ' (' + state.collected + ')');
+        updateObjectiveHUD();
+      }
+    }
+
+    // goto reached?
+    const goto = currentGoto();
+    if (goto && rider.distanceTo(goto.x, goto.z) < goto.radius) {
+      const collect = ch.objectives.find(o => o.type === 'collect');
+      if (collect && state.collected < collect.count) return; // must gather first
+
+      // chapter complete → outro
+      state.phase = 'outro';
+      beaconCol.visible = false;
+      audio.fanfare();
+      particles.burst(new THREE.Vector3(rider.pos.x, rider.pos.y + 3, rider.pos.z), SPARK_COLOR, 40, 6, 1.4, 2);
+      showDialogue(ch.outro, ch.title + ' — complete', () => {
+        if (state.chapter === 4) lightBeacon();   // chapter V ends with lighting the lamp
+        if (state.chapter >= STORY.chapters.length - 1) {
+          endStory();
+        } else {
+          startChapter(state.chapter + 1);
+        }
+      });
+      save();
+    }
+  }
+
+  function lightBeacon() {
+    state.beaconLit = true;
+    unlockAch('keeper');
+    lighthouse.beacon.material.emissive.setHex(0x66ccff);
+    lighthouse.beacon.material.emissiveIntensity = 1;
+    lighthouse.beaconLight.intensity = 2.2;
+    lighthouse.beam.visible = true;
+    audio.beaconSwell();
+    particles.burst(new THREE.Vector3(lighthouse.x, lighthouse.lampY, lighthouse.z), new THREE.Color(0x88ddff), 60, 8, 2, 0);
+    showToast('The beacon burns again over Emberstead.', 6000);
+  }
+
+  function endStory() {
+    state.mode = 'freeroam';
+    unlockAch('homecoming');
+    fireworks.launch(12);   // celebration over Emberstead
+    $('freeroam').classList.remove('hidden');
+    objText.textContent = ''; objSub.textContent = '';
+    beaconCol.visible = false;
+    save();
+    showCredits();
+  }
+
+  // ---------- end credits ----------
+  let creditsTimer = null;
+  function showCredits() {
+    const el = $('credits');
+    document.getElementById('cr-horse').textContent = horseName || 'Bramble';
+    document.getElementById('cr-stats').textContent =
+      fmtDist(stats.distance) + ' ridden · ' + Math.round(stats.topSpeed * 3.6) + ' km/h top speed\n' +
+      discovered.size + ' landmarks · ' + notesFound.size + ' journal pages · ' + achUnlocked.size + ' achievements';
+    // let the fireworks breathe for a moment before the roll starts
+    creditsTimer = setTimeout(() => {
+      el.classList.remove('hidden');
+      audio.fanfare();
+    }, 6000);
+  }
+  function hideCredits() {
+    if (creditsTimer) { clearTimeout(creditsTimer); creditsTimer = null; }
+    $('credits').classList.add('hidden');
+  }
+  $('credits-skip').addEventListener('click', hideCredits);
+
+  // ---------- interaction (E) ----------
+  function onInteract() {
+    // dialogue advance takes priority
+    if (!dialogueEl.classList.contains('hidden')) { advanceDialogue(); return; }
+    if (state.mode === 'title') return;
+    // fishing strike input
+    if (fish.active) { fishingPress(); return; }
+
+    const t = state.interactTarget;
+    if (!t) return;
+
+    if (t.kind === 'npc') {
+      if (t.id === 'robin') unlockAch('oldfriend');
+      // side quest interactions with Thomas
+      if (t.id === 'thomas' && !sq.done) {
+        if (!sq.active) {
+          sq.active = true; sq.step = 0; saveSidequest();
+          showDialogue([
+            "Old Thomas: 'You must be Aldous's grandchild. He spoke of you more than he spoke of bread.'",
+            "'I haven't seen Mara in months — the wood gets into your bones after a while. Take this letter to her, would you? She'll know what to do with it.'",
+            "He presses a sealed envelope into your hand. It smells faintly of pipe smoke."
+          ], SIDEQUEST.title + ' — accepted', () => { updateQuestHUD(); renderJournal(); });
+          return;
+        }
+        if (sq.step === 1) {
+          sq.done = true; sq.active = false; saveSidequest();
+          unlockAch('kindness');
+          showDialogue([
+            "Old Thomas: 'She wrote back? Let me guess — she'll be here for the solstice feast, and she'll bring that terrible rye bread she means as a joke.'",
+            "'Best bread in the valley, that woman. Thank you, truly. Aldous would be glad.'"
+          ], SIDEQUEST.title + ' — complete', () => { audio.chime(); updateQuestHUD(); renderJournal(); });
+          return;
+        }
+        showDialogue(["Old Thomas: 'Mara in the Wolfwood? She keeps to the trees these days. Give her my love when you ride past.'"]);
+        return;
+      }
+      const lines = NPC_DIALOGUE[t.id] || ['They nod at you, saying nothing.'];
+      if (t.id === 'mara' && sq.active && sq.step === 0) {
+        showDialogue([
+          "Mara takes the letter, reads it, and goes quiet for a long moment.",
+          "'So he remembered. After all these years.' She folds the page carefully. 'Tell Thomas the wood keeps its kindness. And tell him I'm coming home for the solstice.'",
+          "She hands you nothing but a small oat cake wrapped in cloth. 'For the ride.'"
+        ], SIDEQUEST.title, () => { sq.step = 1; saveSidequest(); updateQuestHUD(); renderJournal(); });
+        return;
+      }
+      showDialogue(lines, t.name);
+    } else if (t.kind === 'stable') {
+      document.getElementById('stable').classList.remove('hidden');
+    } else if (t.kind === 'marker') {
+      showDialogue([
+        "'Ride slow, kid.' — Grandpa Aldous",
+        "You rest your hand on the cold stone for a moment."
+      ], "Grandpa's marker");
+    } else if (t.kind === 'fish') {
+      startFishing();
+    } else if (t.kind === 'campfire') {
+      if (nightFactor > 0.4) {
+        // night at a campfire: fireworks!
+        fireworks.launch(6 + Math.floor(Math.random() * 5));
+        audio.fanfare();
+        unlockAch('fireworkkeeper');
+        const fire = campsys.fires[t.idx];
+        particles.burst(new THREE.Vector3(fire.x, fire.y + 1.5, fire.z), new THREE.Color(0xffcc60), 20, 4, 1, -2);
+      } else {
+        // daytime: just warm up, with a small ember puff
+        const fire = campsys.fires[t.idx];
+        particles.burst(new THREE.Vector3(fire.x, fire.y + 1.2, fire.z), new THREE.Color(0xff9940), 12, 2.5, 0.8, -1.5);
+        audio.chime();
+        showToast('You warm your hands over the fire. The sparks spiral up to join the stars that are not there yet.', 3500);
+      }
+    } else if (t.kind === 'stones') {
+      // the standing stones remember: at night the altar answers with light and a low chord
+      if (nightFactor > 0.5) {
+        audio.beaconSwell();
+        const h = terrainHeight(stoneCircle.x, stoneCircle.z);
+        particles.burst(new THREE.Vector3(stoneCircle.x, h + 2.5, stoneCircle.z), new THREE.Color(0x88a8e8), 40, 5, 1.6, -1.5);
+        stonePulseT = 3;   // glow surge handled in updateAmbient
+        showDialogue([
+          "You lay your palm flat on the altar stone. It is warmer than stone should be.",
+          "The ring answers — every cap-stone flickers blue-white for a heartbeat, and a low chord rolls up out of the ground like distant thunder that never arrives.",
+          "Whatever the stones are remembering, it feels like welcome."
+        ], "The Standing Stones");
+      } else {
+        showDialogue([
+          "Nine old stones in a ring, leaning like they once danced around a fire.",
+          "Moss in the seams, lichen on the caps. Someone, a very long time ago, chose this exact hollow for a reason — and then the reason was kept so quiet that even the birds forgot it."
+        ], "The Standing Stones");
+      }
+    } else if (t.kind === 'bell') {
+      bellTower.ringT = 3;
+      audio.bell();
+      showDialogue([
+        "You pull the rope. The bell of Emberstead rings out across the valley — flat, warm, and older than anyone's memory.",
+        "Somewhere in the Wolfwood, a bird startles. In the village, a dog barks. Everyone knows this sound. Everyone answers it with the same small smile."
+      ], "The Village Bell");
+    }
+  }
+
+  const NPC_NAMES = { mara: 'Mara', silas: 'Silas', thomas: 'Old Thomas', robin: 'Robin the Cartographer' };
+  function updateInteraction() {
+    state.interactTarget = null;
+    let best = null, bestD = 7;
+
+    if (state.mode === 'story' || state.mode === 'freeroam') {
+      for (const [id, npc] of Object.entries(npcs)) {
+        const d = rider.distanceTo(npc.x, npc.z);
+        if (d < bestD) { bestD = d; best = { kind: 'npc', id, name: NPC_NAMES[id] || id }; }
+      }
+      const dm = rider.distanceTo(marker.x, marker.z);
+      if (dm < bestD) { bestD = dm; best = { kind: 'marker' }; }
+      const ds = rider.distanceTo(STABLE.x, STABLE.z);
+      if (ds < bestD + 3) { bestD = ds; best = { kind: 'stable' }; }
+      const db = rider.distanceTo(bellTower.x, bellTower.z);
+      if (db < bestD + 2) { bestD = db; best = { kind: 'bell' }; }
+      const df = rider.distanceTo(FISH_SPOT.x, FISH_SPOT.z);
+      if (df < 14 && !fish.active) { bestD = df; best = { kind: 'fish' }; }
+      for (let i = 0; i < campsys.fires.length; i++) {
+        const f = campsys.fires[i];
+        const dc = rider.distanceTo(f.x, f.z);
+        if (dc < 6) { bestD = dc; best = { kind: 'campfire', idx: i }; }
+      }
+      const dst = rider.distanceTo(stoneCircle.x, stoneCircle.z);
+      if (dst < 8) { bestD = dst; best = { kind: 'stones' }; }
+    }
+
+    state.interactTarget = best;
+    if (fish.active) {
+      promptEl.classList.add('hidden');
+    } else if (best && dialogueEl.classList.contains('hidden')) {
+      promptEl.classList.remove('hidden');
+      promptEl.textContent =
+        best.kind === 'npc' ? 'Press E to talk to ' + best.name :
+        best.kind === 'stable' ? 'Press E to visit the stable (change coat)' :
+        best.kind === 'bell' ? 'Press E to ring the village bell' :
+        best.kind === 'campfire' ? (nightFactor > 0.4 ? 'Press E to set off fireworks' : 'Press E to warm your hands') :
+        best.kind === 'stones' ? (nightFactor > 0.5 ? 'Press E to lay a hand on the altar stone' : 'Press E to explore the standing stones') :
+        best.kind === 'fish' ? 'Press E to fish at the Blue Spring' :
+        'Press E to pay respects';
+    } else {
+      promptEl.classList.add('hidden');
+    }
+  }
+
+  // ---------- journal UI ----------
+  let notesFound = new Set();
+  try { notesFound = new Set(JSON.parse(localStorage.getItem('longRideHome.notes') || '[]')); } catch (e) {}
+
+  function toggleJournal() {
+    const j = document.getElementById('journal');
+    if (j.classList.contains('hidden')) { renderJournal(); j.classList.remove('hidden'); }
+    else j.classList.add('hidden');
+  }
+  document.getElementById('journal-btn').addEventListener('click', toggleJournal);
+
+  function renderJournal() {
+    const notesEl = document.getElementById('journal-notes');
+    notesEl.innerHTML = '';
+    for (const n of LORE_NOTES) {
+      const d = document.createElement('div');
+      if (notesFound.has(n.id)) {
+        d.className = 'note';
+        d.innerHTML = '<div class="nt">✦ ' + n.title + '</div><div class="nb">' + n.text + '</div>';
+        d.addEventListener('click', () => d.classList.toggle('open'));
+      } else {
+        d.className = 'note locked';
+        d.innerHTML = '<div class="nt">— a page you have not found yet —</div>';
+      }
+      notesEl.appendChild(d);
+    }
+    // wishing stone tracker: found stones show their hint, unfound stay mysterious
+    const wEl = document.getElementById('journal-wishes');
+    wEl.innerHTML = '';
+    for (const s of wishStones) {
+      const d = document.createElement('div');
+      if (s.found) {
+        d.className = 'note';
+        d.innerHTML = '<div class="nt">✦ A wishing stone, found</div><div class="nb">' + s.def.hint + '</div>';
+      } else {
+        d.className = 'note locked';
+        d.innerHTML = '<div class="nt">— a stone you have not found —</div><div class="nb" style="opacity:.7">' + s.def.hint + '</div>';
+      }
+      wEl.appendChild(d);
+    }
+    const qEl = document.getElementById('journal-quests');
+    if (sq.done) qEl.innerHTML = '<div class="quest-done">✓ ' + SIDEQUEST.title + ' — complete</div>';
+    else if (sq.active) qEl.innerHTML = '<div>' + SIDEQUEST.title + ' — ' + (sq.step === 0 ? 'deliver the letter to Mara in the Wolfwood' : 'ride back to Old Thomas') + '</div>';
+    else qEl.innerHTML = '<div style="opacity:.6">None yet. Someone in Emberstead may need a rider…</div>';
+    document.getElementById('journal-btn').textContent = '📖 Journal (' + notesFound.size + '/' + LORE_NOTES.length + ')';
+  }
+
+  function updateQuestHUD() { renderJournal(); }
+
+  // show journal button once past the title
+  document.getElementById('journal-btn').classList.remove('hidden');
+
+  function respawnOnNearestRoad() {
+    // nudge toward village center if stuck off-map or in water
+    rider.pos.set(0, terrainHeight(0, 300) + 1, 300);
+    camTarget.copy(rider.pos);
+    showToast('Back to the village.');
+  }
+
+  // ---------- minimap ----------
+  const mmCanvas = document.getElementById('minimap-canvas');
+  const mmCtx = mmCanvas.getContext('2d');
+  const MM_SCALE = 170 / (WORLD.SIZE * 1.05);   // whole world fits
+  function drawMinimap() {
+    if (document.getElementById('set-minimap').value === 'off') return;
+    const cx = 85, cy = 85;
+    mmCtx.clearRect(0, 0, 170, 170);
+    // terrain tint
+    mmCtx.fillStyle = '#3a5a32';
+    mmCtx.beginPath(); mmCtx.arc(cx, cy, 84, 0, Math.PI * 2); mmCtx.fill();
+    // river
+    mmCtx.strokeStyle = '#2a6f8f'; mmCtx.lineWidth = 3;
+    mmCtx.beginPath();
+    for (let z = -WORLD.HALF; z <= WORLD.HALF; z += 20) {
+      const rx = -10 + Math.sin(z * 0.01) * 30;
+      const px = cx + rx * MM_SCALE, py = cy + z * MM_SCALE;
+      z === -WORLD.HALF ? mmCtx.moveTo(px, py) : mmCtx.lineTo(px, py);
+    }
+    mmCtx.stroke();
+    // landmarks
+    for (const lm of LANDMARKS) {
+      const px = cx + lm.x * MM_SCALE, py = cy + lm.z * MM_SCALE;
+      mmCtx.fillStyle = discovered.has(lm.name) ? '#e8b04a' : 'rgba(232,176,74,0.35)';
+      mmCtx.beginPath(); mmCtx.arc(px, py, 2.5, 0, Math.PI * 2); mmCtx.fill();
+    }
+    // wishing stones (tiny gold dots once found)
+    for (const s of wishStones) {
+      if (!s.found) continue;
+      const px = cx + s.group.position.x * MM_SCALE, py = cy + s.group.position.z * MM_SCALE;
+      mmCtx.fillStyle = '#ffe066';
+      mmCtx.beginPath(); mmCtx.arc(px, py, 2, 0, Math.PI * 2); mmCtx.fill();
+    }
+    // current objective
+    const goto = currentGoto();
+    if (goto) {
+      const px = cx + goto.x * MM_SCALE, py = cy + goto.z * MM_SCALE;
+      mmCtx.fillStyle = '#ff6a4a';
+      mmCtx.beginPath(); mmCtx.arc(px, py, 3.5, 0, Math.PI * 2); mmCtx.fill();
+    }
+    // player arrow
+    const px = cx + rider.pos.x * MM_SCALE, py = cy + rider.pos.z * MM_SCALE;
+    mmCtx.save();
+    mmCtx.translate(px, py);
+    mmCtx.rotate(-rider.heading + Math.PI);
+    mmCtx.fillStyle = '#ffffff';
+    mmCtx.beginPath();
+    mmCtx.moveTo(0, -5); mmCtx.lineTo(3.5, 4); mmCtx.lineTo(-3.5, 4); mmCtx.closePath();
+    mmCtx.fill();
+    mmCtx.restore();
+  }
+
+  // ---------- settings panel ----------
+  const settingsEl = $('settings');
+  $('settings-btn').addEventListener('click', () => {
+    settingsEl.classList.toggle('hidden');
+    if (!settingsEl.classList.contains('hidden') && !audio.ctx) audio.init();
+  });
+  $('set-close').addEventListener('click', () => settingsEl.classList.add('hidden'));
+  $('set-time').addEventListener('change', e => {
+    if (e.target.value === 'auto') { dayNight.auto = true; }
+    else { dayNight.auto = false; dayNight.setTime(parseFloat(e.target.value)); }
+  });
+  $('set-weather').addEventListener('change', e => weather.setType(e.target.value));
+  $('set-vol').addEventListener('input', e => { if (!audio.ctx) audio.init(); audio.setVolume(parseFloat(e.target.value)); });
+
+  // ---------- title screen ----------
+  $('btn-new').addEventListener('click', () => {
+    audio.init();
+    state.mode = 'story';
+    titleEl.classList.add('hidden');
+    hud.classList.remove('hidden');
+    startChapter(0);
+  });
+  $('btn-continue').addEventListener('click', () => {
+    audio.init();
+    const s = loadSave();
+    state.mode = 'story';
+    titleEl.classList.add('hidden');
+    hud.classList.remove('hidden');
+    if (s) {
+      rider.pos.x = s.pos[0]; rider.pos.z = s.pos[1];
+      rider.heading = s.heading || 0;
+      rider.pos.y = terrainHeight(rider.pos.x, rider.pos.z);
+      camTarget.copy(rider.pos);
+      if (s.beaconLit) lightBeacon();
+      startChapter(Math.min(s.chapter, STORY.chapters.length - 1));
+    } else {
+      startChapter(0);
+    }
+  });
+  $('btn-freeroam').addEventListener('click', () => {
+    audio.init();
+    state.mode = 'freeroam';
+    titleEl.classList.add('hidden');
+    hud.classList.remove('hidden');
+    $('freeroam').classList.remove('hidden');
+    objText.textContent = '';
+  });
+  if (loadSave()) $('btn-continue').classList.remove('hidden');
+
+  // ---------- ambient life ----------
+  function updateAmbient(dt) {
+    state.ambientTimer -= dt;
+    if (state.ambientTimer <= 0) {
+      state.ambientTimer = 35 + Math.random() * 40;
+      if (dialogueEl.classList.contains('hidden') && Math.abs(rider.speed) > 8) {
+        showToast(AMBIENT_LINES[Math.floor(Math.random() * AMBIENT_LINES.length)], 4000);
+      }
+    }
+    // clouds drift
+    for (const c of clouds.children) {
+      c.position.x += c.userData.speed * dt;
+      if (c.position.x > WORLD.HALF + 80) c.position.x = -WORLD.HALF - 80;
+    }
+    // collectible bob
+    const t = performance.now() * 0.002;
+    for (const c of collectibles) {
+      if (!c.taken) {
+        c.mesh.position.y = c.baseY + Math.sin(t + c.baseY) * 0.35;
+        c.mesh.rotation.y += dt * 1.5;
+      }
+    }
+    // beacon beam rotation
+    if (state.beaconLit) lighthouse.beam.rotation.y += dt * 0.6;
+    // spring shimmer
+    water.springMat.emissiveIntensity = 0.6 + Math.sin(t * 2) * 0.3;
+
+    // lore note pickup + bob
+    for (const n of noteMeshes) {
+      if (n.taken) continue;
+      n.mesh.position.y = n.baseY + Math.sin(t * 1.5 + n.baseY) * 0.25;
+      n.mesh.rotation.y += dt * 0.8;
+      if (rider.distanceTo(n.def.x, n.def.z) < 4) {
+        n.taken = true;
+        scene.remove(n.mesh);
+        notesFound.add(n.def.id);
+        if (notesFound.size >= LORE_NOTES.length) unlockAch('scholar');
+        try { localStorage.setItem('longRideHome.notes', JSON.stringify([...notesFound])); } catch (e) {}
+        particles.burst(n.mesh.position, new THREE.Color(0xf5d998), 20, 3, 1, 1);
+        audio.chime();
+        showDialogue([n.text], n.def.title + '  (' + notesFound.size + '/' + LORE_NOTES.length + ')');
+        renderJournal();
+      }
+    }
+
+    // side quest step tracking (goto marker)
+    if (sq.active && sq.step === 0 && rider.distanceTo(-172, 56) < SIDEQUEST.steps[0].radius) {
+      // handled by talking to Mara; nudge player if they ride past without stopping
+    }
+
+    // shooting stars: count them for the stargazer achievement
+    const wasActive = shootingStars.active;
+    if (wasActive && !shootingStars._counted) {
+      shootingStars._counted = true;
+      starsSeen++;
+      showToast('✦ A shooting star crosses the sky. (' + starsSeen + '/3)', 2500);
+      if (starsSeen >= 3) unlockAch('stargazer');
+    }
+    if (!shootingStars.active) shootingStars._counted = false;
+
+    // deer, sheep, rabbits
+    updateDeer(deerList, dt, rider.pos);
+    updateSheep(sheepList, dt, rider.pos);
+    updateRabbits(rabbitList, dt, rider.pos);
+
+    // windmill blades + fireworks + jump logs
+    windmill.hub.rotation.z -= dt * 0.7;
+
+    // ride stats accumulation
+    if (state.mode !== 'title') {
+      stats.distance += Math.abs(rider.speed) * dt;
+      stats.topSpeed = Math.max(stats.topSpeed, Math.abs(rider.speed));
+      stats.time += dt;
+      statAcc += dt;
+      if (statAcc > 5) { statAcc = 0; saveStats(); }
+    }
+    updateFishing(dt);
+    tailFireflies.update(dt, nightFactor, rider.pos, rider.heading, rider.speed);
+    updateDrawbridge(drawbridge, dt, rider.pos);
+
+    // lighthouse beam sweeps the land at night once the story has lit it
+    lighthouseBeam.update(dt, nightFactor, state.beaconLit);
+
+    // village windows glow after dusk; haze thickens in rain/snow
+    updateWindowLights(windowLights, dt, nightFactor);
+    updateHearth(hearth, particles, dt, nightFactor);
+    updateGlowHalos(glowHalos, dt, nightFactor);
+    updateDrips(drips, dt, weather.type === 'rain' ? weather.intensity : 0);
+    const hazeTarget = baseHazeDensity + (weather.type === 'rain' ? weather.intensity * 0.004 : 0) + (weather.type === 'snow' ? weather.intensity * 0.005 : 0);
+    hazeMat.density += (hazeTarget - hazeMat.density) * Math.min(1, dt * 0.5);
+
+    // wind chimes sway with the wind; horse breathes visible puffs in the cold
+    const windStrength = 0.3 + Math.min(1, Math.abs(rider.speed) / 26) * 0.4 + (weather.type === 'rain' || weather.type === 'snow' ? 0.3 : 0);
+    updateWindChimes(windChimes, dt, windStrength);
+    const cold = weather.type === 'snow' ? weather.intensity : 0;
+    breathAcc += dt;
+    if (cold > 0.1 && breathAcc > 1.4) { breathAcc = 0; emitBreath(particles, rider.pos, rider.heading, cold); }
+
+    // night crickets + evening birds hand off at dusk; stone circle glow
+    const isNight = nightFactor > 0.55;
+    audio.setCrickets(isNight);
+    if (!isNight && lastDayLight > 0.2) {
+      birdTimer -= dt;
+      if (birdTimer <= 0) { birdTimer = 6 + Math.random() * 12; audio.birdCall(); }
+    }
+    // the altar's glow surges for a few seconds after you touch it at night
+    if (stonePulseT > 0) {
+      stonePulseT -= dt;
+      stoneCircle.glow.intensity = 0.25 + nightFactor * 1.3 + Math.sin(t * 1.3) * 0.15 + stonePulseT * 2.2;
+      stoneCircle.glow.color.setHex(0xa8c8ff);
+    } else {
+      stoneCircle.glow.color.setHex(0x88a8e8);
+      stoneCircle.glow.intensity = 0.25 + nightFactor * 1.3 + Math.sin(t * 1.3) * 0.15;
+    }
+
+    // hoof-sparks when galloping on the rocky cliffs
+    if (Math.abs(rider.speed) > 18 && rider.pos.y > 18 && Math.random() < dt * 20) {
+      particles.emit(
+        rider.pos.x + (Math.random() - 0.5), rider.pos.y + 0.2, rider.pos.z + (Math.random() - 0.5),
+        (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2,
+        new THREE.Color(0xffcc80), 0.4, 6);
+    }
+    fireworks.update(dt);
+    let allCleared = true;
+    for (const log of jumpLogs) {
+      if (!log.cleared && rider.distanceTo(log.x, log.z) < 5) {
+        log.cleared = true;
+        particles.burst(new THREE.Vector3(log.x, terrainHeight(log.x, log.z) + 1.5, log.z), SPARK_COLOR, 14, 3, 0.8, 2);
+        audio.chime();
+      }
+      if (!log.cleared) allCleared = false;
+    }
+    if (allCleared) unlockAch('leaper');
+
+    // butterflies + hoof tracks (dayLight computed below; use last frame's value)
+    butterflies.update(dt, lastDayLight);
+    petals.update(dt, lastDayLight, weather.type, windStrength);
+    // water glints: sparkle in daylight, strongest when the sun is low (golden hour)
+    const sunLow = Math.max(0, 1 - lastDayLight / 0.7);
+    glints.update(dt, lastDayLight, sunLow * 0.8);
+    tracks.update(dt);
+    if (Math.abs(rider.speed) > 2) {
+      trackAcc += dt;
+      const interval = Math.abs(rider.speed) > 16 ? 0.18 : 0.34;
+      if (trackAcc >= interval) {
+        trackAcc = 0;
+        tracks.stamp(
+          rider.pos.x - Math.sin(rider.heading) * 1.2,
+          rider.pos.z - Math.cos(rider.heading) * 1.2,
+          rider.heading,
+          weather.type === 'snow' ? 'snow' : 'dirt');
+      }
+    }
+
+    // ----- B-key head shake: Bramble flicks her ears and shakes her mane -----
+    if (horseShakeT > 0) {
+      horseShakeT -= dt;
+      const s = Math.max(0, horseShakeT / 1.2);
+      horse.neckPivot.rotation.y = Math.sin(performance.now() * 0.03) * 0.35 * s;
+      if (horseShakeT <= 0) horse.neckPivot.rotation.y = 0;
+    }
+
+    // ----- riding achievements -----
+    if (Math.hypot(rider.pos.x, rider.pos.z - 300) > 45) unlockAch('first_ride');
+    const gallopping = Math.abs(rider.speed) > 20;
+    if (gallopping) {
+      unlockAch('gallop');
+      if (weather.type === 'rain') unlockAch('stormrider');
+      if (nightFactor > 0.6) unlockAch('night_rider');
+      // full moon: lunarDay near 0 means the lit face is toward us (cos(0)=1 = full)
+      const squeeze = Math.cos(dayNight.lunarDay * Math.PI * 2);
+      if (nightFactor > 0.7 && squeeze > 0.93) unlockAch('fullmoon');
+    }
+    // winter trail: ride a good long way while it snows
+    if (weather.type === 'snow' && weather.intensity > 0.5 && Math.abs(rider.speed) > 2) {
+      snowTrailDist += Math.abs(rider.speed) * dt;
+      if (snowTrailDist > 120) unlockAch('wintertrail');
+    }
+
+    // ---- FX systems ----
+    const dn = dayNight.update(dt);
+    nightFactor = dn.nightFactor;
+    lastDayLight = dn.dayLight;
+    weather.update(dt, rider.pos);
+    birds.update(dt, nightFactor, rider.pos);
+    fireflies.update(dt, nightFactor);
+    aurora.update(dt, nightFactor, t);
+    shootingStars.update(dt, nightFactor);
+    // ----- meteor shower: rare midnight spectacle -----
+    if (meteors.update(dt, nightFactor, rider.pos)) {
+      showToast('The sky opens — a shower of falling stars!', 5000);
+      unlockAch('starherder');
+    }
+    updateCampfires(campsys, particles, dt, nightFactor);
+    updateGlowShrooms(glowShrooms, dt, nightFactor);
+    updateBellTower(bellTower, dt);
+    dragonflies.update(dt, dn.dayLight);
+    // lightning: flash + a visible bolt striking somewhere out in the storm, then thunder rolls in
+    const prevFlash = storm.flashT;
+    storm.update(dt, weather.intensity, () => audio.thunder());
+    if (storm.flashT > 0 && prevFlash <= 0) {
+      // a new strike just began — put the bolt a safe distance from the rider
+      const a = Math.random() * Math.PI * 2;
+      const d = 180 + Math.random() * 220;
+      bolt.strike(rider.pos.x + Math.cos(a) * d, rider.pos.z + Math.sin(a) * d);
+    }
+    bolt.update(dt);
+
+    // ----- lanterns: light up at dusk/night, or when you ride close -----
+    let allLit = true;
+    for (const l of roadLanterns) {
+      const near = rider.distanceTo(l.x, l.z) < 6;
+      if ((dn.nightFactor > 0.35 || near) && !l.lit) {
+        l.lit = true;
+        l.glass.material.emissive.setHex(0xffaa55);
+        l.glass.material.emissiveIntensity = 1;
+        l.light.intensity = 1.4;
+        particles.burst(new THREE.Vector3(l.x + 0.8, terrainHeight(l.x, l.z) + 3, l.z), new THREE.Color(0xffaa55), 10, 2, 0.7, 0);
+        audio.chime();
+      }
+      if (l.lit) {
+        // gentle flicker
+        l.light.intensity = 1.3 + Math.sin(t * 11 + l.x) * 0.18;
+        l.glowT = 1;
+      } else allLit = false;
+    }
+    if (allLit) unlockAch('lamplighter');
+
+    // snow caps fade with snow weather; coat gets a wet sheen in rain
+    const snowTarget = weather.type === 'snow' ? weather.intensity * 0.95 : 0;
+    snowMat.opacity += (snowTarget - snowMat.opacity) * Math.min(1, dt * 0.6);
+    const wetTarget = weather.type === 'rain' ? weather.intensity : 0;
+    wetLevel += (wetTarget - wetLevel) * Math.min(1, dt * 0.4);
+    if (horse._matCoat) {
+      const c = COATS[currentCoat];
+      const base = new THREE.Color(c.coat);
+      base.lerp(new THREE.Color(0x1a1410), wetLevel * 0.45);       // darken when wet
+      horse._matCoat.color.copy(base);
+      horse._matCoat.shininess = undefined;   // Lambert has no shininess; use emissive sheen instead
+      horse._matCoat.emissive.setScalar(wetLevel * 0.06);
+    }
+    updateDucks(ducks, dt);
+    particles.update(dt);
+    audio.updateHooves(dt, rider.speed, input_gallop_flag);
+    audio.setWind(rider.speed, input_gallop_flag);
+
+    // hoof dust / rain splashes while moving
+    if (Math.abs(rider.speed) > 3) {
+      dustTimer -= dt;
+      if (dustTimer <= 0) {
+        dustTimer = Math.abs(rider.speed) > 16 ? 0.05 : 0.14;
+        const back = new THREE.Vector3(
+          rider.pos.x - Math.sin(rider.heading) * 1.4,
+          rider.pos.y + 0.2,
+          rider.pos.z - Math.cos(rider.heading) * 1.4
+        );
+        if (weather.type === 'rain') {
+          particles.burst(back, RAIN_SPLASH, 3, 1.6, 0.35, 6);
+        } else {
+          particles.emit(
+            back.x + (Math.random() - 0.5), back.y, back.z + (Math.random() - 0.5),
+            (Math.random() - 0.5) * 1.2, 0.8 + Math.random(), (Math.random() - 0.5) * 1.2,
+            DUST_COLOR, 0.7 + Math.random() * 0.5, 0.4);
+        }
+      }
+    }
+
+    // rain thunder ambience
+    if (weather.type === 'rain') {
+      thunderTimer -= dt;
+      if (thunderTimer <= 0) {
+        thunderTimer = 9 + Math.random() * 18;
+        audio.thunder();
+      }
+      wasRaining = true;
+    }
+
+    // ----- rainbow: rises when rain clears in daylight, fades when it rains again or night falls -----
+    if (wasRaining && weather.type === 'none' && weather.intensity < 0.15) {
+      wasRaining = false;
+      if (lastDayLight > 0.25) {
+        rainbow.appear();
+        unlockAch('afterglow');
+        showToast('A great bow of light rises over the valley.', 4500);
+      }
+    }
+    if (weather.type === 'rain' || lastDayLight < 0.15) rainbow.fade();
+    rainbow.update(dt, camera, rider.pos, dayNight.time * Math.PI * 2);
+
+    // ----- foxes: out at dawn and dusk -----
+    const dawnDusk = Math.max(0, 1 - Math.abs(lastDayLight - 0.45) / 0.35); // peaks around low golden sun
+    foxes.update(dt, t, lastDayLight > 0.1 ? dawnDusk : 0, rider.pos);
+    if (foxes.nearestTo(rider.pos) < 2.2) unlockAch('foxwhisperer');
+
+    // ----- wishing stones: ride close and the rune wakes -----
+    const foundStone = updateWishingStones(wishStones, dt, rider.pos, 3.5);
+    if (foundStone) {
+      audio.chime();
+      particles.burst(new THREE.Vector3(foundStone.group.position.x, foundStone.group.position.y + 1.2, foundStone.group.position.z),
+        new THREE.Color(0xffe066), 24, 3, 1.2, -1);
+      const n = wishStones.filter(s => s.found).length;
+      showToast('A wishing stone! Its rune warms under your hand. (' + n + ' / ' + wishStones.length + ')', 4500);
+      try { localStorage.setItem('longRideHome.wishes', JSON.stringify(wishStones.filter(s => s.found).map(s => s.def.id))); } catch (e) {}
+      if (wishStones.every(s => s.found)) unlockAch('wishfinder');
+    }
+
+    // village windows glow at night handled via porch light boost
+    checkDiscovery();
+  }
+  let dustTimer = 0, thunderTimer = 12, nightFactor = 0, input_gallop_flag = false, trackAcc = 0, lastDayLight = 1, starsSeen = 0, breathAcc = 0, birdTimer = 4, wasRaining = false, horseShakeT = 0, snowTrailDist = 0, stonePulseT = 0;
+
+  // ---------- HUD updates ----------
+  function updateHUD() {
+    const kmh = Math.abs(rider.speed) * 3.6;
+    $('spd').textContent = Math.round(kmh);
+    $('gait').textContent = rider.speed < 0.5 ? 'standing' :
+      (Math.abs(rider.speed) < 8 ? 'walk' : (Math.abs(rider.speed) < 16 ? 'trot' : 'GALLOP'));
+
+    // compass needle points toward current goto, else north-relative heading
+    const goto = currentGoto();
+    let angle;
+    if (goto) {
+      const dx = goto.x - rider.pos.x, dz = goto.z - rider.pos.z;
+      const targetHeading = Math.atan2(dx, dz);
+      angle = (targetHeading - rider.heading) * 180 / Math.PI;
+    } else {
+      angle = -rider.heading * 180 / Math.PI;
+    }
+    $('needle').style.transform = 'translate(-50%, -100%) rotate(' + angle + 'deg)';
+  }
+
+  // ---------- main loop ----------
+  let lastT = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+
+    if (state.mode !== 'title') {
+      const input = {
+        forward: (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) + (keys['KeyS'] || keys['ArrowDown'] ? -1 : 0),
+        turn: (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) + (keys['KeyD'] || keys['ArrowRight'] ? -1 : 0),
+        gallop: !!(keys['ShiftLeft'] || keys['ShiftRight']) && !exhausted
+      };
+
+      // ----- stamina -----
+      if (input.gallop && Math.abs(rider.speed) > 4) {
+        stamina -= 16 * dt;
+        if (stamina <= 0) { stamina = 0; exhausted = true; showToast('Bramble is winded — let her catch her breath.', 2500); }
+      } else {
+        stamina = Math.min(STAMINA_MAX, stamina + (Math.abs(rider.speed) < 2 ? 14 : 8) * dt);
+        if (exhausted && stamina >= 35) exhausted = false;
+      }
+      const sf = document.getElementById('stamina-fill');
+      sf.style.width = stamina + '%';
+      sf.classList.toggle('tired', exhausted || stamina < 25);
+      // freeze movement during dialogue
+      if (!dialogueEl.classList.contains('hidden')) { input.forward = 0; input.turn = 0; input.gallop = false; }
+
+      rider.update(dt, input, camera);
+      input_gallop_flag = input.gallop;
+      updateCamera(dt);
+      checkObjectives();
+      updateInteraction();
+      updateAmbient(dt);
+      updateHUD();
+      drawMinimap();
+    }
+
+    renderer.render(scene, camera);
+    if (pendingCapture) { pendingCapture = false; capturePhoto(); }
+  }
+  camTarget.copy(rider.pos);
+  requestAnimationFrame(loop);
+
+  // ---------- resize ----------
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // debug hook (used by automated tests; harmless in play)
+  window.__game = { rider, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, horse, audio, fish, stats };
+})();
