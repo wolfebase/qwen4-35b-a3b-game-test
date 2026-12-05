@@ -626,6 +626,11 @@
   const foxes = new Foxes(scene, FOX_SPAWNS);
   const meteors = new MeteorShower(scene);
   const comet = new Comet(scene);
+  const murmur = new Murmuration(scene);
+  murmur.onWitness = (roostName) => {
+    showToast('Starlings wheel above ' + roostName + ' — a living storm of wings.', 6000);
+    unlockAch('murmuration');
+  };
   const wishStones = buildWishingStones(scene, WISHING_STONES);
   try {
     const found = JSON.parse(localStorage.getItem('longRideHome.wishes') || '[]');
@@ -2363,6 +2368,7 @@
     eagle.update(dt, nightFactor, active().pos, active().speed);
     fireflies.update(dt, nightFactor);
     aurora.update(dt, nightFactor, t);
+    murmur.update(dt, nightFactor, t, active().pos);
     shootingStars.update(dt, nightFactor);
     // ----- meteor shower: rare midnight spectacle -----
     if (meteors.update(dt, nightFactor, active().pos)) {
@@ -2810,5 +2816,5 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, horse, audio, fish, stats, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, horse, audio, fish, stats, forceComet: () => comet.launch() };
 })();

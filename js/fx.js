@@ -605,6 +605,96 @@ class Aurora {
   }
 }
 
+// ---------- Murmuration: a dusk flock of starlings wheeling over the valley ----------
+// O(n) swirl swarm: every bird orbits a slowly drifting, breathing cloud center with
+// its own radius/altitude/wobble, and a traveling density wave makes clumps form and
+// dissolve — the shape-shifting look of a real murmuration, at a fraction of boids' cost.
+class Murmuration {
+  constructor(scene, count = 240) {
+    this.count = count;
+    this.roosts = [
+      { x: 45, z: 295, name: 'the village green' },
+      { x: -150, z: 40, name: 'the edge of the Wolfwood' },
+      { x: 140, z: -30, name: 'the east meadows' }
+    ];
+    this.roost = null;
+    this.active = false;
+    this.birds = [];
+    for (let i = 0; i < count; i++) {
+      this.birds.push({
+        ang: Math.random() * Math.PI * 2,
+        angSpeed: 0.18 + Math.random() * 0.22,
+        rFrac: 0.25 + Math.pow(Math.random(), 0.7) * 0.75,   // spread through the cloud radius
+        altOff: (Math.random() - 0.5) * 26,
+        wobAmp: 1.5 + Math.random() * 4,
+        wobFreq: 0.5 + Math.random() * 1.4,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+    const pos = new Float32Array(count * 3);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.mat = new THREE.PointsMaterial({
+      color: 0x181820, size: 1.15, sizeAttenuation: true,
+      transparent: true, opacity: 0, depthWrite: false, fog: false
+    });
+    this.points = new THREE.Points(geo, this.mat);
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+    scene.add(this.points);
+    this.geo = geo;
+    this.vis = 0;            // 0..1 visibility factor (fades in/out with the dusk window)
+    this.witnessed = false;  // one toast + achievement per evening
+    this.onWitness = null;
+  }
+
+  // Dusk window: starlings gather in the half-light and scatter by full night.
+  update(dt, nightFactor, t, playerPos) {
+    const inWindow = nightFactor > 0.22 && nightFactor < 0.62;
+    if (inWindow && !this.active) {
+      this.active = true;
+      this.roost = this.roosts[Math.floor(Math.random() * this.roosts.length)];
+      this.witnessed = false;
+    } else if (!inWindow && this.active) {
+      this.active = false;
+      this.roost = null;
+    }
+    const target = inWindow ? 1 : 0;
+    this.vis += (target - this.vis) * Math.min(1, dt * (inWindow ? 0.7 : 1.6));
+    this.points.visible = this.vis > 0.02;
+    if (!this.points.visible) return;
+    if (!this.active || !this.roost) return;
+
+    // cloud center drifts lazily; base height rides ~58 m above the roost's ground
+    const groundY = terrainHeight(this.roost.x, this.roost.z);
+    const cx = this.roost.x + Math.sin(t * 0.07) * 16;
+    const cz = this.roost.z + Math.cos(t * 0.053) * 13;
+    const cy = groundY + 58;
+    // the whole cloud breathes: radius swells and shrinks on two slow beats
+    const R = 30 + Math.sin(t * 0.21) * 8 + Math.sin(t * 0.083 + 2) * 4;
+    const pos = this.geo.attributes.position.array;
+    for (let i = 0; i < this.count; i++) {
+      const b = this.birds[i];
+      const ang = b.ang + t * b.angSpeed;
+      // density wave: radius modulated by bearing + time, so clumps form and dissolve
+      const wave = 1 + 0.3 * Math.sin(ang * 3 - t * 0.9 + b.phase * 0.3);
+      const r = b.rFrac * R * wave;
+      pos[i * 3]     = cx + Math.cos(ang) * r;
+      pos[i * 3 + 1] = cy + b.altOff + Math.sin(t * b.wobFreq + b.phase) * b.wobAmp;
+      pos[i * 3 + 2] = cz + Math.sin(ang) * r * 0.82;   // slightly flattened oval
+    }
+    this.geo.attributes.position.needsUpdate = true;
+    this.mat.opacity = this.vis * 0.9;
+
+    // witnessing: close enough to look up, and the flock is properly gathered
+    if (!this.witnessed && this.vis > 0.5 && playerPos &&
+        Math.hypot(playerPos.x - this.roost.x, playerPos.z - this.roost.z) < 140) {
+      this.witnessed = true;
+      if (this.onWitness) this.onWitness(this.roost.name);
+    }
+  }
+}
+
 // ---------- Shooting stars ----------
 class ShootingStars {
   constructor(scene) {
