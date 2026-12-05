@@ -267,7 +267,8 @@ const ACHIEVEMENTS = [
   { id: 'dogfriend', name: 'Someone Walks With You', desc: 'Ask Biscuit, the old village dog, to walk with you.' },
   { id: 'stargazer', name: 'Reader of the Stars', desc: 'Raise your eyes and read the constellations over the valley.' },
   { id: 'skyward', name: 'The Sky, Read Aloud', desc: 'Hold your gaze until all five constellations have names.' },
-  { id: 'skater', name: 'Mirror of Ice', desc: 'Glide the length of the river on the winter ice.' }
+  { id: 'skater', name: 'Mirror of Ice', desc: 'Glide the length of the river on the winter ice.' },
+  { id: 'seasonturn', name: 'The Valley Turns', desc: 'Let four days pass and ride through a turn of the seasons.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

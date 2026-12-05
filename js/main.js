@@ -3070,11 +3070,22 @@
   };
   const SEASON_MEADOW = { autumn: { c: 0xc09a48, amt: 0.55 }, winter: { c: 0x9a9484, amt: 0.85 } };
   let season = 'summer';
+  const SEASON_ORDER = ['spring', 'summer', 'autumn', 'winter'];
+  const SEASON_LINES = {
+    spring: 'The valley turns — spring. Green comes up along the river like a held breath let go.',
+    summer: 'The valley turns — summer. Long light, long grass, and the spring pond waiting for night.',
+    autumn: 'The valley turns — autumn. The trees hand over everything they spent the year on.',
+    winter: 'The valley turns — winter. First snow comes in on the wind, quiet as a landing.'
+  };
+  // the valley turns on its own every four days on the road; a manual change
+  // re-anchors the cycle so the player's choice isn't overwritten at once
+  let seasonAnchorDay = 1;
+  try { seasonAnchorDay = Math.max(1, parseInt(localStorage.getItem('longRideHome.seasonAnchor'), 10) || 1); } catch (e) {}
   let seasonSnowMix = 0;      // eases toward 1 in winter; feeds the existing snow pipeline
   let meadowAmt = 0;          // 0 = base flower palette, eases toward the season tint
   let lastMeadowAmt = -1;
   const _seasonCol = new THREE.Color();
-  function setSeason(s, silent) {
+  function setSeason(s, silent, line) {
     if (!SEASON_TREES[s]) return;
     const prev = season;
     season = s;
@@ -3084,7 +3095,7 @@
     petals.seasonAllow = s === 'spring';
     leafFall.seasonAllow = s === 'autumn';
     if (!silent && prev !== s) {
-      showToast('The season turns to ' + s + '.');
+      showToast(line || ('The season turns to ' + s + '.'));
       if (s === 'winter') unlockAch('winterfall');
     }
   }
@@ -3273,7 +3284,11 @@
       e.target.value = 'none';
     } else weather.setType(e.target.value);
   });
-  $('set-season').addEventListener('change', e => setSeason(e.target.value));
+  $('set-season').addEventListener('change', e => {
+    setSeason(e.target.value);
+    seasonAnchorDay = rideDays;
+    try { localStorage.setItem('longRideHome.seasonAnchor', String(seasonAnchorDay)); } catch (err) {}
+  });
   $('set-vol').addEventListener('input', e => { if (!audio.ctx) audio.init(); audio.setVolume(parseFloat(e.target.value)); });
 
   // ---------- stamina bar: only while riding, never on the title screen or in photo mode ----------
@@ -4155,6 +4170,14 @@
       }
     }
     lastDayT = dayNight.time;
+    // every fourth day on the road, the valley turns on its own
+    if (rideDays - seasonAnchorDay >= 4) {
+      seasonAnchorDay = rideDays;
+      try { localStorage.setItem('longRideHome.seasonAnchor', String(seasonAnchorDay)); } catch (e) {}
+      const nextSeason = SEASON_ORDER[(SEASON_ORDER.indexOf(season) + 1) % SEASON_ORDER.length];
+      setSeason(nextSeason, false, SEASON_LINES[nextSeason]);
+      unlockAch('seasonturn');
+    }
     // after the last chapter, Grandpa is on the porch the story left him on
     if (!grandpaOut && state.chapter >= STORY.chapters.length - 1) {
       grandpaOut = true;
