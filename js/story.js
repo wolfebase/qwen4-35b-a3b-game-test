@@ -202,7 +202,9 @@ const ACHIEVEMENTS = [
   { id: 'trapperstrade', name: "The Trapper's Trade",   desc: 'Sell your first pelts to Fen at the Wolfwood edge.' },
   { id: 'outlaw',        name: 'Outlaw',                desc: 'Get caught by the posse — and walk away anyway.' },
   { id: 'roadwarden',    name: 'Warden of the Roads',   desc: 'See three road encounters through to the end.' },
-  { id: 'hideaway',      name: 'The Wood Keeps a Door', desc: "Find the Hunter's Hideout deep in the Wolfwood." }
+  { id: 'hideaway',      name: 'The Wood Keeps a Door', desc: "Find the Hunter's Hideout deep in the Wolfwood." },
+  { id: 'wayside',       name: 'A Fire That Waits',     desc: "Find the Wanderer's Camp between the mill and the spring." },
+  { id: 'pathwalker',    name: 'The Short Road',        desc: 'Fast travel between two discovered camps.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

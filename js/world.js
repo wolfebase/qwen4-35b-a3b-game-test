@@ -390,6 +390,118 @@ function buildHideout(scene) {
   return { group, x, z, y: h, lanternGlass, lanternLight, discovered: false };
 }
 
+// ---------- Wanderer's Camp (80, 190): a waystation between the mill and the spring ----------
+function buildWaysideCamp(scene) {
+  const x = 80, z = 190;
+  const h = terrainHeight(x, z);
+  const group = new THREE.Group();
+
+  // big central fire pit: wide stone ring + crossed logs
+  const ringMat = new THREE.MeshLambertMaterial({ color: 0x6e6a63 });
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), ringMat);
+    stone.position.set(Math.cos(a) * 1.9, 0.25, Math.sin(a) * 1.9);
+    stone.rotation.y = a * 3;
+    group.add(stone);
+  }
+  const logMat = new THREE.MeshLambertMaterial({ color: 0x4a3220 });
+  for (let i = 0; i < 5; i++) {
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 2.2, 5), logMat);
+    log.position.set(0, 0.4 + (i % 2) * 0.3, 0);
+    log.rotation.z = Math.PI / 2 - 0.25;
+    log.rotation.y = (i / 5) * Math.PI;
+    group.add(log);
+  }
+  // charred center + ember bed (glows at night)
+  const emberMat = new THREE.MeshLambertMaterial({ color: 0x331108, emissive: 0x000000 });
+  const embers = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.25, 8), emberMat);
+  embers.position.y = 0.15;
+  group.add(embers);
+  const fireLight = new THREE.PointLight(0xff8830, 0, 34);
+  fireLight.position.set(0, 1.6, 0);
+  group.add(fireLight);
+
+  // two log benches around the fire
+  for (let i = 0; i < 2; i++) {
+    const a = i * Math.PI * 0.7 + 0.4;
+    const bench = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 3.4, 6), logMat);
+    bench.position.set(Math.cos(a) * 4.2, 0.35, Math.sin(a) * 4.2);
+    bench.rotation.z = Math.PI / 2;
+    bench.rotation.y = a + Math.PI / 2;
+    group.add(bench);
+  }
+
+  // canvas teepee: three poles + tilted canvas cone, sleep marker inside
+  const tx = -6.5, tz = 3.5;
+  const poleMat = new THREE.MeshLambertMaterial({ color: 0x5a4632 });
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.5;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 5.4, 5), poleMat);
+    pole.position.set(tx + Math.cos(a) * 1.1, 2.6, tz + Math.sin(a) * 1.1);
+    pole.rotation.z = Math.cos(a) * 0.42;
+    pole.rotation.x = -Math.sin(a) * 0.42;
+    group.add(pole);
+  }
+  const canvasMat = new THREE.MeshLambertMaterial({ color: 0xb8a888, side: THREE.DoubleSide });
+  const teepee = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4.6, 7, true), canvasMat);
+  teepee.position.set(tx, 2.3, tz);
+  group.add(teepee);
+  // sleeping roll + a small bedroll bundle at the teepee door
+  const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.9, 6),
+    new THREE.MeshLambertMaterial({ color: 0x7a4a3a }));
+  roll.position.set(tx + 0.4, 0.32, tz + 0.4);
+  roll.rotation.z = Math.PI / 2;
+  group.add(roll);
+
+  // supply crate + water barrel near the fire
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 0.8),
+    new THREE.MeshLambertMaterial({ color: 0x6a5236 }));
+  crate.position.set(3.4, 0.45, -2.6);
+  crate.rotation.y = 0.5;
+  group.add(crate);
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.45, 1.1, 8),
+    new THREE.MeshLambertMaterial({ color: 0x54402c }));
+  barrel.position.set(-3.2, 0.55, -3.0);
+  group.add(barrel);
+
+  // drying rack: two posts + crossbar with hanging pelts/herbs
+  const rx = 5.8, rz = 3.2;
+  for (const s of [-1.4, 1.4]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.6, 5), poleMat);
+    post.position.set(rx + s * 0.7, 1.3, rz - s * 0.7);
+    group.add(post);
+  }
+  const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.2, 5), poleMat);
+  crossbar.position.set(rx, 2.5, rz);
+  crossbar.rotation.z = Math.PI / 2;
+  crossbar.rotation.y = -Math.PI / 4;
+  group.add(crossbar);
+  const peltMat = new THREE.MeshLambertMaterial({ color: 0x8a7a66, side: THREE.DoubleSide });
+  for (let i = 0; i < 3; i++) {
+    const pelt = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.0), peltMat);
+    const t = (i - 1) * 0.9;
+    pelt.position.set(rx + t * 0.7, 1.9, rz - t * 0.7);
+    pelt.rotation.y = -Math.PI / 4;
+    group.add(pelt);
+  }
+
+  // a leaning "you are here" signpost at the trail junction
+  const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.4, 5), poleMat);
+  signPost.position.set(2.5, 1.2, 5.5);
+  signPost.rotation.z = 0.12;
+  group.add(signPost);
+  const signBoard = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.5, 0.08),
+    new THREE.MeshLambertMaterial({ color: 0x7a6244 }));
+  signBoard.position.set(2.6, 2.1, 5.5);
+  signBoard.rotation.z = 0.12;
+  group.add(signBoard);
+
+  group.position.set(x, h, z);
+  scene.add(group);
+  return { group, x, z, y: h, fireLight, emberMat, discovered: false };
+}
+
 // ---------- Lighthouse (-40, -330) on the cliffs ----------
 function buildLighthouse(scene) {
   const x = -40, z = -330;

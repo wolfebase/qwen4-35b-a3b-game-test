@@ -630,6 +630,7 @@
   buildRoads(scene);
   const watchtower = buildWatchtower(scene);
   const hideout = buildHideout(scene);
+  const camp = buildWaysideCamp(scene);
   const audio = new GameAudio();
 
   // ---------- achievements ----------
@@ -703,7 +704,8 @@
     { name: 'The Old Windmill', x: windmill.x, z: windmill.z, r: 30 },
     { name: 'The Standing Stones', x: stoneCircle.x, z: stoneCircle.z, r: 28 },
     { name: 'The Drawbridge', x: drawbridge.x, z: drawbridge.z, r: 24 },
-    { name: "The Hunter's Hideout", x: hideout.x, z: hideout.z, r: 22 }
+    { name: "The Hunter's Hideout", x: hideout.x, z: hideout.z, r: 22 },
+    { name: "The Wanderer's Camp", x: camp.x, z: camp.z, r: 18 }
   ];
   const discovered = new Set();
   let discoveryTimer = null;
@@ -721,6 +723,7 @@
         discoveryTimer = setTimeout(() => el.style.opacity = 0, 3000);
         saveDiscovered();
         if (lm.name === "The Hunter's Hideout") discoverHideout();
+        if (lm.name === "The Wanderer's Camp") discoverCamp();
       }
     }
   }
@@ -731,6 +734,19 @@
     const d = JSON.parse(localStorage.getItem('longRideHome.discovered') || '[]');
     d.forEach(n => discovered.add(n));
   } catch (e) {}
+  // restore the world-state flags for landmarks already discovered in a past session,
+  // otherwise their lanterns stay dark and their interactions stay locked after a reload
+  if (discovered.has("The Hunter's Hideout")) {
+    hideout.discovered = true;
+    hideout.lanternGlass.material.emissive.setHex(0xffaa55);
+    hideout.lanternGlass.material.emissiveIntensity = 1;
+    hideout.lanternLight.intensity = 1.2;
+  }
+  if (discovered.has("The Wanderer's Camp")) {
+    camp.discovered = true;
+    camp.emberMat.emissive.setHex(0xff5a20);
+    camp.emberMat.emissiveIntensity = 0.8;
+  }
 
   // ---------- goal beacon (floating light column at current objective) ----------
   const beaconCol = new THREE.Mesh(
@@ -758,6 +774,8 @@
     if (e.code === 'KeyH' && state.mode !== 'title') doHowl();
     if (e.code === 'Space' && state.mode !== 'title' && wolfMode) tryWolfPounce();
     if (e.code === 'KeyF' && photoMode) { pendingCapture = true; }
+    // F: fast travel — from a camp, or anywhere once the hideout is found (hideout = menu hub)
+    if (e.code === 'KeyF' && !photoMode && state.mode !== 'title' && ((state.interactTarget && state.interactTarget.kind === 'camp') || hideout.discovered)) campFastTravel();
     if (e.code === 'KeyG' && state.mode !== 'title') toggleGallery();
     if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   });
@@ -1345,6 +1363,17 @@
     unlockAch('hideaway');
   }
 
+  function discoverCamp() {
+    if (camp.discovered) return;
+    camp.discovered = true;
+    // the great fire is banked but alive — a warm bed of embers waiting for a spark
+    camp.emberMat.emissive.setHex(0xff5a20);
+    camp.emberMat.emissiveIntensity = 0.8;
+    audio.chime();
+    showToast("The Wanderer's Camp — a waystation with a fire that never quite dies. (E — rest · F — fast travel)", 6000);
+    unlockAch('wayside');
+  }
+
   function hideoutVisit() {
     const lines = [];
     // stash everything you carry FIRST, so the dialogue can describe the result honestly
@@ -1372,6 +1401,52 @@
       lines.push("You carry nothing worth hiding. The wolf travels light anyway.");
     }
     showDialogue(lines, "The Hunter's Hideout");
+  }
+
+  // ---------- The Wanderer's Camp: rest (heal/wake) + fast travel between discovered camps ----------
+  const CAMP_SITES = [
+    { name: "The Wanderer's Camp", x: camp.x, z: camp.z },
+    { name: "The Hunter's Hideout", x: hideout.x, z: hideout.z }
+  ];
+
+  function campRest() {
+    // rest by the great fire: full stamina, a small coin gift from the honor-box if you have any
+    stamina = STAMINA_MAX;
+    exhausted = false;
+    audio.chime();
+    particles.burst(new THREE.Vector3(camp.x, camp.y + 1.5, camp.z), new THREE.Color(0xffaa50), 24, 4, 1.2, 1.5);
+    const gift = Math.min(stats.money || 0, 5);
+    if (gift > 0) { stats.money -= gift; saveStats(); }
+    showDialogue([
+      "You kneel at the great fire and feed it a branch. The embers remember how to be a blaze.",
+      (gift > 0 ? "You leave " + gift + " coin in the honor-box by the crate — the camp's rule: take what you need, leave what you can. " : "") +
+      "Warmth goes down your back like swallowed sunlight. Bramble could ride all night now."
+    ], "A rest at the Wanderer's Camp");
+  }
+
+  function campFastTravel() {
+    const sites = CAMP_SITES.filter(s => (s.name === "The Wanderer's Camp" ? camp.discovered : hideout.discovered));
+    if (sites.length < 2) {
+      showToast('Fast travel needs two camps. The wood has not shown you the second yet.', 4000);
+      return;
+    }
+    // cycle to the other site each time
+    const cur = active();
+    let target = sites[0];
+    let bestD = -1;
+    for (const s of sites) {
+      const d = Math.hypot(cur.pos.x - s.x, cur.pos.z - s.z);
+      if (d > bestD) { bestD = d; target = s; }   // farthest discovered camp = the "other" one
+    }
+    cur.pos.x = target.x + 4;
+    cur.pos.z = target.z + 4;
+    cur.pos.y = terrainHeight(cur.pos.x, cur.pos.z);
+    cur.speed = 0;
+    camTarget.copy(cur.pos);
+    audio.beaconSwell();
+    particles.burst(new THREE.Vector3(target.x + 4, cur.pos.y + 1.5, target.z + 4), new THREE.Color(0x88a8e8), 30, 5, 1.6, -1);
+    showToast('The road between camps is shorter than it looks. — ' + target.name, 4000);
+    unlockAch('pathwalker');
   }
 
   // ---------- Fen the Trapper: the pelt economy ----------
@@ -1499,6 +1574,8 @@
       }
     } else if (t.kind === 'hideout') {
       hideoutVisit();
+    } else if (t.kind === 'camp') {
+      campRest();
     } else if (t.kind === 'bell') {
       bellTower.ringT = 3;
       audio.bell();
@@ -1536,6 +1613,8 @@
       if (dst < 8) { bestD = dst; best = { kind: 'stones' }; }
       const dho = active().distanceTo(hideout.x, hideout.z);
       if (dho < 7 && hideout.discovered) { bestD = dho; best = { kind: 'hideout' }; }
+      const dca = active().distanceTo(camp.x, camp.z);
+      if (dca < 8 && camp.discovered) { bestD = dca; best = { kind: 'camp' }; }
     }
 
     state.interactTarget = best;
@@ -1551,6 +1630,7 @@
         best.kind === 'stones' ? (nightFactor > 0.5 ? 'Press E to lay a hand on the altar stone' : 'Press E to explore the standing stones') :
         best.kind === 'fish' ? 'Press E to fish at the Blue Spring' :
         best.kind === 'hideout' ? 'Press E to visit the hideout (stash coin & pelts)' :
+        best.kind === 'camp' ? 'Press E to rest by the fire · F — fast travel between camps' :
         'Press E to pay respects';
     } else {
       promptEl.classList.add('hidden');
@@ -2033,6 +2113,12 @@
       unlockAch('starherder');
     }
     updateCampfires(campsys, particles, dt, nightFactor);
+    // the Wanderer's Camp great fire: banked glow by day, living blaze at night
+    {
+      const t = performance.now() * 0.001;
+      camp.fireLight.intensity = (nightFactor > 0.3 ? 2.6 : 1.4) + Math.sin(t * 8 + 1.7) * 0.4 + Math.sin(t * 21) * 0.25;
+      if (camp.discovered) camp.emberMat.emissiveIntensity = 0.7 + Math.sin(t * 6) * 0.25;
+    }
     updateGlowShrooms(glowShrooms, dt, nightFactor);
     updateBellTower(bellTower, dt);
     dragonflies.update(dt, dn.dayLight);
