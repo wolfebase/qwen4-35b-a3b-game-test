@@ -292,6 +292,10 @@ function buildVillage(scene) {
   const wallMat = new THREE.MeshLambertMaterial({ color: 0xd8cbb2 });
   const roofMat = new THREE.MeshLambertMaterial({ color: 0x8a4a3a });
   SNOW_ROOF_MATS.push(roofMat);
+  // lamplit windows: warm quads whose opacity the main loop raises after dark,
+  // so the village glows like a lantern from the roads around it
+  const winMat = new THREE.MeshBasicMaterial({ color: 0xffc37a, transparent: true, opacity: 0, fog: false });
+  const winGeo = new THREE.PlaneGeometry(0.9, 1.0);
 
   function house(x, z, w, d, rh) {
     const h = terrainHeight(x, z);
@@ -308,6 +312,12 @@ function buildVillage(scene) {
     group.add(chim);
     CHIMNEY_SPOTS.push({ x: chim.position.x, y: chim.position.y + 1.5, z: chim.position.z });
     BUILD_FOOTPRINTS.push({ x, z, hw: w / 2, hd: d / 2 });
+    // two lamplit windows on the street face, one on each gable end
+    const wy = h + 2.9;
+    const w1 = new THREE.Mesh(winGeo, winMat); w1.position.set(x - w * 0.22, wy, z + d / 2 + 0.06); group.add(w1);
+    const w2 = new THREE.Mesh(winGeo, winMat); w2.position.set(x + w * 0.22, wy, z + d / 2 + 0.06); group.add(w2);
+    const w3 = new THREE.Mesh(winGeo, winMat); w3.position.set(x + w / 2 + 0.06, wy, z); w3.rotation.y = Math.PI / 2; group.add(w3);
+    const w4 = new THREE.Mesh(winGeo, winMat); w4.position.set(x - w / 2 - 0.06, wy, z); w4.rotation.y = Math.PI / 2; group.add(w4);
     return { x, z, y: h };
   }
 
@@ -331,7 +341,7 @@ function buildVillage(scene) {
   group.add(well);
 
   scene.add(group);
-  return { group, houses, grandpa: gp };
+  return { group, houses, grandpa: gp, windowMats: [winMat] };
 }
 
 // ---------- Mara's cabin in the Wolfwood (-180, 60) ----------

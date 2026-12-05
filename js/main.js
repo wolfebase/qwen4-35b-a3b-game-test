@@ -3253,6 +3253,9 @@
     // the Old Stone Mill: wheel turns with the ford, windows glow after dark, chimney smokes
     mill.spin.rotation.z -= dt * 0.5;
     for (const wm of mill.windowMats) wm.opacity = nightFactor * 0.85;
+    // village windows: candle-warm flicker, a touch stronger in deep winter
+    const winGlow = nightFactor * (0.85 + seasonSnowMix * 0.15) * (0.92 + Math.sin(t * 1.7) * 0.06);
+    for (const wm of village.windowMats) wm.opacity = winGlow;
     const mt = performance.now() * 0.001;
     for (const s of mill.smoke) {
       s.p += dt / s.dur; if (s.p >= 1) s.p -= 1;
