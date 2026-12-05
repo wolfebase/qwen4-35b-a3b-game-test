@@ -1249,6 +1249,11 @@
   const $ = id => document.getElementById(id);
   const hud = $('hud'), titleEl = $('title'), dialogueEl = $('dialogue');
   const objText = $('obj-text'), objSub = $('obj-sub');
+  // an empty objective box is a dark pill floating over the HUD — hide it instead
+  function setObj(t, s) {
+    objText.textContent = t; objSub.textContent = s;
+    $('objective').classList.toggle('hidden', !t && !s);
+  }
   const promptEl = $('prompt'), toastEl = $('toast');
 
   let toastTimer = null;
@@ -1357,10 +1362,10 @@
   }
 
   function updateObjectiveHUD() {
-    if (state.mode !== 'story') { objText.textContent = ''; objSub.textContent = ''; beaconCol.visible = false; return; }
+    if (state.mode !== 'story') { setObj('', ''); beaconCol.visible = false; return; }
     const ch = STORY.chapters[state.chapter];
     if (!ch) return;
-    if (state.phase === 'intro') { objText.textContent = '…'; objSub.textContent = ''; beaconCol.visible = false; return; }
+    if (state.phase === 'intro') { setObj('…', ''); beaconCol.visible = false; return; }
 
     const goto = currentGoto();
     const collect = ch.objectives.find(o => o.type === 'collect');
@@ -1370,8 +1375,7 @@
       parts.push(collect.label);
       subs.push(state.collected + ' / ' + collect.count);
     }
-    objText.textContent = parts.join('  ·  ');
-    objSub.textContent = subs.join('');
+    setObj(parts.join('  ·  '), subs.join(''));
 
     // beacon at goto target
     if (goto) {
@@ -1441,7 +1445,7 @@
     fireworks.launch(12);   // celebration over Emberstead
     $('freeroam').classList.remove('hidden');
     refreshStaminaVis();
-    objText.textContent = ''; objSub.textContent = '';
+    setObj('', '');
     beaconCol.visible = false;
     save();
     showCredits();
@@ -3196,7 +3200,7 @@
     hud.classList.remove('hidden');
     $('freeroam').classList.remove('hidden');
     refreshStaminaVis();
-    objText.textContent = '';
+    setObj('', '');
   });
   if (loadSave()) $('btn-continue').classList.remove('hidden');
 

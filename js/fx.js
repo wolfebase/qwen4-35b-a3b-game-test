@@ -87,7 +87,7 @@ class Weather {
     // rain: thin streaks via small elongated points; snow: soft round
     // soft round flakes: a bare PointsMaterial draws hard squares, and blizzard
     // flake sizes (0.55) make them obvious
-    this.rainMat = new THREE.PointsMaterial({ color: 0x9ab8d8, size: 0.14, transparent: true, opacity: 0, depthWrite: false });
+    this.rainMat = new THREE.PointsMaterial({ color: 0x9ab8d8, size: 0.14, transparent: true, opacity: 0, depthWrite: false, alphaMap: makeShadowTexture() });
     this.snowMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.3, transparent: true, opacity: 0, depthWrite: false, alphaMap: makeShadowTexture() });
     this.points = new THREE.Points(geo, this.rainMat);
     this.points.frustumCulled = false;
@@ -311,7 +311,7 @@ class DayNight {
     mwGeo.setAttribute('color', new THREE.BufferAttribute(mc, 3));
     this.milkyMat = new THREE.PointsMaterial({
       size: 2.4, vertexColors: true, transparent: true, opacity: 0,
-      depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+      depthWrite: false, blending: THREE.AdditiveBlending, fog: false, alphaMap: makeShadowTexture()
     });
     this.milkyWay = new THREE.Points(mwGeo, this.milkyMat);
     // soft glow clouds along the band — big faint additive sprites read as nebulous light.
@@ -853,7 +853,7 @@ class Murmuration {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.mat = new THREE.PointsMaterial({
       color: 0x181820, size: 1.15, sizeAttenuation: true,
-      transparent: true, opacity: 0, depthWrite: false, fog: false
+      transparent: true, opacity: 0, depthWrite: false, fog: false, alphaMap: makeShadowTexture()
     });
     this.points = new THREE.Points(geo, this.mat);
     this.points.frustumCulled = false;
@@ -1257,7 +1257,7 @@ class Comet {
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     this.mat = new THREE.PointsMaterial({
       size: 2.6, vertexColors: true, transparent: true, opacity: 0.95,
-      depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: false, fog: false
+      depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: false, fog: false, alphaMap: makeShadowTexture()
     });
     this.points = new THREE.Points(geo, this.mat);
     this.points.frustumCulled = false;
@@ -1365,7 +1365,7 @@ class Motes {
     geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     this.mat = new THREE.PointsMaterial({
       color: 0xfff2cc, size: 0.16, transparent: true, opacity: 0,
-      depthWrite: false, blending: THREE.AdditiveBlending
+      depthWrite: false, blending: THREE.AdditiveBlending, alphaMap: makeShadowTexture()
     });
     this.points = new THREE.Points(geo, this.mat);
     this.points.frustumCulled = false;
@@ -2712,7 +2712,7 @@ class MeteorShower {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.mat = new THREE.PointsMaterial({
       color: 0xfff4d8, size: 1.6, transparent: true, opacity: 0,
-      depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+      depthWrite: false, blending: THREE.AdditiveBlending, fog: false, alphaMap: makeShadowTexture()
     });
     this.points = new THREE.Points(geo, this.mat);
     this.points.frustumCulled = false;
@@ -2813,7 +2813,7 @@ class PetalDrift {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.mat = new THREE.PointsMaterial({
       color: 0xf5c8d8, size: 0.34, transparent: true, opacity: 0,
-      depthWrite: false
+      depthWrite: false, alphaMap: makeShadowTexture()
     });
     this.points = new THREE.Points(geo, this.mat);
     this.points.frustumCulled = false;
@@ -2961,7 +2961,7 @@ class WaterGlints {
     this.mat = new THREE.PointsMaterial({
       color: 0xffffff, size: 0.5, transparent: true, opacity: 0,
       vertexColors: true,
-      depthWrite: false, blending: THREE.AdditiveBlending
+      depthWrite: false, blending: THREE.AdditiveBlending, alphaMap: makeShadowTexture()
     });
     this.points = new THREE.Points(geo, this.mat);
     this.points.frustumCulled = false;
