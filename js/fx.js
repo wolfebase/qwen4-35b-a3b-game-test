@@ -214,6 +214,7 @@ class DayNight {
     this.starDome = new THREE.Group();
     this.starDome.add(this.stars);
     this.starDome.rotation.z = 0.6;
+    this.spinRate = 0.01;   // ambient wheel; stargaze raises it into a timelapse
 
     // ----- The Running Horse: a constellation of bright stars and faint lines -----
     // eight stars in a galloping silhouette, riding the same wheeling dome as the field stars
@@ -448,7 +449,7 @@ class DayNight {
     // stars & moon — the dome slowly wheels around the pole at night
     this.starMat.opacity = this.nightFactor * 0.9;
     this.stars.visible = this.nightFactor > 0.05;
-    this.starDome.rotation.y += dt * 0.01;
+    this.starDome.rotation.y += dt * this.spinRate;
     // the Milky Way only reads in truly dark skies — deep night, past the stars' fade-in
     const mwVis = Math.max(0, (this.nightFactor - 0.55) / 0.45);
     this.milkyMat.opacity = mwVis * 0.95;
@@ -494,7 +495,12 @@ class DayNight {
       const right = new THREE.Vector3().subVectors(moonPos, cam ? cam.position : new THREE.Vector3()).cross(new THREE.Vector3(0, 1, 0)).normalize();
       this.moonShadow.position.addScaledVector(right, off * side);
       this.moonShadow.scale.x = 1;
-      this.moonShadow.visible = haloVis && lit < 0.97;
+      // fade the shadow out as it slides past the limb — a hard cutoff left a
+      // stray black disc floating beside a near-full moon
+      const shOp = Math.max(0, Math.min(1, (0.88 - lit) / 0.22));
+      this._shPhase = shOp;
+      this.moonShadow.material.opacity = shOp;
+      this.moonShadow.visible = haloVis && shOp > 0.01;
       // halo swells near full moon
       this.moonHalo.material.opacity = (0.1 + lit * 0.14) * this.nightFactor;
       this.moonHalo.scale.setScalar(1 + lit * 0.35);
@@ -521,8 +527,10 @@ class DayNight {
     const e = this.eclipse;
     if (haloVis) {
       // the phase shadow lifts as the eclipse rises, so the blood moon blooms
-      // into a full red disc at the peak instead of a sliced crescent
-      this.moonShadow.material.opacity = 1 - e;
+      // into a full red disc at the peak instead of a sliced crescent; the
+      // phase fade (a near-full moon slides its shadow past the limb) still
+      // applies — the two fades multiply through a min
+      this.moonShadow.material.opacity = Math.min(this._shPhase != null ? this._shPhase : 1, 1 - e);
     }
     if (e > 0 && haloVis) {
       this.moon.material.color.setHex(0xe8ecf4).lerp(C_BLOOD, e);

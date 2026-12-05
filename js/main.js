@@ -3404,9 +3404,12 @@
     { name: 'The Old Bear', az: 310, el: 46, line: 'The oldest shape in the sky, circling the pole, older than any road.', pts: [[-4, 0], [0, 1], [4, 0], [3, -3], [-2, -3], [-6, -1], [0, 4]], edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [1, 6]] }
   ];
   let stargaze = false;
+  let sgSpin = 0;           // timelapse wheel speed added while stargazing
   let sgMix = 0;
   let sgPitch = 0;
   const _sgFwd = new THREE.Vector3();
+  const _sgRot = new THREE.Vector3();
+  const _sgUp = new THREE.Vector3(0, 1, 0);
   let iceAcc = 0, kickAcc = 0;
   let iceSkated = false;
   try { iceSkated = localStorage.getItem('longRideHome.icedSkate') === '1'; } catch (e) {}
@@ -3477,7 +3480,7 @@
     if (stargaze) {
       audio.chime();
       if (nightFactor > 0.45) unlockAch('stargazer');
-      showToast('You raise your eyes to the sky. Hold your gaze on a pattern to name it. (K to lower)');
+      showToast('You raise your eyes to the sky. The night begins to wheel — hold your gaze on a pattern to name it. (K to lower)');
     }
   }
 
@@ -4498,6 +4501,11 @@
     const sgTarget = stargaze && nightFactor > 0.45 ? 1 : 0;
     sgMix += (sgTarget - sgMix) * Math.min(1, dt * 2.2);
     sgPitch += ((stargaze && !photoMode ? 0.5 : 0) - sgPitch) * Math.min(1, dt * 3);
+    // stargaze turns the night into a timelapse: the dome wheels and the named
+    // constellations ride the same wheel, so the patterns hold together
+    sgSpin += ((stargaze && nightFactor > 0.45 ? 0.1 : 0) - sgSpin) * Math.min(1, dt * 1.2);
+    dayNight.spinRate = 0.01 + sgSpin;
+    sgGroup.rotation.y += dt * dayNight.spinRate;
     if (sgMix > 0.01) {
       sgGroup.visible = true;
       sgGroup.userData.starMat.opacity = sgMix * 0.95;
@@ -4514,7 +4522,9 @@
       let namedN = 0;
       for (const c of CONSTELLATIONS) {
         if (c.named) { namedN++; continue; }
-        if (fwd.dot(c.dirVec) > 0.9) {
+        // the sky wheels under stargaze, so the gaze check rides the rotation
+        _sgRot.copy(c.dirVec).applyAxisAngle(_sgUp, sgGroup.rotation.y);
+        if (fwd.dot(_sgRot) > 0.9) {
           c.dwell += dt;
           if (c.dwell > 1.2) {
             c.named = true;
@@ -4960,7 +4970,7 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, fogbank: () => ({ phase: fogbank.phase, mix: +fogbank.mix.toFixed(2), wait: Math.round(fogbank.wait) }), forceFog: () => { fogbank.wait = 0.01; }, cairns: () => cairns.map(c => c.count), ducks: () => ducks.members.map(m => m.g.visible ? [Math.round(m.g.position.x), Math.round(m.g.position.z), +m.g.position.y.toFixed(2)] : null), best: () => [...bestSeen], flags: () => flags.met, breath: () => breath.live, frost: () => +frostSparkle.win.toFixed(2), beaver: () => ({ state: beaver.state, met: beaver.met, x: +beaver.group.position.x.toFixed(1), z: +beaver.group.position.z.toFixed(1) }), doubleBow: () => { rainbow.appear(); rainbow.double = true; rainbow.doubleFlag = true; return true; }, skipBest: () => bestSkip, stoneInFlight: () => !!skipStone,
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, fogbank: () => ({ phase: fogbank.phase, mix: +fogbank.mix.toFixed(2), wait: Math.round(fogbank.wait) }), forceFog: () => { fogbank.wait = 0.01; }, cairns: () => cairns.map(c => c.count), ducks: () => ducks.members.map(m => m.g.visible ? [Math.round(m.g.position.x), Math.round(m.g.position.z), +m.g.position.y.toFixed(2)] : null), best: () => [...bestSeen], flags: () => flags.met, breath: () => breath.live, frost: () => +frostSparkle.win.toFixed(2), beaver: () => ({ state: beaver.state, met: beaver.met, x: +beaver.group.position.x.toFixed(1), z: +beaver.group.position.z.toFixed(1) }), doubleBow: () => { rainbow.appear(); rainbow.double = true; rainbow.doubleFlag = true; return true; }, skipBest: () => bestSkip, stoneInFlight: () => !!skipStone, storyDbg: () => ({ marker: [Math.round(marker.x), Math.round(marker.z)], collects: collectibles.length, taken: state.collected, spots: collectibles.filter(c => !c.taken).map(c => [Math.round(c.mesh.position.x), Math.round(c.mesh.position.z)]), chapter: state.chapter, phase: state.phase }), sgDbg: () => ({ sgSpin: +sgSpin.toFixed(3), rate: +dayNight.spinRate.toFixed(3), sgRotY: +sgGroup.rotation.y.toFixed(2), domeY: +dayNight.starDome.rotation.y.toFixed(2) }),
     forceMoonbow: () => { rainbow.appearMoon(); return true; },
     scorch: (x, z) => scorchNearest(x, z),
     struck: () => struckKeys.length,
