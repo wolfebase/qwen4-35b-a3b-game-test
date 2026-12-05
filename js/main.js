@@ -843,9 +843,22 @@
 
   // ---------- photo mode ----------
   let photoMode = false;
+  const POSE_LABELS = {
+    proud: 'Head high, chest out — the portrait pose.',
+    graze: 'Nose to the grass, pretending this is all about lunch.',
+    turn: 'Ears pricked, looking straight into the lens.'
+  };
+  let photoPose = null;
+  function setPhotoPose(p) {
+    photoPose = p;
+    rider.pose = p;
+    if (p) showToast('Pose — ' + POSE_LABELS[p], 2600);
+  }
+  rider.pose = null;
   function setPhotoMode(on) {
     if (on) unlockAch('photographer');
     photoMode = on;
+    if (!on) setPhotoPose(null);
     document.getElementById('photomode').classList.toggle('hidden', !on);
     document.getElementById('hud').style.opacity = on ? '0' : '1';
     if (on) camYawOffset = 0;
@@ -860,6 +873,12 @@
     const url = renderer.domElement.toDataURL('image/png');
     photos.unshift({ url, when: new Date() });
     if (photos.length > 12) photos.pop();
+    const fl = $('flash');
+    if (fl) {
+      fl.style.transition = 'none'; fl.style.opacity = '0.85';
+      requestAnimationFrame(() => requestAnimationFrame(() => { fl.style.transition = 'opacity 0.6s ease-out'; fl.style.opacity = '0'; }));
+    }
+    if (photoPose) unlockAch('portrait');
     audio.chime();
     showToast('📷 Captured — press G to open your gallery.', 2600);
   }
@@ -1155,6 +1174,10 @@
     if (e.code === 'KeyC') cycleCamera();
     if (e.code === 'KeyR') respawnOnNearestRoad();
     if (e.code === 'KeyP' && state.mode !== 'title') setPhotoMode(!photoMode);
+    if (photoMode && (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3')) {
+      const p = ['proud', 'graze', 'turn'][Number(e.code.slice(-1)) - 1];
+      setPhotoPose(photoPose === p ? null : p);
+    }
     if (e.code === 'Escape') { const gal = $('photo-gallery'); if (!gal.classList.contains('hidden')) { gal.classList.add('hidden'); return; } if (!$('credits').classList.contains('hidden')) { hideCredits(); return; } if (photoMode) setPhotoMode(false); closeWorldMap(); }
     if (e.code === 'KeyJ') toggleJournal();
     if (e.code === 'KeyM' && state.mode !== 'title') toggleWorldMap();
@@ -4678,5 +4701,6 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, fogbank: () => ({ phase: fogbank.phase, mix: +fogbank.mix.toFixed(2), wait: Math.round(fogbank.wait) }), forceFog: () => { fogbank.wait = 0.01; }, cairns: () => cairns.map(c => c.count), ducks: () => ducks.members.map(m => m.g.visible ? [Math.round(m.g.position.x), Math.round(m.g.position.z), +m.g.position.y.toFixed(2)] : null), best: () => [...bestSeen], flags: () => flags.met, breath: () => breath.live, frost: () => +frostSparkle.win.toFixed(2), beaver: () => ({ state: beaver.state, met: beaver.met, x: +beaver.group.position.x.toFixed(1), z: +beaver.group.position.z.toFixed(1) }), doubleBow: () => { rainbow.appear(); rainbow.double = true; rainbow.doubleFlag = true; return true; }, days: () => rideDays, grandpa: () => !!grandpaNpc, grandpaPos: () => grandpaNpc ? [grandpaNpc.x, grandpaNpc.z] : null, pondLight: () => ({ win: +pondShimmer.win.toFixed(2), mood: pondShimmer.mood }), dog: () => ({ following: dogFollowing, x: +biscuit.group.position.x.toFixed(1), z: +biscuit.group.position.z.toFixed(1) }), puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
+  window.__game = { rider, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, fogbank: () => ({ phase: fogbank.phase, mix: +fogbank.mix.toFixed(2), wait: Math.round(fogbank.wait) }), forceFog: () => { fogbank.wait = 0.01; }, cairns: () => cairns.map(c => c.count), ducks: () => ducks.members.map(m => m.g.visible ? [Math.round(m.g.position.x), Math.round(m.g.position.z), +m.g.position.y.toFixed(2)] : null), best: () => [...bestSeen], flags: () => flags.met, breath: () => breath.live, frost: () => +frostSparkle.win.toFixed(2), beaver: () => ({ state: beaver.state, met: beaver.met, x: +beaver.group.position.x.toFixed(1), z: +beaver.group.position.z.toFixed(1) }), doubleBow: () => { rainbow.appear(); rainbow.double = true; rainbow.doubleFlag = true; return true; }, days: () => rideDays, grandpa: () => !!grandpaNpc, grandpaPos: () => grandpaNpc ? [grandpaNpc.x, grandpaNpc.z] : null, pondLight: () => ({ win: +pondShimmer.win.toFixed(2), mood: pondShimmer.mood }), dog: () => ({ following: dogFollowing, x: +biscuit.group.position.x.toFixed(1), z: +biscuit.group.position.z.toFixed(1) }), puddles, canopyDrips, shafts, moonPath, glow, reeds, snowTracks, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();

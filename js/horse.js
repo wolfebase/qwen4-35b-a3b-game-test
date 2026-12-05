@@ -284,21 +284,41 @@ class HorseController {
       h.group.position.y += Math.abs(Math.sin(this[phaseKey])) * bob;
       h.neckPivot.rotation.x = Math.sin(this[phaseKey] * 0.5) * 0.06 - (absS > 18 ? 0.12 : 0);
     } else {
-      // idle: settle legs, maybe graze
+      // idle: settle legs, maybe graze — or hold a photo pose
       h.legs.forEach(leg => {
         leg.pivot.rotation.x *= 0.9;
         leg.lowerPivot.rotation.x *= 0.9;
       });
+      const pose = this.pose || null;
       this.grazeTimer += dt;
-      if (this.grazeTimer > 6 && !this.grazing && Math.random() < 0.005) {
+      if (pose === 'graze') {
         this.grazing = true;
-        this.grazeTimer = 0;
-      }
-      if (this.grazing) {
         h.neckPivot.rotation.x += ((1.1) - h.neckPivot.rotation.x) * Math.min(1, dt * 2);
-        if (this.grazeTimer > 4) { this.grazing = false; this.grazeTimer = 0; }
+        h.neckPivot.rotation.y *= 0.9;
+      } else if (pose === 'proud') {
+        this.grazing = false;
+        h.neckPivot.rotation.x += (-0.38 - h.neckPivot.rotation.x) * Math.min(1, dt * 2.5);
+        h.neckPivot.rotation.y *= 0.9;
+      } else if (pose === 'turn') {
+        // the head follows the lens: yaw the neck toward the camera
+        this.grazing = false;
+        let want = Math.atan2(camera.position.x - this.pos.x, camera.position.z - this.pos.z) - this.heading;
+        while (want > Math.PI) want -= Math.PI * 2;
+        while (want < -Math.PI) want += Math.PI * 2;
+        want = Math.max(-1.05, Math.min(1.05, want));
+        h.neckPivot.rotation.x += (-0.06 - h.neckPivot.rotation.x) * Math.min(1, dt * 2.5);
+        h.neckPivot.rotation.y += (want * 0.7 - h.neckPivot.rotation.y) * Math.min(1, dt * 3);
       } else {
-        h.neckPivot.rotation.x *= 0.95;
+        if (this.grazeTimer > 6 && !this.grazing && Math.random() < 0.005) {
+          this.grazing = true;
+          this.grazeTimer = 0;
+        }
+        if (this.grazing) {
+          h.neckPivot.rotation.x += ((1.1) - h.neckPivot.rotation.x) * Math.min(1, dt * 2);
+          if (this.grazeTimer > 4) { this.grazing = false; this.grazeTimer = 0; }
+        } else {
+          h.neckPivot.rotation.x *= 0.95;
+        }
       }
     }
 

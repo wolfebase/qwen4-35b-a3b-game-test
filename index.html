@@ -109,6 +109,12 @@
     opacity: 0; transition: opacity 0.6s; pointer-events: none; max-width: 70vw; text-align: center;
   }
 
+  /* ---------- camera flash on capture ---------- */
+  #flash {
+    position: absolute; inset: 0; background: #fff; opacity: 0;
+    pointer-events: none; z-index: 40;
+  }
+
   /* ---------- Chapter card ---------- */
   #chapter-card {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -381,6 +387,7 @@
   </div>
   <div id="prompt" class="hidden"></div>
   <div id="toast"></div>
+  <div id="flash"></div>
   <div id="freeroam" class="hidden">Free roam — the world is yours</div>
   <button id="settings-btn">⚙ Settings</button>
   <div id="settings" class="hidden">
@@ -478,7 +485,7 @@
 
 <div id="photomode" class="hidden">
   <div class="bar top"></div><div class="bar bot"></div>
-  <div class="hint">Photo mode — drag to look · F to capture · P or Esc to exit · the world keeps moving</div>
+  <div class="hint">Photo mode — drag to look · F to capture · 1 head high / 2 grazing / 3 to the camera · P or Esc to exit · the world keeps moving</div>
 </div>
 
 <div id="photo-gallery" class="hidden">
