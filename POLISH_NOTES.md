@@ -2,6 +2,12 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: the ford pushes back)
+
+**Added — wade splash and resistance (achievement 189, "The River's Own Gate").** The mill ford was the one water the horse could cross in silence and at full speed: the puddles had rings, droplets and a plop, but the river had nothing, and a gallop through the shallows read as dry land. Now hooves under the waterline kick back every 0.45 s — ripple ring, eight droplets, a plop every 1.3 s — and the water pushes back: speed caps at 5.2 in the shallow, so the ford is a walk, never a crossing (the cap holds against Shift+W; the resistance lives in horse.js, the splash in main.js). The first crossing unlocks achievement 189 with its toast. Hook `wade()`.
+
+**Verification:** `node --check` clean; fresh session: teleport to the ford → wade reads in-water with speed capped at 5.2 under both W and Shift+W, achievement + toast fire, splash frame judged by eye (ring at the hooves, droplets, the Old Stone Mill title in the same frame); riding out to land clears the in-water state; console 0 errors.
+
 ## 2026-12-06 (batch: the title becomes a window)
 
 **Added — a living title.** The first thing a player saw was a near-opaque scrim over a dark frozen frame: the sim is gated off in title mode, so the sky's light was never initialised and the valley behind the menu was black. The title is now a window. `updateTitleCamera` (main.js) runs ahead of the title guard — the first attempt put the branch inside `updateCamera`, which the loop never calls up there, so the drift and the light both stayed dead until the probe said sunY 0; it is now its own function the loop calls on the title path. A slow orbit over the river bend (r 80, a turn in ~3.5 min, terrain clearance so the rim never eats the frame) while `dayNight.update` eases the morning light in — with the clock held at the first title frame (`titleT0`), so the day waits on the menu and a new ride still starts at the intended morning. Weather and animals stay frozen; the drift is the only motion. On start the chase rig lerps back to the rider from wherever the orbit happened to be — a one-second glide, not a cut. Verified: sunY 0.426 on the title (was 0), clock held at 0.32 across a 10 s dwell then resuming on start, mode + camera handoff clean, desktop and phone frames judged by eye.

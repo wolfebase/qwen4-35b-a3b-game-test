@@ -225,6 +225,9 @@ class HorseController {
       // gliding on ice: overspeed bleeds off through friction instead of clamping
     } else {
       this.speed = Math.max(-this.maxWalk * 0.6, Math.min(maxS, this.speed));
+      // wade resistance: the river pushes back — a walk through the shallows,
+      // never a gallop across it (the splash that kicks up lives in main.js)
+      if (this.pos.y < WORLD.WATER_LEVEL + 0.25) this.speed = Math.min(this.speed, 5.2);
     }
 
     // ----- steering (only while moving) -----
