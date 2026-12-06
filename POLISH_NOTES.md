@@ -2,6 +2,20 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (calf-growth pass: the herd ages with the player, and grows a winter coat)
+
+**The world wanted:** two old open items on the same animals — "the bison have no shaggier winter silhouette and the calf never grows up." The south meadow herd was five fixed-scale bodies with one permanent small one.
+
+**Added:** the calf now grows with the days on the road, on the same `rideDays` clock the saplings and the season turn ride: ten days and it stands herd-size (scale 0.6 → 1.0, derived from the saved day counter, so a returning player's calf is already grown). A week-of-miles toast at day 5; achievement 169 "Tall in the Grass" and the full-grown toast at day 11. And the whole herd grows a shag — two dark boxes per bison (mantle + skirt) that fill out over the body as winter eases in and drain back out on the thaw; the winter silhouette reads visibly bulkier and darker in the close-up while the summer one stays lean. New hook `calf()` reports {s, growth, shag, stage, x, z} for probes.
+
+**The bug the verification caught, honestly:** the first close-up pass came back with the "winter" screenshot showing a green summer meadow and the "summer" one showing snow, and the achievement counter reading 5/169 then 4/169 with no reload between — impossible on one tab. The suspicion was a real season-visual bug (a saved-winter boot not applying). A clean fresh-browser reproduction killed it: a live summer→winter switch snows in ~4 s and a reload with saved winter boots snowy; both correct. The contradiction was the probe browser itself — one session reused across six navigations with mid-session localStorage edits was serving stale composite frames to `page.screenshot`. Lesson logged: judge season visuals in a fresh session, and read a count that moves backwards as a probe artifact, not a game bug.
+
+**The toast-ordering fix, mid-batch:** the day turns at midnight — the same moment the night-sky witnesses fire — so the calf's milestone toast was being clobbered by the noctilucent-cloud toast (then the moon halo) before it was ever seen. The milestone toast now waits for the toast line to go quiet (`toastEl.style.opacity !== '1'`, retrying every 1.5 s up to 30 s) and then shows at priority. Traced end-to-end: moon halo → calf news in full → shooting star, in order.
+
+**Verification:** `node --check` on the three touched files; hooks read day 1 → s 0.6 / stage 0, day 5 → 0.76 / stage 1, day 11 → 1.0 / stage 2 with the achievement unlocked; forced day-wraps drive both milestone toasts; the winter shag eases 0 → 0.98 and back to 0.01 on the thaw; winter and summer close-ups judged by eye; console 0 errors in every run. No DOM or HUD change, so touch play is untouched by construction.
+
+**Open (non-critical):** the calf's growth is uniform scale — a real calf would also grow out of its proportions, and the shag is two boxes rather than fur; both read fine at herd distance and are the cheap version on purpose. The milestone toast waits on the toast line, so in a pathological chain of witnesses the calf news can land up to 30 s late (capped, never lost).
+
 ## 2026-12-06 (play-and-scan pass: played like a player, three real bugs fixed)
 
 **The play:** title → Chapter I start-to-finish on real input (intro dialogue → goto marker → three lanterns → return to the marker → outro → Chapter II), ~60 s of free roam on real keys, every panel (J M T Y P) opened and closed on Escape, K's day-gate toast, night stargaze (constellation figures, moon halo, the noctilucent-cloud toast), winter + the snowman prompt, reload → Continue Ride, every settings option, three landmarks, and a full 390×844 `?touch=1` mobile pass. Console stayed clean throughout — the only standing warning is the vendored three.js UMD deprecation notice.
@@ -163,7 +177,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Verification:** `node --check` clean; headless 1280x800: winter bison frame, night spring frame, storm west frame (shelf hook 0.48/0.24), forced summer devil close-up; console 0 errors. Touch play untouched — no HUD changes this tick.
 
-**Open (non-critical):** ~~the spring still has no surface ripples~~ (closed 2026-12-06, ripple rings); the devil still never walks onto the rider's road (leash by design); the bison have no shaggier winter silhouette and the calf never grows up; the shelf's trailing band is subtle in full dusk light and may need a second alpha ramp if it ever reads as a double horizon.
+**Open (non-critical):** ~~the spring still has no surface ripples~~ (closed 2026-12-06, ripple rings); the devil still never walks onto the rider's road (leash by design); ~~the bison have no shaggier winter silhouette and the calf never grows up~~ (closed 2026-12-06, winter shag + calf growth on the ride-days clock); the shelf's trailing band is subtle in full dusk light and may need a second alpha ramp if it ever reads as a double horizon.
 
 ## 2026-12-06 (winter halo pass)
 

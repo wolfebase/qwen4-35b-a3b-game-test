@@ -4482,6 +4482,14 @@ class BisonHerd {
     const hornG = new THREE.ConeGeometry(0.09, 0.4, 5);
     const legG = new THREE.BoxGeometry(0.3, 1.0, 0.3);
     const tailG = new THREE.BoxGeometry(0.13, 0.8, 0.13);
+    // winter shag: a thicker, darker coat the herd grows as the cold comes in —
+    // two boxes per bison that fill out over the mantle and belly when winter sets in
+    this.shag = 0;
+    this.calfGrowth = 0;      // 0..1, driven from the days on the road in main.js
+    this.calf = null;
+    const shagM = new THREE.MeshLambertMaterial({ color: 0x201609 });
+    const shagMantleG = new THREE.BoxGeometry(1.78, 1.22, 1.45);
+    const shagSkirtG = new THREE.BoxGeometry(1.66, 0.78, 2.4);
     // four old ones and a calf, scattered across the herd's ground
     const spots = [[0, 0, 1], [9, 4, 0.95], [-8, 6, 1.05], [4, -9, 0.9], [2, 5, 0.6]];
     for (const [ox, oz, s] of spots) {
@@ -4522,9 +4530,19 @@ class BisonHerd {
       const tail = new THREE.Mesh(tailG, dark);
       tail.position.set(0, 1.5, -1.35);
       g.add(tail);
+      // the winter coat starts hidden inside the body and fills out as the cold comes
+      const shagMantle = new THREE.Mesh(shagMantleG, shagM);
+      shagMantle.position.set(0, 1.92, -0.72);
+      shagMantle.visible = false;
+      g.add(shagMantle);
+      const shagSkirt = new THREE.Mesh(shagSkirtG, shagM);
+      shagSkirt.position.set(0, 0.98, 0.05);
+      shagSkirt.visible = false;
+      g.add(shagSkirt);
       g.scale.setScalar(s);
       const b = {
-        g, head, legs, s,
+        g, head, legs, s, shagMantle, shagSkirt,
+        grow: s < 0.8,   // the one small one is the calf — it grows with the days
         hx: cx + ox, hz: cz + oz,
         tx: cx + ox, tz: cz + oz,
         state: 'graze', st: 3 + Math.random() * 9,
@@ -4533,13 +4551,25 @@ class BisonHerd {
       };
       g.position.set(b.tx, terrainHeight(b.tx, b.tz), b.tz);
       g.rotation.y = b.heading;
+      if (b.grow) this.calf = b;
       this.list.push(b);
       scene.add(g);
     }
   }
   update(dt, t, riderPos, season) {
     this.staring = false;
+    // the coat eases in with the season and back out with the thaw
+    this.shag += ((season === 'winter' ? 1 : 0) - this.shag) * Math.min(1, dt * 0.5);
+    const shagOn = this.shag > 0.02;
     for (const b of this.list) {
+      // the calf grows toward herd size over the days on the road
+      if (b.grow) b.g.scale.setScalar(0.6 + 0.4 * this.calfGrowth);
+      b.shagMantle.visible = b.shagSkirt.visible = shagOn;
+      if (shagOn) {
+        const ss = Math.max(0.001, this.shag);
+        b.shagMantle.scale.setScalar(ss);
+        b.shagSkirt.scale.setScalar(ss);
+      }
       b.st -= dt;
       if (season === 'winter' && b.state !== 'trot') {
         b.breathT -= dt;
