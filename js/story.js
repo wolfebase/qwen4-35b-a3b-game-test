@@ -343,7 +343,8 @@ const ACHIEVEMENTS = [
   { id: 'watched', name: 'The Valley Looks Back', desc: 'Two small lamps at the wolfwood edge, steady a moment too long — then the trees keep whatever was watching.' },
   { id: 'calfgrown', name: 'Tall in the Grass', desc: 'Ten days on the road with the south meadow herd — the calf that trailed the old ones now stands herd-size beside them.' },
   { id: 'postcard', name: 'A Postcard a Day', desc: 'Ride a full day in the valley and let the dusk file a postcard of your view into the gallery — no button needed.' },
-  { id: 'marketcart', name: 'The Early Cart', desc: 'Meet the market cart climbing the east trail at first light, and wish it a good road.' }
+  { id: 'marketcart', name: 'The Early Cart', desc: 'Meet the market cart climbing the east trail at first light, and wish it a good road.' },
+  { id: 'nacreous', name: 'Mother-of-Pearl', desc: 'Ride a clear winter twilight and watch nacreous clouds — stratospheric ice combing the last light into pastel ribbons.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

@@ -2,6 +2,18 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (nacreous pass: mother-of-pearl over the winter ridge, plus two fairness fixes)
+
+**Added:** nacreous clouds. `class Nacreous` (fx.js): three thin additive ribbons on the north arc above the peak ring (y 150-196 — low enough to sit just above the peak line in the follow camera; band centres project to 41-59% x / 21-26% y), a canvas-gradient pastel texture (rose → green → blue → lilac) with soft vertical edges, colour drifting slowly along the band, yawed to face the rider. Gate: clear winter twilight only (time 0.20-0.30 or 0.74-0.80); op over 0.35 witnesses achievement 172 "Mother-of-Pearl". New hook `nacreous()`. Three transparent planes — negligible frame cost on phones.
+
+**Fixed mid-batch, two fairness items:**
+1. **Fireflies flew over winter snow.** `Fireflies.update` gated on night alone, so a clear winter dusk put green dots over the meadow. Both insect systems (`Fireflies`, `LanternSwarm`) now take an eased `seasonAllow` gate (spring + summer, the pattern petals and leafFall already use). Verified both directions: the winter dusk frame shows ribbons and no dots; the summer night still shows them.
+2. **The quality ratchet had no way back** (old open item: a one-off stall left a phone at ratio 1 for the whole session). After a drop, if the frame holds ≥55 fps for 30 s the pixels are lent back — once; after a restore the drop window turns strict (30 fps / 6 s) so a truly slow device settles low for good instead of ping-ponging detail. Traced through the new `qstate()` hook: drop → restore → strict → second drop stays dropped.
+
+**Verification:** `node --check` on every touched file; fresh-session probe: winter twilight ribbons at op 0.97 with witness and achievement, summer decay to 0.05, both screenshots judged by eye; the quality cycle traced end to end; 0 console errors in every run.
+
+**Open (non-critical):** the ribbons are subtle against a bright peach twilight — true to the phenomenon and the toast carries the discovery, but if they ever read as nothing the move is a deeper-twilight window (0.77-0.81), not brighter bands; and the dawn window (0.20-0.30) has never been photographed, only reasoned from the dusk side.
+
 ## 2026-12-06 (dawn cart pass: east-trail traffic, and a scan-order bug that stole greetings)
 
 **Added:** the market cart — a second Wagon on the east trail (ROAD_PATHS[1]) riding first light (time 0.20-0.30; the Wagon's dusk window is now a constructor parameter, so both carts share one class and one update path). Meet it within 7 m and the prompt offers "wish the market cart well"; the hat-tip, achievement 171 "The Early Cart" and the driver's line follow the dusk carter's pattern, and the spent-nod prompt closes the meeting. New hook `dawnwagon()`.
@@ -140,7 +152,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Verification:** `node --check` clean; headless probe: quality path clean, wet ground ramps under the passing cell, spring screenshot judged by eye; console 0 errors. Touch play untouched.
 
-**Open (non-critical):** daylight ripples are subtle (they shine at night — if they ever need more presence, the move is a second offset ring set, not brighter rings); the quality step has no auto-recovery (a ratchet), so a one-off stall can leave a phone at ratio 1 for the session — acceptable, and recoverable by reload.
+**Open (non-critical):** daylight ripples are subtle (they shine at night — if they ever need more presence, the move is a second offset ring set, not brighter rings); ~~the quality step has no auto-recovery (a ratchet), so a one-off stall can leave a phone at ratio 1 for the session — acceptable, and recoverable by reload~~ (closed 2026-12-06, nacreous pass: one 30 s high-frame restore, then a strict re-drop window so slow devices settle low for good).
 
 ## 2026-12-06 (passing shower pass: rain in the next field)
 

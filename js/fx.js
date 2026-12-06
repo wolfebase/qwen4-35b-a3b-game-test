@@ -779,6 +779,8 @@ class Eagle {
 class Fireflies {
   constructor(scene, count = 130) {
     this.count = count;
+    this.seasonAllow = true;   // main.js gates this to insect season
+    this.allowOp = 1;
     const pos = new Float32Array(count * 3);
     this.seeds = [];
     for (let i = 0; i < count; i++) {
@@ -810,7 +812,9 @@ class Fireflies {
   }
 
   update(dt, nightFactor, camPos, lanternPos) {
-    this.mat.opacity = Math.max(0, nightFactor - 0.3) * 1.3;
+    // insect season: fireflies over winter snow read as a bug, not a meadow
+    this.allowOp += ((this.seasonAllow ? 1 : 0) - this.allowOp) * Math.min(1, dt * 0.5);
+    this.mat.opacity = Math.max(0, nightFactor - 0.3) * 1.3 * this.allowOp;
     if (this.mat.opacity <= 0.01) { this.points.visible = false; return; }
     this.points.visible = true;
     const t = performance.now() * 0.001;
@@ -867,6 +871,8 @@ class Fireflies {
 class LanternSwarm {
   constructor(scene, count = 8) {
     this.items = [];
+    this.seasonAllow = true;   // main.js gates this to insect season
+    this.allowOp = 1;
     const geo = new THREE.SphereGeometry(0.09, 6, 5);
     for (let i = 0; i < count; i++) {
       const mat = new THREE.MeshBasicMaterial({ color: 0xd8e878, transparent: true, opacity: 0, fog: false });
@@ -880,9 +886,10 @@ class LanternSwarm {
   update(dt, nightFactor, lanternPos, lanternOn) {
     const target = lanternOn && nightFactor > 0.35 ? 1 : 0;
     this.on += (target - this.on) * Math.min(1, dt * 2);
+    this.allowOp += ((this.seasonAllow ? 1 : 0) - this.allowOp) * Math.min(1, dt * 0.5);
     const t = performance.now() * 0.001;
     for (const f of this.items) {
-      f.mat.opacity = this.on * (0.5 + Math.sin(t * 2.4 + f.ph) * 0.4);
+      f.mat.opacity = this.on * this.allowOp * (0.5 + Math.sin(t * 2.4 + f.ph) * 0.4);
       f.mesh.visible = f.mat.opacity > 0.02 && !!lanternPos;
       if (!f.mesh.visible) continue;
       const a = t * f.sp + f.ph;
@@ -8347,6 +8354,76 @@ class WatchEyes {
       e.g.rotation.y = Math.atan2(riderPos.x - e.x, riderPos.z - e.z);
       e.on = e.op > 0.2;
       e.dist = d;
+    }
+  }
+}
+
+// ---------- Nacreous: mother-of-pearl clouds in the winter twilight ----------
+// High stratospheric ice combs the last light into pastel ribbons — thin, bright,
+// and gone with the light. Three bands on the north arc above the peak ring,
+// yawed to face the rider, their colour drifting slowly along the band.
+function makeNacreousTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 256, 0);
+  grad.addColorStop(0.00, 'rgba(255,190,205,0)');
+  grad.addColorStop(0.12, 'rgba(255,190,205,0.55)');
+  grad.addColorStop(0.30, 'rgba(190,235,205,0.50)');
+  grad.addColorStop(0.50, 'rgba(185,215,250,0.55)');
+  grad.addColorStop(0.70, 'rgba(230,200,240,0.50)');
+  grad.addColorStop(0.88, 'rgba(255,205,180,0.55)');
+  grad.addColorStop(1.00, 'rgba(255,190,205,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 64);
+  // soften the top and bottom edges so the ribbons have no hard line
+  const vg = g.createLinearGradient(0, 0, 0, 64);
+  vg.addColorStop(0, 'rgba(0,0,0,1)');
+  vg.addColorStop(0.25, 'rgba(0,0,0,0)');
+  vg.addColorStop(0.75, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(0,0,0,1)');
+  g.globalCompositeOperation = 'destination-out';
+  g.fillStyle = vg;
+  g.fillRect(0, 0, 256, 64);
+  g.globalCompositeOperation = 'source-over';
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  return t;
+}
+
+class Nacreous {
+  constructor(scene) {
+    this.op = 0;
+    this.tex = makeNacreousTexture();
+    this.group = new THREE.Group();
+    this.bands = [];
+    // low enough to sit just above the peak line in the follow camera's view,
+    // high enough to read as stratospheric ice against the twilight sky
+    const spots = [[-150, 150, -520], [0, 172, -560], [150, 196, -515]];
+    for (let i = 0; i < spots.length; i++) {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(300 - i * 40, 20 - i * 3),
+        new THREE.MeshBasicMaterial({
+          map: this.tex, transparent: true, opacity: 0, fog: false,
+          depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+        }));
+      m.position.set(spots[i][0], spots[i][1], spots[i][2]);
+      this.group.add(m);
+      this.bands.push(m);
+    }
+    scene.add(this.group);
+  }
+  update(dt, riderPos, dayTime, winter, clear) {
+    const on = winter && clear &&
+      ((dayTime > 0.20 && dayTime < 0.30) || (dayTime > 0.74 && dayTime < 0.80));
+    this.op += ((on ? 1 : 0) - this.op) * Math.min(1, dt * (on ? 0.4 : 0.5));
+    this.group.visible = this.op > 0.02;
+    if (!this.group.visible) return;
+    this.tex.offset.x += dt * 0.006;
+    for (let i = 0; i < this.bands.length; i++) {
+      const b = this.bands[i];
+      b.material.opacity = this.op * (0.62 - i * 0.09);
+      b.rotation.y = Math.atan2(riderPos.x - b.position.x, riderPos.z - b.position.z);
     }
   }
 }
