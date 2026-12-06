@@ -161,6 +161,16 @@
   #t-snow { left: 5vw; bottom: 57vh; }
   /* stargaze gets its own row in the right column, clear at every width */
   #t-sky { right: 5vw; bottom: 57vh; }
+  /* the lantern had no touch path at all: its own slot beside the cam row */
+  #t-lantern { right: 21vw; bottom: 41vh; }
+  /* 701-1049px touch windows (tablets): the 5/13vw columns pinch the 64px
+     circles — the wide E button needs 8vw >= 84px — so a measured 4px sliver
+     crossed gallop/act there. Open the second column to 17vw in this band. */
+  @media (min-width: 701px) and (max-width: 1049px) {
+    #t-gallery { left: 17vw; }
+    #t-throw { left: 17vw; }
+    #t-gallop { right: 17vw; }
+  }
 
   #prompt {
     position: absolute; bottom: 200px; left: 50%; transform: translateX(-50%);
@@ -579,6 +589,7 @@
     #t-cam { right: 4vw; bottom: 40vh; }
     #t-snow { left: 4vw; bottom: 52vh; }
     #t-sky { right: 4vw; bottom: 52vh; }
+    #t-lantern { right: 26vw; bottom: 52vh; }
   }
 
   /* landscape phones: gamepad clusters hug the sides, the middle lane stays the world.
@@ -622,6 +633,7 @@
     #t-act { right: 10px; bottom: 70px; }
     #t-gallop { right: 90px; bottom: 70px; }
     #t-cam { right: 90px; bottom: 130px; }
+    #t-lantern { right: 10px; bottom: 130px; }
   }
   /* small portrait phones (≤380px wide, e.g. 320×568): the ≤700px stack
      (toast 154, banner 183, prompt 219, stamina 292) runs into the vh
@@ -681,6 +693,7 @@
     <div class="tbtn" id="t-throw">X</div>
     <div class="tbtn" id="t-snow">O</div>
     <div class="tbtn" id="t-sky">☾</div>
+    <div class="tbtn" id="t-lantern">🏮</div>
   </div>
   <div id="photo-touch" class="hidden">
     <div class="tbtn" id="pt-shoot">◯</div>

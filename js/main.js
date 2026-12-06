@@ -3597,7 +3597,7 @@
     document.getElementById('touch').classList.remove('hidden');
     document.body.classList.add('touch');
     const ch = document.getElementById('controls-hint');
-    if (ch) ch.innerHTML = 'Thumbs: ◀ ▶ steer · ▲ ride · ✦ gallop · ▼ slow<br>E talk / interact · C camera<br>M map · P photo · Y gallery · X stone-skip · O snowball (winter) · ☾ stargaze<br>In photo mode: ◯ shutter · POSE · FILTER · THIRDS (I on a keyboard) · ✕ exit';
+    if (ch) ch.innerHTML = 'Thumbs: ◀ ▶ steer · ▲ ride · ✦ gallop · ▼ slow<br>E talk / interact · C camera<br>M map · P photo · Y gallery · X stone-skip · O snowball (winter) · ☾ stargaze · 🏮 lantern<br>In photo mode: ◯ shutter · POSE · FILTER · THIRDS (I on a keyboard) · ✕ exit';
     const hold = (id, codes) => {
       const el = document.getElementById(id);
       const on = e => { e.preventDefault(); codes.forEach(c => { keys[c] = true; }); el.classList.add('down'); };
@@ -3626,6 +3626,7 @@
     tap('t-snow', 'KeyO');
     tap('t-gallery', 'KeyY');
     tap('t-sky', 'KeyK');
+    tap('t-lantern', 'KeyG');
     // photo mode on touch: shutter, pose cycle, filter cycle, exit.
     // Re-parented out of #hud first: photo mode fades #hud to opacity 0 to
     // frame the world, and a parent's opacity cannot be overridden by children.

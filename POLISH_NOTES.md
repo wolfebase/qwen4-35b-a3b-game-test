@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: the lantern gets a thumb of its own)
+
+**Fixed — phones could never light the lantern.** The inventory of touch buttons turned up a missing verb: thirteen thumbs for thirteen verbs, but the lantern — the game's signature night light, moths and all — had no touch path at all, no button and no legend entry, so on a phone it was simply unreachable. A 🏮 button joins the right column in all three layouts (own slot beside the cam row in portrait, beside stargaze on narrow, under the cam in landscape), wires through the same `tap(…, 'KeyG')` path as everything else, and the touch legend now lists it. Verified: tapping it flips the persisted lantern flag both ways, and a night phone screenshot shows the lit glyph and the warm pool of light on the rider under the aurora.
+
+**Fixed — a pre-existing 4 px sliver on tablet-width touch windows.** Measuring all fourteen buttons pairwise after the addition surfaced a latent overlap the earlier passes never measured (they measured 390×844, 640×800, 844×390 — all under 700 px): between 701 and 1049 px wide the default block's 5/13 vw columns pinch the 64 px circles, and the wide E button (84 px) crossed the gallop button by 4 px. A five-line media block opens the second column to 17 vw in exactly that band. Verified: zero overlaps and zero off-screen buttons across six viewports — 390×844, 844×390, 768×1024, 1000×700, 1040×760, 1280×720 — with all fourteen buttons up.
+
+## 2026-12-06 (batch: winter answers the hooves; a calm ride for tired eyes)
+
 ## 2026-12-06 (batch: winter answers the hooves; a calm ride for tired eyes)
 
 **Added — a gallop in deep winter throws white spray.** The hoof-kick system was dry-season only: under snow the gate (`seasonSnowMix < 0.3`) correctly kept tan dust off the white ground, but then nothing answered the hooves at all. Now the same burst becomes a pale `SNOW_SPRAY` puff with ice-spray physics (faster, shorter-lived, falls back) once the pack is in. Verified at 94 km/h across the east meadow: spray reads behind the hooves in a screenshot, the tan trail is untouched in the dry season (the gate only changed shape, not meaning).
