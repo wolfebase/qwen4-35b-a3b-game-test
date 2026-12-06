@@ -455,6 +455,84 @@ function buildHideout(scene) {
   return { group, x, z, y: h, lanternGlass, lanternLight, discovered: false };
 }
 
+// ---------- The Wolfwood cave (-205, 118): a rock knoll with a dark mouth ----------
+// Deep in the grove, under the first tawny-owl roost — the owl's own door.
+// Built facing the village road; the witness gate lives in main.js.
+function buildCave(scene) {
+  const x = -205, z = 118;
+  const h = terrainHeight(x, z);
+  const g = new THREE.Group();
+  g.position.set(x, h, z);
+  const th = Math.atan2(205, 182);   // mouth faces the village side
+  g.rotation.y = th;
+
+  const rockMat = new THREE.MeshLambertMaterial({ color: 0x5a564e });
+  const rockDark = new THREE.MeshLambertMaterial({ color: 0x4c4841 });
+
+  // the knoll: chunky flat facets read as rock better than a smooth sphere
+  const knoll = new THREE.Mesh(new THREE.DodecahedronGeometry(7, 0), rockMat);
+  knoll.scale.set(1.35, 0.8, 1.15);
+  knoll.position.set(0, 0.4, -1.8);
+  knoll.rotation.y = 0.6;
+  g.add(knoll);
+  // a second crag behind it for silhouette interest
+  const crag = new THREE.Mesh(new THREE.DodecahedronGeometry(4.5, 0), rockDark);
+  crag.scale.set(1, 1.15, 1);
+  crag.position.set(2.6, 1.2, -4.2);
+  crag.rotation.y = 1.9;
+  g.add(crag);
+  // shoulder boulders flanking the mouth so the void reads as a door between rocks
+  const sh1 = new THREE.Mesh(new THREE.DodecahedronGeometry(2.4, 0), rockDark);
+  sh1.position.set(-4.8, 0.3, 3.8);
+  sh1.scale.set(1, 0.8, 0.9);
+  g.add(sh1);
+  const sh2 = new THREE.Mesh(new THREE.DodecahedronGeometry(2.0, 0), rockMat);
+  sh2.position.set(4.6, 0.2, 4.4);
+  sh2.scale.set(1.1, 0.75, 1);
+  g.add(sh2);
+
+  // the mouth: black disc capping a back-side tunnel — depth when seen at an angle.
+  // sunk into the knoll's face so the hole reads recessed, not pasted on.
+  const voidMat = new THREE.MeshBasicMaterial({ color: 0x060809 });
+  const mouth = new THREE.Mesh(new THREE.CircleGeometry(2.1, 20), voidMat);
+  mouth.position.set(0, 1.5, 5.4);
+  mouth.scale.set(1.12, 0.92, 1);   // a perfect circle reads as a decal; skew it wild
+  mouth.rotation.z = 0.18;
+  g.add(mouth);
+  const tunnel = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.3, 8, 14, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x060809, side: THREE.BackSide }));
+  tunnel.rotation.x = Math.PI / 2;
+  tunnel.position.set(0, 1.5, 1.8);
+  g.add(tunnel);
+  // rock apron under the mouth so the void meets the ground through stone
+  const apron = new THREE.Mesh(new THREE.DodecahedronGeometry(2.9, 0), rockDark);
+  apron.scale.set(1.2, 0.35, 0.9);
+  apron.position.set(0, 0.1, 5.2);
+  g.add(apron);
+
+  // rim stones arcing across the mouth's base
+  for (let i = 0; i < 6; i++) {
+    const a = Math.PI * (0.2 + 0.6 * i / 5);
+    const rs = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 + Math.random() * 0.5, 0), rockDark);
+    rs.position.set(Math.cos(a) * 3.4, 0.3, 4.6 + Math.sin(a) * 1.8);
+    rs.scale.y = 0.7;
+    rs.rotation.y = Math.random() * 3;
+    g.add(rs);
+  }
+  // moss at the base — the cave has stood here a long time
+  const mossMat = new THREE.MeshLambertMaterial({ color: 0x3a5a34 });
+  for (const [mx, mz, ms] of [[-3.4, 5.6, 1.4], [3.6, 5.2, 1.1], [0.4, 7.0, 0.9]]) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(ms, 7, 5), mossMat);
+    m.scale.y = 0.25;
+    m.position.set(mx, 0.05, mz);
+    g.add(m);
+  }
+
+  scene.add(g);
+  const mouthPos = new THREE.Vector3(x + Math.sin(th) * 7, h + 1.5, z + Math.cos(th) * 7);
+  return { group: g, mouth: mouthPos };
+}
+
 // ---------- Wanderer's Camp (80, 190): a waystation between the mill and the spring ----------
 function buildWaysideCamp(scene) {
   const x = 80, z = 190;
