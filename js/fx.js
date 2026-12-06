@@ -4166,6 +4166,43 @@ class MoonHalo {
   }
 }
 
+// ---------- MoonDogs: paraselene — two faint lights flanking a full moon ----------
+// Real moon dogs are ice crystals bending the moon sideways at ~22°; here they
+// only show on the colder nights the halo needs, and only on some of those —
+// a rare pair at the moon's sides, not a fixture of every halo night.
+class MoonDogs {
+  constructor(scene) {
+    this.op = 0;
+    this.on = false;
+    this.mat = new THREE.MeshBasicMaterial({
+      color: 0xdfe8ff, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide
+    });
+    this.group = new THREE.Group();
+    // a touch outside the halo ring's outer edge (152), level with the moon:
+    // a gap reads as lights flanking the moon, where sitting on the band
+    // (138-152) read as beads on a wheel
+    for (const s of [-1, 1]) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(7, 8, 6), this.mat);
+      m.position.set(s * 182, 0, 0);
+      this.group.add(m);
+    }
+    this.group.visible = false;
+    scene.add(this.group);
+  }
+  update(dt, t, nightFactor, ok, lit, moonPos, camPos, nightSeed) {
+    this.on = (nightSeed % 3) === 1;
+    const target = (nightFactor > 0.5 && ok && lit > 0.7 && this.on) ? 0.3 : 0;
+    this.op += (target - this.op) * Math.min(1, dt * 0.35);
+    this.group.visible = this.op > 0.02;
+    if (!this.group.visible) { this.mat.opacity = 0; return; }
+    this.group.position.copy(moonPos);
+    this.group.lookAt(camPos);
+    // a breath slower and softer than the halo: the dogs are the quiet pair
+    this.mat.opacity = this.op * (0.8 + 0.2 * Math.sin(t * 0.7 + 2.2));
+  }
+}
+
 // ---------- GreenFlash: the emerald point the horizon keeps after sunset ----------
 // The real thing lasts one to two seconds: as the sun's disc slips behind the
 // horizon the atmosphere has already bent the green out of the beam, and for a

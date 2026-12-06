@@ -2967,6 +2967,9 @@
   // moon halo: a silver corona-scale ring around a full moon in clear air
   const moonRing = new MoonHalo(scene);
   let mhSeen = false;
+  // paraselene: the rare pair of lights flanking a halo's moon
+  const moonDogs = new MoonDogs(scene);
+  let mdSeen = false;
   // green flash: the emerald point the horizon keeps after the sun leaves
   const greenFlash = new GreenFlash(scene);
   let gfSeen = false;
@@ -8270,6 +8273,13 @@
       unlockAch('moonhalo');
       showToast('A thin silver ring settles around the moon — the cold air drawing a hoop of bent light.', 5600, true);
     }
+    moonDogs.update(dt, t, dayNight.nightFactor, weather.type === 'none' && fogbank.phase === 0,
+      (1 + Math.cos(dayNight.lunarDay * Math.PI * 2)) / 2, dayNight.moon.position, camera.position, rideDays);
+    if (!mdSeen && moonDogs.op > 0.22) {
+      mdSeen = true;
+      unlockAch('moondogs');
+      showToast('Two faint lights stand at the moon’s sides, hound at either hand — the cold air doubling it.', 5600, true);
+    }
     greenFlash.update(dt, weather.type === 'none' && fogbank.phase === 0, dayNight, camera.position);
     if (!gfSeen && greenFlash.op > 0.45) {
       // witness means facing the horizon the sun left — a 30-degree cone on
@@ -8572,6 +8582,28 @@
     renderer.setPixelRatio(1);
     showToast('Thin pixels, whole world — the ride just lowered screen detail to stay smooth.', 4200);
   }
+  // ---------- graphics quality: auto (the EMA dance) / forced low / forced high ----------
+  // weak GPUs and hot phones deserve a say: the auto system reacts to frames,
+  // but a player who knows their device should be able to pin it
+  let qMode = 'auto';
+  try { qMode = localStorage.getItem('longRideHome.quality') || 'auto'; } catch (e) {}
+  function applyQuality() {
+    if (qMode === 'low') { qDropped = true; qRestored = false; renderer.setPixelRatio(1); }
+    else if (qMode === 'high') { qDropped = false; qRestored = true; qStrict = true; renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); }
+    else renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  }
+  {
+    const sq = $('set-quality');
+    if (sq) {
+      sq.value = qMode;
+      sq.addEventListener('change', e => {
+        qMode = e.target.value;
+        try { localStorage.setItem('longRideHome.quality', qMode); } catch (err) {}
+        applyQuality();
+      });
+    }
+    applyQuality();
+  }
   function loop(now) {
     requestAnimationFrame(loop);
     const dt = Math.min(0.05, (now - lastT) / 1000);
@@ -8579,7 +8611,8 @@
     if (state.mode !== 'title') {
       const fps = dt > 0 ? 1 / dt : 60;
       qEma += (fps - qEma) * Math.min(1, dt * 0.6);
-      if (qDropped && !qRestored) {
+      if (qMode !== 'auto') { /* pinned by the player: the EMA dance stands down */ }
+      else if (qDropped && !qRestored) {
         // a drop can be a one-off stall (a GC pause, a waking tab): if the frame
         // holds high for half a minute, lend the pixels back — once
         if (qEma >= 55) qGoodT += dt; else qGoodT = 0;
@@ -8588,7 +8621,7 @@
           renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
           showToast('The frame held — the ride takes its pixels back and lifts detail again.', 4200);
         }
-      } else if (!qDropped) {
+      } else if (qMode === 'auto' && !qDropped) {
         // after a restore the window turns strict, so a truly slow device settles
         // low for good instead of ping-ponging detail every half minute
         const at = qStrict ? 30 : 38, need = qStrict ? 6 : 4;
@@ -8684,7 +8717,7 @@
 
   // debug hook (used by automated tests; harmless in play)
   window.__game = { rider, npcs, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), mw: () => ({ op: +dayNight.mwMat.opacity.toFixed(3), vis: dayNight.milkyWay.visible }), lynx: () => lynxes.list.map(b => b.state + '@' + Math.round(b.g.position.x) + ',' + Math.round(b.g.position.z)), storks: () => ({ flying: storks.flying ? +storks.flying.p.toFixed(2) : null, chicks: storks.chicks[0].g.visible, adults: storks.adults.map(a => a.state) }), bison: () => bisonHerd.list.map(b => b.state), calf: () => ({ s: +bisonHerd.calf.g.scale.x.toFixed(2), growth: +bisonHerd.calfGrowth.toFixed(2), shag: +bisonHerd.shag.toFixed(2), stage: calfStage, x: Math.round(bisonHerd.calf.g.position.x), z: Math.round(bisonHerd.calf.g.position.z) }), postcard: () => ({ day: postcardDay, n: photos.length, last: photos[0] ? photos[0].caption : '' }), sunflowers: () => ({ n: sunflowers.n, vis: sunflowers.stems.visible, droop: sunflowers.droop, az: +sunflowers.sunAz.toFixed(2) }), devil: () => ({ s: devil.state, x: Math.round(devil.x), z: Math.round(devil.z), op: +devil.mat.opacity.toFixed(2) }), forceDevil: () => { devil.wait = 0.01; }, hotspring: () => ({ x: hotspring.x, z: hotspring.z }), shelf: () => ({ op: +shelf.op.toFixed(2), band2: +shelf.op2.toFixed(2) }), virga: () => +virga.op.toFixed(2), diamond: () => +diamond.op.toFixed(2), sunpillar: () => +sunpillar.op.toFixed(2), greenflash: () => ({ op: +greenFlash.op.toFixed(2), t: +greenFlash.timer.toFixed(2) }), forceFlash: () => greenFlash.force(), wagon: () => ({ t: +wagon.t.toFixed(2), vis: wagon.group.visible, x: Math.round(wagon.group.position.x), z: Math.round(wagon.group.position.z), force: (v) => { wagon.t = v; } }), dawnwagon: () => ({ t: +dawnWagon.t.toFixed(2), vis: dawnWagon.group.visible, x: Math.round(dawnWagon.group.position.x), z: Math.round(dawnWagon.group.position.z), force: (v) => { dawnWagon.t = v; } }), eyes: () => watchEyes.spots.map(e => ({ on: e.on, gone: e.gone, op: +e.op.toFixed(2), d: Math.round(e.dist || 0) })), hoof: () => ({ beats: hoofBeats, surf: lastSurf, gallop: lastGallop }), moonhalo: () => +moonRing.op.toFixed(2), shower: () => ({ op: +showerCell.op.toFixed(2), d: Math.round(showerCell.dist), x: Math.round(showerCell.x), z: Math.round(showerCell.z) }),
-quality: () => renderer.getPixelRatio(), dropQuality: () => { dropQuality(); }, qstate: () => ({ dropped: qDropped, restored: qRestored, strict: qStrict, ema: Math.round(qEma) }), puddle: () => +puddles.wet.toFixed(2),
+quality: () => renderer.getPixelRatio(), dropQuality: () => { dropQuality(); }, qstate: () => ({ dropped: qDropped, restored: qRestored, strict: qStrict, ema: Math.round(qEma) }), qmode: () => qMode, moondogs: () => +moonDogs.op.toFixed(2), moondogsOn: () => moonDogs.on, puddle: () => +puddles.wet.toFixed(2),
 aurorawater: () => +auroraWater.op.toFixed(2), forceShower: () => { showerCell.force(active().pos); }, mammatus: () => +mammatus.op.toFixed(2), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, fogbank: () => ({ phase: fogbank.phase, mix: +fogbank.mix.toFixed(2), wait: Math.round(fogbank.wait) }), forceFog: () => { fogbank.wait = 0.01; }, cairns: () => cairns.map(c => c.count), ducks: () => ducks.members.map(m => m.g.visible ? [Math.round(m.g.position.x), Math.round(m.g.position.z), +m.g.position.y.toFixed(2)] : null), best: () => [...bestSeen], flags: () => flags.met, breath: () => breath.live, frost: () => +frostSparkle.win.toFixed(2), beaver: () => ({ state: beaver.state, met: beaver.met, x: +beaver.group.position.x.toFixed(1), z: +beaver.group.position.z.toFixed(1) }), doubleBow: () => { rainbow.appear(); rainbow.double = true; rainbow.doubleFlag = true; return true; }, skipBest: () => bestSkip, stoneInFlight: () => !!skipStone, storyDbg: () => ({ marker: [Math.round(marker.x), Math.round(marker.z)], collects: collectibles.length, taken: state.collected, spots: collectibles.filter(c => !c.taken).map(c => [Math.round(c.mesh.position.x), Math.round(c.mesh.position.z)]), chapter: state.chapter, phase: state.phase }), sgDbg: () => ({ sgSpin: +sgSpin.toFixed(3), rate: +dayNight.spinRate.toFixed(3), sgRotY: +sgGroup.rotation.y.toFixed(2), domeY: +dayNight.starDome.rotation.y.toFixed(2) }), cons: () => CONSTELLATIONS.map(c => ({ n: c.name, named: c.named })), lighthouse: () => ({ x: lighthouse.x, z: lighthouse.z, lit: state.beaconLit, beam: lighthouse.beam.visible }),
     forceMoonbow: () => { rainbow.appearMoon(); return true; },
     scorch: (x, z) => scorchNearest(x, z),

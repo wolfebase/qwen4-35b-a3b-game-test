@@ -354,7 +354,8 @@ const ACHIEVEMENTS = [
   { id: 'snowroller', name: 'Snow Rollers', desc: 'In deep winter with the wind up, catch the fresh snow drummed into growing rolls across an open field.' },
   { id: 'tumbleweed', name: 'The Rolling Country', desc: 'On a gust front in summer or autumn, watch a tumbleweed — a dead ball of grass — run the fields past you.' },
   { id: 'skater', name: 'The River Runs Skates', desc: 'In deep winter, catch a skater running the frozen river’s whole length, leaning into every bend of the channel.' },
-  { id: 'oldfriends', name: 'Old Friends', desc: 'Pat Bramble mid-ride — a tap on his neck, no words needed.' }
+  { id: 'oldfriends', name: 'Old Friends', desc: 'Pat Bramble mid-ride — a tap on his neck, no words needed.' },
+  { id: 'moondogs', name: 'Hounds at the Moon', desc: 'See the pair of faint lights flanking a full moon on a halo night.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

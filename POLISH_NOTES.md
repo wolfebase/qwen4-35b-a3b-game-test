@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: a quality you can pin + hounds at the moon)
+
+**Added — graphics quality setting.** The auto-dropper thinned pixels when the frame EMA sank, but nothing let a weak GPU stay thin by choice or a strong one demand full pixels. Settings gain a Quality row — Auto (the EMA dance, unchanged), Low (pixelRatio 1 pinned), High (full device pixels pinned, auto-restore off). The choice persists (`longRideHome.quality`) and applies at load; while pinned, the EMA stands down so the player and the monitor never tug-of-war. The row reuses the settings' existing row/select styling, so phone touch layout is untouched. Verified on a fresh session: `qmode`/`quality` track auto → low → high → auto and `qstate().dropped` follows the pin in low.
+
+**Added — paraselene, the moon dogs (achievement 183, "Hounds at the Moon").** On clear halo nights with a near-full moon, some ride-days (`rideDays % 3`, a rare pair rather than a fixture of every halo night) stand two faint lights at the moon's sides, level with it, breathing slower and softer than the halo. First witnessed per profile with a quiet toast. Achievement 183 keeps the chip count honest (it derives from the array length).
+
+**Fixed — the dogs sat on the halo ring.** First screenshot put them at ±146, inside the ring's 138-152 band: two beads on a wheel, not lights flanking a moon. Moved out to ±182 so a gap reads between ring and dogs; the stargaze clip now shows a clear pair at the moon's sides. (The red disc in the same clip was the existing blood-moon eclipse on its own cooldown — a feature arriving at the same moment, not a fault.)
+
+**Verification:** `node --check` clean on main/fx/story; fresh-session probe: quality states as above, dogs op 0.27 / on true on a full clear night, achievement unlocked (probe note: `achUnlocked` is a Set, not an array); stargaze clip judged by eye; 0 console errors.
+
 ## 2026-12-06 (batch: four logged wants — company for the falls, a nasal nicker, one shared wind, far cumulus)
 
 **Fixed — the falls' floating slab.** The big rock beside the Singing Falls read as a lone crate where the ice plane met it at distance. Two slabs are tucked behind and beside it now (same materials, half-buried), so the silhouette reads as a rock mass. Screenshot judged: the cluster sits in the bank, no floating box.
