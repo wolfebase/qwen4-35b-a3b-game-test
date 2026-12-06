@@ -1263,7 +1263,7 @@
   function updatePhotoHint() {
     const h = document.querySelector('#photomode .hint');
     if (h) h.textContent = isTouch
-      ? 'Photo mode — drag to look · ◯ shutter · ♞ pose · ❖ filter: ' + PHOTO_FILTERS[photoFilter].name + ' · ▦ thirds · ✕ to exit · the world keeps moving'
+      ? 'Photo mode — drag to look · ◯ shutter · POSE · FILTER: ' + PHOTO_FILTERS[photoFilter].name + ' · THIRDS · ✕ to exit · the world keeps moving'
       : 'Photo mode — drag to look · F to capture · U filter: ' + PHOTO_FILTERS[photoFilter].name
         + ' · 1 head high / 2 grazing / 3 to the camera · I thirds · P or Esc to exit · the world keeps moving';
   }
@@ -3226,7 +3226,7 @@
     document.getElementById('touch').classList.remove('hidden');
     document.body.classList.add('touch');
     const ch = document.getElementById('controls-hint');
-    if (ch) ch.innerHTML = 'Thumbs: ◀ ▶ steer · ▲ ride · ✦ gallop · ▼ slow<br>E talk / interact · C camera<br>M map · P photo · Y gallery · X stone-skip · O snowball (winter) · ☾ stargaze<br>In photo mode: ◯ shutter · ♞ pose · ❖ filter · ▦/I thirds · ✕ exit';
+    if (ch) ch.innerHTML = 'Thumbs: ◀ ▶ steer · ▲ ride · ✦ gallop · ▼ slow<br>E talk / interact · C camera<br>M map · P photo · Y gallery · X stone-skip · O snowball (winter) · ☾ stargaze<br>In photo mode: ◯ shutter · POSE · FILTER · THIRDS (I on a keyboard) · ✕ exit';
     const hold = (id, codes) => {
       const el = document.getElementById(id);
       const on = e => { e.preventDefault(); codes.forEach(c => { keys[c] = true; }); el.classList.add('down'); };
@@ -3288,9 +3288,27 @@
     };
     menuBtnEl.addEventListener('pointerdown', e => { e.preventDefault(); setMenuSheet(true); });
     menuSheetEl.querySelector('.backdrop').addEventListener('pointerdown', () => setMenuSheet(false));
+    // swipe the sheet down to dismiss: phones have no Esc and the backdrop is
+    // already one gesture — a drag is the natural third. Rows act on pointerup
+    // with a movement guard so a swipe starting on a row never fires the row.
+    let swipeY = null;
+    menuSheetEl.addEventListener('pointerdown', e => { swipeY = e.clientY; });
+    menuSheetEl.addEventListener('pointermove', e => {
+      if (swipeY !== null && e.clientY - swipeY > 60) {
+        swipeY = null;
+        setMenuSheet(false);
+      }
+    });
+    for (const ev of ['pointerup', 'pointercancel']) {
+      menuSheetEl.addEventListener(ev, () => { swipeY = null; });
+    }
     for (const row of menuSheetEl.querySelectorAll('.row')) {
-      row.addEventListener('pointerdown', e => {
-        e.preventDefault();
+      row.addEventListener('pointerdown', e => { e.preventDefault(); row._ry = e.clientY; });
+      row.addEventListener('pointerup', e => {
+        const ry = row._ry;
+        row._ry = null;
+        if (ry == null || !menuSheetEl.classList.contains('open')) return;
+        if (Math.abs(e.clientY - ry) > 12) return;
         setMenuSheet(false);
         document.getElementById(row.dataset.for).click();
       });
@@ -5603,7 +5621,7 @@
     { name: 'The Heron', az: 55, el: 44, line: 'It stands in the shallow of the sky with one leg raised, and has stood there longer than the river has had its name.', pts: [[-7, -5], [-4, -2], [-1, 0], [0, 3], [1, 6], [-1, 8], [2, 9]], edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]] },
     { name: 'The Well', az: 135, el: 40, line: 'A square of four stars and a post between them — everyone who ever leaned over it dropped something on purpose.', pts: [[-3, 0], [3, 0], [3, 4], [-3, 4], [0, 4], [0, 8]], edges: [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5]] },
     { name: 'The Road North', az: 210, el: 36, line: 'Six stars in a line that does not wander — the old riders steered by it, and never asked why it pointed where the road did.', pts: [[-9, -4], [-5, -2], [-1, -1], [3, 0], [7, 2], [10, 4]], edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]] },
-    { name: 'The Ferry', az: 285, el: 50, line: 'A hull and a mast, crossing slowly. It carries nothing anyone can see, and it has never once been late.', pts: [[-5, 0], [5, 0], [3, -2], [-3, -2], [0, 1], [0, 5]], edges: [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5]] }
+    { name: 'The Ferry', az: 285, el: 44, line: 'A hull and a mast, crossing slowly. It carries nothing anyone can see, and it has never once been late.', pts: [[-5, 0], [5, 0], [3, -2], [-3, -2], [0, 1], [0, 5]], edges: [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5]] }
   ];
   let stargaze = false;
   let sgSpin = 0;           // timelapse wheel speed added while stargazing

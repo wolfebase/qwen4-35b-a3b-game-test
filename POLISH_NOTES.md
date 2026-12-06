@@ -2,6 +2,18 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (mobile readability + QoL pass: the sheet that wasn't, and labels that read)
+
+**Fixed — a mobile bug that shipped two ticks ago, caught by making the probe use real taps:** the menu sheet (☰ chip, sheet, rows, backdrop) sits inside `#hud`, which is `pointer-events: none`, and that property *inherits* — the sheet's CSS never re-enabled it, so on a real phone the chip and every row were dead to fingers. The original verification passed because synthetic `dispatchEvent` calls ignore pointer-events; only real input respects it. `#menu-btn` and `#menu-sheet.open` now opt back in explicitly. Re-verified with real taps: the chip opens the sheet, a 90 px downward drag closes it without firing the row, a row tap opens the panel and closes the sheet.
+
+**Fixed — the dingbats that blob:** the photo-mode touch buttons for pose/filter/thirds carried ♞ ❖ ▦, which render as solid blobs on some phone fonts (a logged open item). They now carry words — POSE / FILTER / THIRDS — in a 10 px label style, with a matching override in the narrow-screen media block; the touch hint and the help panel read the words too. ◯ shutter and  exit are geometric shapes that render everywhere, so they stay.
+
+**Fixed — The Ferry sits lower:** el 50 → 44, the logged open item, so the constellation centers in the stargaze frame instead of cropping near its top edge.
+
+**Added — swipe-to-dismiss on the menu sheet:** the other logged open item. A downward drag of 60 px+ anywhere on the sheet closes it; rows now act on pointerup behind a 12 px movement guard, so a swipe that starts on a row never fires the row. The backdrop stays the other gesture.
+
+**Probe lessons, again, worth keeping:** synthetic events bypass pointer-events, so any touch verification must go through the real input path; and `#dialogue` is a full-screen modal catcher, so sheet and photo probes must dismiss the dialogue first or every gesture lands on the dialog.
+
 ## 2026-12-06 (companion pass: Bramble has ears, and opinions)
 
 **Added:** ear language and the pat. The ears existed as cones on the neck pivot and never moved; they now talk — idle flicks at random, pinned back in rain or blizzard, forward at a gallop. And a tap on the horse's neck (pointerdown raycast against the horse group — one path for touch and mouse) makes Bramble dip his muzzle toward the hand, flick both ears, nicker (two warm triangle blips added to the existing audio class), and tick the phone for 20 ms. First pat unlocks achievement 182 "Old Friends". The muzzle dip is additive *after* the horse's own update, so it never fights the gait/graze animations that rewrite `neckPivot` every frame. Hooks `pat()` / `patDbg()`.

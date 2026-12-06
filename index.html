@@ -75,12 +75,15 @@
   #menu-btn {
     display: none; position: absolute; top: 72px; left: 10px; z-index: 9;
     width: 48px; height: 48px; padding: 0; font-size: 20px; line-height: 46px;
+    /* #hud is pointer-events:none and the property inherits — the chip and the
+       sheet it opens have to opt back in or they are dead to real fingers */
+    pointer-events: auto;
   }
   body.touch #menu-btn { display: block; }
   body.touch #settings-btn, body.touch #journal-btn,
   body.touch #ach-btn, body.touch #stats-btn { display: none; }
   #menu-sheet { position: fixed; inset: 0; z-index: 30; display: none; }
-  #menu-sheet.open { display: block; }
+  #menu-sheet.open { display: block; pointer-events: auto; }
   #menu-sheet .backdrop { position: absolute; inset: 0; background: rgba(6, 8, 12, 0.55); }
   #menu-sheet .rows {
     position: absolute; left: 0; right: 0; bottom: 0;
@@ -108,6 +111,9 @@
   }
   #touch .tbtn.down, #photo-touch .tbtn.down { background: rgba(232, 176, 74, 0.4); opacity: 0.95; }
   #touch .tbtn.wide { width: 84px; border-radius: 32px; }
+  /* labelled buttons: dingbats (♞ ❖ ▦) render as solid blobs on some phone
+     fonts, so the pose/filter/thirds buttons carry words instead */
+  #photo-touch .tbtn.lbl { font-size: 10px; line-height: 62px; letter-spacing: 1px; }
   #pt-shoot { left: 50%; margin-left: -38px; bottom: 4vh; width: 76px; height: 76px; line-height: 74px; font-size: 26px; opacity: 0.92; border-width: 2px; }
   #pt-pose { right: 5vw; bottom: 16vh; }
   #pt-filter { right: 5vw; bottom: 30vh; }
@@ -564,6 +570,7 @@
     #speedo { bottom: 10px; left: 50%; right: auto; transform: translateX(-50%); text-align: center; }
     /* thumb clusters: steering left, throttle right, utilities in two rows above */
     #touch .tbtn, #photo-touch .tbtn { width: 52px; height: 52px; font-size: 18px; line-height: 50px; }
+    #photo-touch .tbtn.lbl { line-height: 50px; }
     #touch .tbtn.wide { width: 72px; }
     #pt-shoot { width: 64px; height: 64px; margin-left: -32px; line-height: 62px; font-size: 22px; }
     #t-left { left: 10px; bottom: 10px; }
@@ -640,9 +647,9 @@
   </div>
   <div id="photo-touch" class="hidden">
     <div class="tbtn" id="pt-shoot">◯</div>
-    <div class="tbtn" id="pt-pose">♞</div>
-    <div class="tbtn" id="pt-filter">❖</div>
-    <div class="tbtn" id="pt-grid">▦</div>
+    <div class="tbtn lbl" id="pt-pose">POSE</div>
+    <div class="tbtn lbl" id="pt-filter">FILTER</div>
+    <div class="tbtn lbl" id="pt-grid">THIRDS</div>
     <div class="tbtn" id="pt-exit">✕</div>
   </div>
   <button id="menu-btn">☰</button>
