@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: winter settles on the things you pause on)
+
+**Added — snow settles on benches, signpost caps, and your hat.** Winter cover (season mix or a live snowfall, whichever is stronger) now fades in a pale slab on every bench seat, a soft cap on each wayfinding signpost's post, and — if you take a seat while it snows — a dusting on the sitter's hat and shoulders that builds over about eight seconds of sitting and melts back when you rise or the season turns. One shared cover value drives all of it, each material easing toward its target so the thaw is as soft as the settle. Verified headless: winter pinned at the Cliffs bench → `snow()` reports cover 0.83→1, one snowed bench, hat 0 while riding; after sitting, hat reaches 0.9 and the white cap reads clearly in a screenshot; console clean.
+
+**Fixed — the key-list no longer sits across the sitter.** Judging the sit framing by eye this pass caught what the probes couldn't: the desktop controls-hint bar, bottom-left, covered the sitter's lower half in the over-the-shoulder view. The bar now fades out (0.45 s) the moment you sit — the centred prompt already carries the only verb, *Press E to stand and ride on* — and returns when you rise. Touch play is untouched; the bar isn't on phones to begin with. Verified: opacity 0 while sitting, back to its CSS 0.65 after standing, on a fresh load.
+
+**Note, recorded — the snowed bench is probe-verified, not eye-verified, from the saddle.** In wide camera the bench at the Cliffs spot hides behind the rider's silhouette (the same collinear trap logged with the signposts), so the batch's screenshots judge the sit view and the hat; the bench slab itself is confirmed through the `snow` hook (opacity > 0.5 on exactly one bench at the wintered Cliffs site). If a future pass adds a closer bench cam, re-judge it by eye.
+
 ## 2026-12-06 (batch: the koi of the Blue Spring)
 
 **Added — six koi circle the spring.** `KoiPool` in fx.js: six orange, white and gold fish cruise the Blue Spring at the waterline, backs breaking the surface, each on its own circle and bob, tails flicking against the turn. Every few seconds one rolls and a ring widens from it through the existing ripple pool; after dark each trails an additive teal wake riding ON the water, answering the spring's own bioluminescence (verified at night: wake opacity 0.36 and rising, teal streaks on the water in the screenshot). Standing still within 8 m of the pool for eight seconds unlocks achievement 202, "The Pond Keeps Colours"; the dwell timer is exposed on the `koi` hook and verified accumulating to unlock. Frame cost is twelve small meshes, no lights, no new pools.

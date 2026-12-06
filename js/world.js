@@ -3513,6 +3513,11 @@ function buildWaySignpost(scene, x, z, rows) {
   const cap = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.22, 6), postMat);
   cap.position.set(x, gy + 2.6, z);
   g.add(cap);
+  const capSnowMat = new THREE.MeshLambertMaterial({ color: 0xeef4f8, transparent: true, opacity: 0 });
+  const capSnow = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), capSnowMat);
+  capSnow.scale.set(1, 0.5, 1);
+  capSnow.position.set(x, gy + 2.72, z);
+  g.add(capSnow);
   const n = rows.length;
   rows.forEach((r, i) => {
     const dx = r.x - x, dz = r.z - z;
@@ -3541,5 +3546,5 @@ function buildWaySignpost(scene, x, z, rows) {
     g.add(holder);
   });
   scene.add(g);
-  return { x, z, rows };
+  return { x, z, rows, capSnowMat };
 }
