@@ -2,6 +2,20 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: labels that don't overprint, swans with dry beaks, a look-up cue)
+
+**Fixed — world-map label overprint.** The 640 px valley map drew every discovered name straight above its dot, so landmarks 12 m apart (Mara's Cabin / The Wolfwood) overprinted into one blob. Labels now test placed boxes and stack upward with a faint leader line, then below, and skip to dot-only if every band is taken — the minimap's existing skip logic already handled the disc, both surfaces read clean now. Verified on a screenshot: two clean lines where a blob used to be.
+
+**Fixed — swans on the frozen river.** Deep winter kept the dip cycle running, so a beak stabbed into solid ice. The bend now freezes the pair: glide quickens (0.018 → 0.03 rad/s) and the dip is suppressed, decaying to zero. Verified: dip stays 0 across a 2 s winter sample while the pair keeps running the bend.
+
+**Fixed — meteor look-up cue.** A shower toast could fire while the rider faced the horizon and the whole spectacle happened off-screen; when the camera pitches low the toast now says tilt up.
+
+**Fixed — photo caption seam.** The caption ended with the in-game sky word and then the real clock ("summer · dusk · 6:38:18 AM"), which reads like one timestamp; the real time now carries its own seam: "· shot at 6:38:18 AM".
+
+**Verification:** `node --check` clean; probe discovered the 12 m-apart pair and the map screenshot shows staggered labels; winter swan sample dip=0 with positions advancing; a captured photo's figcaption reads "… · morning · shot at 6:52:39 AM"; 0 console errors.
+
+**Open (sighted, not fixed):** a grey rock slab beside the Singing Falls (world ≈ (14,−3,41), raycast-confirmed grounded, not stray) reads as a floating box at distance where the ice plane meets it; if it ever reads as a bug the fix is one more slab tucked behind it, not a move.
+
 ## 2026-12-06 (play-and-scan pass: chapter I played start to finish)
 
 **Played, like a player:** chapter I end to end — intro dialogue, three lantern collectibles (the marker gate correctly refuses arrival until 3/3, with the one-time "the marker waits" toast), goto to Grandpa's marker, outro beats flowing into chapter II's intro; free roam ~60 s of real keys; every panel (J M T Y P) plus the K/O daylight/winter guards; reload → Continue Ride; all four seasons, all four weather options and all five time-of-day options; ridden past the willow pool, Emberstead and the Wolfwood (discovery banners fired, Mara's Cabin among them); night stargaze; mobile 390×844 `?touch=1` tap sweep (ride/steer/gallop, map toggle, photo chain incl. POSE/FILTER/THIRDS/shutter/exit, menu sheet rows, guards). Console stayed at 0 errors the whole pass; the single warning is the three.js r158 UMD deprecation notice from the vendored build (ES-module migration is out of scope for polish).
@@ -14,8 +28,8 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Open (not fixed):**
 - No collision against buildings or canopies: the rider sails through Emberstead house walls and the camera clips inside Wolfwood tree crowns. Camera/building collision is a real feature, not a polish-line fix.
-- Landmark labels collide on the valley map and minimap when places sit close (Mara's Cabin/The Wolfwood, The Old Stone Mill/The Drawbridge). A label-collision pass would fix both.
-- Photo captions mix the in-game phase word with the real capture clock without a seam ("summer · dusk · 6:38:18 AM" reads like one timestamp). Either label the real time ("shot at 6:38 AM") or print the in-game clock.
+- ~~Landmark labels collide on the valley map and minimap when places sit close (Mara's Cabin/The Wolfwood, The Old Stone Mill/The Drawbridge). A label-collision pass would fix both.~~ Fixed the same day: the valley map stacks colliding names with a leader line (the disc already skipped clashes).
+- ~~Photo captions mix the in-game phase word with the real capture clock without a seam.~~ Fixed: the real time now reads "· shot at H:MM:SS AM".
 - Stamina pacing: ~15 s of gallop winds Bramble and she stands until recovered — as designed, but it stalls anything that holds W; burst-and-rest clears the marker fine.
 
 **Environment lessons (this machine, not the game):** `python3 -m http.server` binds IPv6-only by default — always `--bind 127.0.0.1`; and Chrome's heuristic cache will serve a stale `js/main.js` after edits on the same URL, so verify fixes in a fresh browser session (this pass nearly "fixed" a working fix because of it).
@@ -60,7 +74,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Verification:** `node --check` clean; probe: winter set through `#set-season` (input+change), skater visible and running (z 57→61 between samples, x tracking `riverX`), witness fires, screenshot judged by eye — figure on the pale ice sheet between the reeds, on the channel, nothing floating; 0 console errors.
 
-**Open (non-critical):** the screenshot also showed the swans resting on the winter ice sheet rather than an open-water lead. It reads as still-life rather than wrong, but if it ever reads as odd the fix is a never-frozen lead near the spring's upwelling, not fewer swans.
+~~**Open (non-critical):** the screenshot also showed the swans resting on the winter ice sheet rather than an open-water lead.~~ Resolved 2026-12-06: in deep winter the pair now runs the bend at double glide and keeps its beak dry, so the ice reads as a slide, not a still-life.
 
 ## 2026-12-06 (tumbleweed pass: the dry-season gusts carry the meadow's dead balls)
 

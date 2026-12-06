@@ -1177,6 +1177,7 @@
 
     // landmarks
     c.textAlign = 'center';
+    const labelBoxes = [];
     for (const lm of LANDMARKS) {
       const [px, py] = w2m(lm.x, lm.z);
       const known = discovered.has(lm.name);
@@ -1184,10 +1185,25 @@
       c.beginPath(); c.arc(px, py, 5, 0, Math.PI * 2); c.fill();
       if (known) {
         c.font = '13px Georgia';
+        const tw = c.measureText(lm.name).width;
+        // stack colliding names upward with a leader line instead of overprinting
+        const clash = yy => labelBoxes.some(b => Math.abs(b.y - yy) < 13 && Math.abs(b.x - px) < (b.w + tw) / 2);
+        let ly = py - 10, leader = false;
+        if (clash(ly)) {
+          ly = py - 24; leader = true;
+          if (clash(ly)) ly = py - 38;
+          if (clash(ly)) ly = py + 22;
+          if (clash(ly)) continue;   // every band taken — the dot alone reads
+        }
+        labelBoxes.push({ y: ly, x: px, w: tw });
+        if (leader) {
+          c.strokeStyle = 'rgba(240,232,216,0.35)'; c.lineWidth = 1;
+          c.beginPath(); c.moveTo(px, py - 6); c.lineTo(px, ly + 4); c.stroke();
+        }
         c.fillStyle = '#f0e8d8';
         c.strokeStyle = 'rgba(0,0,0,0.8)'; c.lineWidth = 3;
-        c.strokeText(lm.name, px, py - 10);
-        c.fillText(lm.name, px, py - 10);
+        c.strokeText(lm.name, px, ly);
+        c.fillText(lm.name, px, ly);
       }
     }
     // campfires
@@ -1446,7 +1462,8 @@
           a.click();
         });
         const cap = document.createElement('figcaption');
-        cap.textContent = (p.caption ? p.caption + ' · ' : '') + p.when.toLocaleTimeString();
+        // the caption's last word is the in-game sky; the real clock gets a seam
+        cap.textContent = (p.caption ? p.caption + ' · ' : '') + 'shot at ' + p.when.toLocaleTimeString();
         fig.appendChild(img);
         fig.appendChild(cap);
         grid.appendChild(fig);
@@ -6996,9 +7013,12 @@
       // ----- swans glide the bend; the woodpecker drums the snag; the kestrel hunts -----
       {
         const bNow = performance.now();
+        // deep winter freezes the bend: the swans slide instead of paddling,
+        // and a beak that dips into solid ice reads as a bug, so it stays dry
+        const frozen = season === 'winter' && seasonSnowMix > 0.6;
         for (let i = 0; i < swanList.length; i++) {
           const s = swanList[i];
-          s.ph += dt * 0.018;
+          s.ph += dt * (frozen ? 0.03 : 0.018);
           const zz = SWAN_Z + Math.sin(s.ph) * 18;
           const zz2 = SWAN_Z + Math.sin(s.ph + 0.05) * 18;
           const x = riverCenterX(zz) + s.lat;
@@ -7006,9 +7026,13 @@
           const dx = riverCenterX(zz2) - riverCenterX(zz);
           const dz = zz2 - zz;
           s.g.rotation.y = Math.atan2(-dz, dx);
-          s.dipT -= dt;
-          if (s.dipT <= 0) { s.dip = Math.min(1, s.dip + dt * 1.4); if (s.dip >= 1) s.dipT = 5 + Math.random() * 8; }
-          else s.dip = Math.max(0, s.dip - dt * 1.4);
+          if (frozen) {
+            s.dip = Math.max(0, s.dip - dt * 1.4);
+          } else {
+            s.dipT -= dt;
+            if (s.dipT <= 0) { s.dip = Math.min(1, s.dip + dt * 1.4); if (s.dip >= 1) s.dipT = 5 + Math.random() * 8; }
+            else s.dip = Math.max(0, s.dip - dt * 1.4);
+          }
           const d = s.dip * s.dip;
           s.neck.rotation.z = -0.35 - d * 0.8;
           s.head.position.set(0.55 - d * 0.3, 0.58 - d * 0.5, 0);
@@ -7670,7 +7694,12 @@
     shootingStars.update(dt, nightFactor);
     // ----- meteor shower: rare midnight spectacle -----
     if (meteors.update(dt, nightFactor, active().pos)) {
-      showToast('The sky opens — a shower of falling stars!', 5000);
+      // a shower overhead is wasted on a face planted in the reins — cue the look-up
+      const mv = new THREE.Vector3();
+      camera.getWorldDirection(mv);
+      showToast(mv.y < 0.25
+        ? 'The sky opens — tilt your view up; the stars streak low and fast.'
+        : 'The sky opens — a shower of falling stars!', 5000);
       unlockAch('starherder');
     }
     // ----- the comet: a rare night visitor, at most once every few nights -----
