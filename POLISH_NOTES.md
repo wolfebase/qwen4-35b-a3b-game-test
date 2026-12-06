@@ -2,6 +2,19 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (moose pass)
+
+**Added:**
+- A moose pair (bull with antlers, cow) wade the swan lake's shallow east shore at dawn and dusk, on the same light window as the foxes and badgers. They graze head-down in the water, stand and look when a rider comes within 7 m (the cow sidles away at 5 m), and slip into a reedy corner when the light goes. Witness toast plus achievement #149, "Old Ox of the Lake".
+
+**Fixed mid-batch:**
+- ~~The first moose placement put them in the south marsh basin, which turns out to be a dry hollow with no water mesh~~ — moved to the swan lake, which has real water and a −6.8 lakebed at 0.6–0.8 m depth, the correct wading depth. The first lake placement then put the homes on the shore bank and the cow's home in a deeper pocket (she stood half-submerged); both homes moved into the shallow water band.
+- The moose heads and necks were built on the −z side while the wander yaw faces +z, so they walked backwards with their heads trailing; flipped forward.
+- Antler palms first read as flags on sticks at game scale and were removed; the thickened beams and tines carry the silhouette now.
+
+**Open (non-critical, carried):**
+- A grazing moose seen from a high angle hides its head behind the shoulder hump, so the cow can read as a headless blob from above; at riding eye level she reads correctly. Left as-is — it is the grazing pose doing its job.
+
 ## 2026-12-06 (badger sett pass)
 
 **Added:**

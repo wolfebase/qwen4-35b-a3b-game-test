@@ -3049,6 +3049,158 @@ class Badgers {
   }
 }
 
+// ---------- Moose: the basin's old ox and his cow, wading the marsh at first and last light ----------
+class Moose {
+  constructor(scene, bx, bz) {
+    this.onWitness = null;
+    this.list = [];
+    this.active = 0;
+    const hideX = bx + 6, hideZ = bz + 7;   // a reedy corner they slip into when the light goes
+    const make = (bull, hx, hz, s, coat) => {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshLambertMaterial({ color: coat });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8), mat);
+      body.scale.set(0.85, 0.8, 1.35);
+      body.position.y = 1.35;
+      g.add(body);
+      const hump = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), mat);
+      hump.scale.set(0.8, 0.7, 1);
+      hump.position.set(0, 1.85, 0.45);
+      g.add(hump);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.9, 8), mat);
+      neck.position.set(0, 1.85, 0.85);
+      neck.rotation.x = 0.5;
+      g.add(neck);
+      const headPivot = new THREE.Group();
+      headPivot.position.set(0, 2.15, 1.25);
+      g.add(headPivot);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), mat);
+      head.scale.set(0.8, 0.85, 1.3);
+      headPivot.add(head);
+      const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.5), mat);
+      muzzle.position.set(0, -0.08, 0.45);
+      headPivot.add(muzzle);
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 5), mat);
+        ear.position.set(side * 0.24, 0.22, 0.12);
+        ear.rotation.z = side * 0.7;
+        headPivot.add(ear);
+        if (bull) {
+          const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.85, 5), new THREE.MeshLambertMaterial({ color: 0xb0a080 }));
+          beam.position.set(side * 0.28, 0.5, 0.05);
+          beam.rotation.z = side * 0.9;
+          headPivot.add(beam);
+          const tine = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.42, 4), new THREE.MeshLambertMaterial({ color: 0xb0a080 }));
+          tine.position.set(side * 0.46, 1.08, 0.05);
+          tine.rotation.z = side * 0.25;
+          headPivot.add(tine);
+        }
+      }
+      const dewlap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.3, 0.1), mat);
+      dewlap.position.set(0, 1.55, 1.15);
+      g.add(dewlap);
+      const legs = [];
+      for (const fx of [-1, 1]) for (const fz of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 1.15, 6), mat);
+        leg.position.set(fx * 0.42, 0.57, fz * 0.72);
+        g.add(leg);
+        legs.push(leg);
+        const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.12, 6), new THREE.MeshLambertMaterial({ color: 0x2a2018 }));
+        hoof.position.set(fx * 0.42, 0.06, fz * 0.72);
+        g.add(hoof);
+      }
+      const tail = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 5), mat);
+      tail.position.set(0, 1.5, -1.25);
+      g.add(tail);
+      g.scale.set(s, s, s);
+      g.visible = false;
+      scene.add(g);
+      this.list.push({ g, headPivot, legs, bull, ph: Math.random() * 6.28, state: 'in', t: 0, cdT: 0, yaw: 0, hx, hz });
+    };
+    make(true, bx, bz, 1.15, 0x3f2e22);
+    make(false, bx + 2, bz + 4, 1.0, 0x54402e);
+    this.hide = { x: hideX, z: hideZ };
+  }
+  update(dt, t, active, riderPos) {
+    this.active = active;
+    let allOut = 0;
+    for (const b of this.list) {
+      b.t += dt;
+      const g = b.g;
+      if (b.state === 'in') {
+        if (active > 0.3) { b.cdT -= dt; }
+        if (active > 0.3 && b.cdT <= 0 && b.t > 0) {
+          b.state = 'out'; b.t = 0; b.cdT = 0;
+          g.visible = true;
+          g.position.set(b.hx, terrainHeight(b.hx, b.hz), b.hz);
+        }
+      } else if (b.state === 'out') {
+        if (active < 0.1) { b.state = 'leave'; b.t = 0; }
+        else {
+          const d = Math.hypot(riderPos.x - g.position.x, riderPos.z - g.position.z);
+          // a moose does not run: it stands, looks, and decides
+          b.state = d < 7 ? 'watch' : 'out';
+          if (b.state === 'out') {
+            const a = t * 0.06 + b.ph;
+            const wx = b.hx + Math.cos(a) * 5, wz = b.hz + Math.sin(a) * 4;
+            const dx = wx - g.position.x, dz = wz - g.position.z;
+            const dl = Math.hypot(dx, dz) || 1;
+            if (dl > 0.4) {
+              g.position.x += dx / dl * dt * 0.35;
+              g.position.z += dz / dl * dt * 0.35;
+              b.yaw = Math.atan2(dx, dz);
+            }
+            g.rotation.y = b.yaw;
+            g.position.y = terrainHeight(g.position.x, g.position.z) + Math.sin(t * 1.6 + b.ph) * 0.03;
+            const step = Math.sin(t * 1.8 + b.ph);
+            b.legs[0].rotation.x = step * 0.16; b.legs[3].rotation.x = step * 0.16;
+            b.legs[1].rotation.x = -step * 0.16; b.legs[2].rotation.x = -step * 0.16;
+            // graze cycle: head down into the shallow water, up again
+            const graze = Math.sin(t * 0.12 + b.ph);
+            b.headPivot.rotation.x = graze < -0.3 ? 0.95 : graze > 0.5 ? -0.15 : 0.4;
+          }
+        }
+      } else if (b.state === 'watch') {
+        if (active < 0.1) { b.state = 'leave'; b.t = 0; }
+        else {
+          const d = Math.hypot(riderPos.x - g.position.x, riderPos.z - g.position.z);
+          if (d > 12) b.state = 'out';
+          else {
+            // stand still, head up, face the rider; the cow sidles away at close quarters
+            b.yaw = Math.atan2(riderPos.x - g.position.x, riderPos.z - g.position.z);
+            g.rotation.y = b.yaw;
+            b.headPivot.rotation.x += (-0.45 - b.headPivot.rotation.x) * Math.min(1, dt * 2);
+            for (const leg of b.legs) leg.rotation.x *= 0.9;
+            if (!b.bull && d < 5) {
+              const a = b.yaw + Math.PI / 2;
+              g.position.x += Math.sin(a) * dt * 0.5;
+              g.position.z += Math.cos(a) * dt * 0.5;
+              g.position.y = terrainHeight(g.position.x, g.position.z);
+            }
+          }
+        }
+      } else if (b.state === 'leave') {
+        // slip into the reedy corner and let the mist take them
+        const dx = this.hide.x - g.position.x, dz = this.hide.z - g.position.z;
+        const dl = Math.hypot(dx, dz) || 1;
+        if (dl < 1 || b.t > 14) { b.state = 'in'; b.t = 0; b.cdT = 30 + Math.random() * 25; g.visible = false; }
+        else {
+          g.position.x += dx / dl * dt * 0.8;
+          g.position.z += dz / dl * dt * 0.8;
+          b.yaw = Math.atan2(dx, dz);
+          g.rotation.y = b.yaw;
+          g.position.y = terrainHeight(g.position.x, g.position.z);
+        }
+      }
+      if (b.state === 'out' || b.state === 'watch') allOut++;
+    }
+    if (this.onWitness && allOut === this.list.length) {
+      const d = Math.hypot(riderPos.x - this.list[0].g.position.x, riderPos.z - this.list[0].g.position.z);
+      if (d < 32) this.onWitness(d);
+    }
+  }
+}
+
 // ---------- Foxes: shy wild foxes that appear at dawn and dusk ----------
 class Foxes {
   constructor(scene, spawns) {
