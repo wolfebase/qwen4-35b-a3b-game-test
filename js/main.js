@@ -569,7 +569,7 @@
         const zone = document.getElementById('fish-zone');
         zone.style.left = (fish.zoneStart * 100) + '%';
         zone.style.width = (fish.zoneWidth * 100) + '%';
-        document.getElementById('fish-sub').textContent = 'NOW! Press E when the glow is in the blue zone!';
+        document.getElementById('fish-sub').textContent = 'NOW! ' + (document.body.classList.contains('touch') ? 'Tap E' : 'Press E') + ' when the glow is in the blue zone!';
       }
     } else if (fish.phase === 'strike') {
       fish.marker += fish.dir * dt * (fish.markerSpeed || 0.9);
@@ -657,7 +657,7 @@
     document.getElementById('hs-sweet').style.left = (hs.zoneStart * 100) + '%';
     document.getElementById('hs-sweet').style.width = (hs.zoneWidth * 100) + '%';
     document.getElementById('hs-fill').style.width = '0%';
-    document.getElementById('hs-sub').textContent = 'Three shoes. Press E to pitch — the glowing band is the ringer.';
+    document.getElementById('hs-sub').textContent = 'Three shoes. ' + (document.body.classList.contains('touch') ? 'Tap E' : 'Press E') + ' to pitch — the glowing band is the ringer.';
   }
   function endHs(msg) {
     hs.active = false; hs.phase = 'idle';
@@ -4686,6 +4686,8 @@
         best.kind === 'kite' ? (kite.flying ? 'Press E to fold the kite' : 'Press E to fly the kite') :
         best.kind === 'cairn' ? (cairns[best.idx].count >= 3 ? 'The cairn stands — three stones for the road.' : 'Press E to set a stone on the cairn') :
         'Press E to pay respects';
+      // phones have no keyboard — the act button is labelled E, so say tap
+      if (document.body.classList.contains('touch')) promptEl.textContent = promptEl.textContent.replace('Press E', 'Tap E');
     } else {
       promptEl.classList.add('hidden');
     }
