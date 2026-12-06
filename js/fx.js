@@ -87,7 +87,7 @@ class Weather {
     // rain: thin streaks via small elongated points; snow: soft round
     // soft round flakes: a bare PointsMaterial draws hard squares, and blizzard
     // flake sizes (0.55) make them obvious
-    this.rainMat = new THREE.PointsMaterial({ color: 0x9ab8d8, size: 0.14, transparent: true, opacity: 0, depthWrite: false, alphaMap: makeShadowTexture() });
+    this.rainMat = new THREE.PointsMaterial({ color: 0x9ab8d8, size: 0.2, transparent: true, opacity: 0, depthWrite: false, alphaMap: makeShadowTexture() });
     this.snowMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.3, transparent: true, opacity: 0, depthWrite: false, alphaMap: makeShadowTexture() });
     this.points = new THREE.Points(geo, this.rainMat);
     this.points.frustumCulled = false;

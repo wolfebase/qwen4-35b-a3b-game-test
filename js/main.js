@@ -1637,6 +1637,55 @@
   })();
   let orchardDone = false;
 
+  // ----- hens work the farmstead yard: peck, wander, resent nothing -----
+  const HEN_YARD = { x: 126, z: 186 };
+  const hens = (() => {
+    const bodyMat = [0xd8cbb2, 0x8a5a3a, 0x4a4440].map(c => new THREE.MeshLambertMaterial({ color: c }));
+    const combMat = new THREE.MeshLambertMaterial({ color: 0xc03028 });
+    const beakMat = new THREE.MeshLambertMaterial({ color: 0xd8a020 });
+    const list = [];
+    for (let i = 0; i < 3; i++) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), bodyMat[i]);
+      body.scale.set(1.25, 1, 1); body.position.y = 0.26;
+      g.add(body);
+      const head = new THREE.Group();
+      head.position.set(0.22, 0.5, 0);
+      head.add(new THREE.Mesh(new THREE.SphereGeometry(0.11, 7, 6), bodyMat[i]));
+      const comb = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.04), combMat);
+      comb.position.y = 0.12;
+      head.add(comb);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.1, 5), beakMat);
+      beak.rotation.z = -Math.PI / 2; beak.position.set(0.13, 0, 0);
+      head.add(beak);
+      g.add(head);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.26, 5), bodyMat[i]);
+      tail.rotation.z = 0.9; tail.position.set(-0.26, 0.36, 0);
+      g.add(tail);
+      g.position.set(HEN_YARD.x + (i - 1) * 1.5, 0, HEN_YARD.z + (i % 2) * 1.2);
+      scene.add(g);
+      list.push({ g, head, t: Math.random() * 4, state: 'peck', target: null, ph: Math.random() * 6.28 });
+    }
+    return list;
+  })();
+
+  // ----- moths circle the rider's lantern on dark nights -----
+  const moths = (() => {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xe8e0d0, side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthWrite: false
+    });
+    const geo = new THREE.PlaneGeometry(0.09, 0.06);
+    const list = [];
+    for (let i = 0; i < 3; i++) {
+      const m = new THREE.Mesh(geo, mat);
+      m.visible = false;
+      scene.add(m);
+      list.push({ m, a: Math.random() * 6.28, sp: 2.4 + Math.random() * 1.4, ph: Math.random() * 6.28 });
+    }
+    return list;
+  })();
+  let rippleAcc = 0;
+
   // ----- a patchwork balloon crosses the valley by day: the sky gets a landmark -----
   const balloon = (() => {
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
@@ -5358,6 +5407,65 @@
           }
         }
       }
+      // ----- the hens keep their yard; the moths keep their lantern -----
+      for (const h of hens) {
+        h.t -= dt;
+        if (h.t <= 0) {
+          if (h.state === 'peck') {
+            h.state = 'walk';
+            h.t = 2 + Math.random() * 3;
+            const a = Math.random() * Math.PI * 2, r = Math.random() * 5;
+            h.target = [HEN_YARD.x + Math.cos(a) * r, HEN_YARD.z + Math.sin(a) * r];
+          } else {
+            h.state = 'peck';
+            h.t = 1.5 + Math.random() * 2.5;
+            h.target = null;
+          }
+        }
+        if (h.state === 'walk' && h.target) {
+          const dx = h.target[0] - h.g.position.x, dz = h.target[1] - h.g.position.z;
+          const d = Math.hypot(dx, dz);
+          if (d > 0.2) {
+            h.g.position.x += (dx / d) * dt * 0.5;
+            h.g.position.z += (dz / d) * dt * 0.5;
+            h.g.rotation.y = Math.atan2(-dz, dx);
+          }
+        }
+        h.g.position.y = terrainHeight(h.g.position.x, h.g.position.z);
+        const peck = h.state === 'peck' ? Math.max(0, Math.sin(performance.now() * 0.012 + h.ph)) : 0;
+        h.head.rotation.z = -peck * 0.9;
+      }
+      {
+        const mothOn = lanternOn && nightFactor > 0.5;
+        for (const mo of moths) {
+          mo.m.visible = mothOn;
+          if (!mothOn) continue;
+          mo.a += dt * mo.sp;
+          const lp = lanternLight.position;
+          const now = performance.now();
+          mo.m.position.set(
+            lp.x + Math.cos(mo.a) * 0.55 + Math.sin(now * 0.011 + mo.ph) * 0.12,
+            lp.y + 0.25 + Math.sin(now * 0.008 + mo.ph) * 0.18,
+            lp.z + Math.sin(mo.a) * 0.55 + Math.cos(now * 0.009 + mo.ph) * 0.12);
+          mo.m.rotation.z = Math.sin(now * 0.05 + mo.ph) * 0.8;
+          mo.m.rotation.y = -mo.a;
+        }
+      }
+      // ----- rain writes its ringlets on every pool and on the river -----
+      if (weather.type === 'rain' && weather.intensity > 0.25) {
+        rippleAcc -= dt;
+        if (rippleAcc <= 0) {
+          rippleAcc = 0.09;
+          if (Math.random() < 0.5 && active().distanceTo(POND.x, POND.z) < 40) {
+            const a = Math.random() * Math.PI * 2, r = Math.random() * 1.7;
+            ripplePool.spawn(POND.x + Math.cos(a) * r, POND.y + 0.03, POND.z + Math.sin(a) * r, 1.5, 0.8);
+          } else {
+            const z0 = rider.pos.z + (Math.random() - 0.5) * 40;
+            const x0 = riverCenterX(z0) + (Math.random() - 0.5) * 24;
+            ripplePool.spawn(x0, WORLD.WATER_LEVEL - 0.15, z0, 1.5, 0.8);
+          }
+        }
+      }
       // ----- migration: a V of geese crosses once per season, at first or last light -----
       {
         const migr = (season === 'spring' || season === 'autumn') && !migActive && !migDone[season] &&
@@ -6217,7 +6325,7 @@
     buried: () => (buried ? buried.def.id : null),
     dig: () => { digT = 2.4; return true; },
     stone: () => (skipStone ? skipStone.skips : -1),
-    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length }), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();
