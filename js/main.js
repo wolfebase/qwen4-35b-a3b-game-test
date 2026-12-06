@@ -2814,7 +2814,7 @@
       showToast('Filter — ' + PHOTO_FILTERS[photoFilter].name, 2600);
       updatePhotoHint();
     }
-    if (e.code === 'Escape') { const gal = $('photo-gallery'); if (!gal.classList.contains('hidden')) { gal.classList.add('hidden'); return; } if (!$('credits').classList.contains('hidden')) { hideCredits(); return; } if (!settingsEl.classList.contains('hidden')) { settingsEl.classList.add('hidden'); return; } if (!$('journal').classList.contains('hidden')) { toggleJournal(); return; } if (!$('stats-panel').classList.contains('hidden')) { toggleStats(); return; } if (photoMode) setPhotoMode(false); closeWorldMap(); }
+    if (e.code === 'Escape') { const gal = $('photo-gallery'); if (!gal.classList.contains('hidden')) { gal.classList.add('hidden'); return; } if (!$('credits').classList.contains('hidden')) { hideCredits(); return; } if (!settingsEl.classList.contains('hidden')) { settingsEl.classList.add('hidden'); return; } if (!$('journal').classList.contains('hidden')) { toggleJournal(); return; } if (!$('stats-panel').classList.contains('hidden')) { toggleStats(); return; } if (photoMode) setPhotoMode(false); if (stargaze) toggleStargaze(); closeWorldMap(); }
     if (e.code === 'KeyJ') toggleJournal();
     if (e.code === 'KeyM' && state.mode !== 'title') toggleWorldMap();
     if (e.code === 'KeyT' && state.mode !== 'title') toggleStats();
@@ -3031,11 +3031,13 @@
     state.onDialogueEnd = onEnd || null;
     $('dlg-chapter').textContent = chapterLabel || '';
     dialogueEl.classList.remove('hidden');
+    document.body.classList.add('dlg-open');
     nextLine();
   }
   function nextLine() {
     if (state.dialogueQueue.length === 0) {
       dialogueEl.classList.add('hidden');
+      document.body.classList.remove('dlg-open');
       const cb = state.onDialogueEnd;
       state.onDialogueEnd = null;
       if (cb) cb();

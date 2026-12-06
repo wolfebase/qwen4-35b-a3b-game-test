@@ -105,6 +105,11 @@
     background: rgba(12, 16, 24, 0.9); border: 1px solid rgba(240, 232, 216, 0.3);
     border-radius: 6px; padding: 26px 34px; cursor: pointer;
   }
+  /* the dialogue box lands over the thumb clusters on narrow screens — fade the
+     controls (and the key hint on desktop) while a dialogue is up; the box itself
+     stays tappable, which is the mobile advance gesture */
+  body.dlg-open #touch { opacity: 0.12; pointer-events: none; }
+  body.dlg-open #controls-hint { opacity: 0.15; }
   #dialogue .chapter-title {
     font-size: 15px; letter-spacing: 3px; text-transform: uppercase; color: #e8b04a; margin-bottom: 12px;
   }
@@ -430,8 +435,9 @@
       text-align: left; font-size: 11px;
     }
     #prompt {
-      top: 219px; bottom: auto; left: 10px; right: 104px;
+      top: 219px; bottom: auto; left: 10px; right: auto;
       transform: none; text-align: left; font-size: 13px; padding: 6px 10px;
+      width: max-content; max-width: calc(100vw - 114px);
     }
     #wanted { bottom: calc(14vh + 74px); right: 12px; font-size: 16px; }
     #minimap {

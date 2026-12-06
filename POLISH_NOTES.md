@@ -2,6 +2,25 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (play-and-scan pass)
+
+Headless play-through on a local server plus a live-site smoke: title, Chapter I start to finish, 60 s+ free roam with real key input, every panel key (J M T Y P K O), reload, Continue Ride, all four seasons / four weathers / five times of day, three landmarks, and a 390x844 `?touch=1` pass tapping all twelve touch buttons. Console stayed clean everywhere (only the known three.js UMD deprecation warning); live site loads with zero errors.
+
+**Fixed on the spot:**
+- Escape now exits stargaze. Every other overlay (gallery, credits, settings, journal, stats, photo mode, map) was in the Escape chain; stargaze was not, so K left the camera raised with no way down except pressing K again — a scan run rode 500 m with the camera pointed at the sky because of it.
+- The portrait prompt pill hugged a fixed row width, so short prompts ("Press E to pay respects") left a half-empty bar; it is now `width: max-content` with a max-width that still clears the thumb cluster.
+- The dialogue box lands under the thumb clusters on phones: the M/Y/E buttons and the arrow pad drew on top of the dialogue text. A `body.dlg-open` class (set where the dialogue opens and closes) fades the touch controls to 0.12 and the desktop controls hint to 0.15 while a dialogue is up; the box itself stays tappable, which is the mobile advance gesture. Verified: dims on open, restores on close.
+
+**Open (for the feature loops):**
+- Fog banks wash out close actors: at high fog mix the horse and rider are invisible even at 10 m (the whole valley goes the colour of the sky). A near-fog cap, or keeping actors lit closer in, would keep the fog dramatic without hiding the rider.
+- Spring rain reads as sparse static dots rather than streaks; it looks like fireflies at noon.
+- Stargaze in daylight raises the camera but the constellations only fade in after dark (sgTarget gates on nightFactor), so daytime K feels like a broken camera. Either gate K on night or give a faint daytime sky hint.
+- The toast line sits ~4 px under the 2x2 chip grid in portrait: not overlapping, but cramped when a toast fires right after the chips appear.
+- Touch button glyphs (O P X Y M) have no legend; the bottom hint covers the arrows, E and C and then says "the rest lives in the menu" even though M P X O Y are on screen.
+- Desktop: the dialogue box overlaps the controls hint at the bottom left; the new dim helps, but on wide screens moving the hint or the box would be cleaner.
+- The journal panel clips its last row at max-height 70vh; it scrolls, but there is no scroll affordance, so a reader may not know more pages exist.
+- Local is ahead of live until the 35-minute deploy cron runs: the live site has no henge/moose/badgers and none of today's three fixes. Expected, not a bug.
+
 ## 2026-12-06 (henge pass)
 
 **Added:**
