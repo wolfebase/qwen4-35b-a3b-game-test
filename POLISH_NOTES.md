@@ -2,6 +2,26 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (play-and-scan pass: chapter I played start to finish)
+
+**Played, like a player:** chapter I end to end — intro dialogue, three lantern collectibles (the marker gate correctly refuses arrival until 3/3, with the one-time "the marker waits" toast), goto to Grandpa's marker, outro beats flowing into chapter II's intro; free roam ~60 s of real keys; every panel (J M T Y P) plus the K/O daylight/winter guards; reload → Continue Ride; all four seasons, all four weather options and all five time-of-day options; ridden past the willow pool, Emberstead and the Wolfwood (discovery banners fired, Mara's Cabin among them); night stargaze; mobile 390×844 `?touch=1` tap sweep (ride/steer/gallop, map toggle, photo chain incl. POSE/FILTER/THIRDS/shutter/exit, menu sheet rows, guards). Console stayed at 0 errors the whole pass; the single warning is the three.js r158 UMD deprecation notice from the vendored build (ES-module migration is out of scope for polish).
+
+**Fixed — the stale objective banner.** `startChapter` never refreshed the objective HUD, so a finished chapter's objective (and its goto beacon) stayed on screen until the next intro ended — chapter II's intro opened under a banner still reading "Ride to Grandpa's marker". `updateObjectiveHUD` already had an intro branch (the "…" pill) that was dead code; the chapter now calls it at start. Verified both directions: intro shows "…", the intro→objective flip prints the chapter line with its 0/3 sub, and a resumed save lands consistent.
+
+**Fixed — toast painted over the free-roam banner.** Both live top-centre (toast top 80, banner top 70), so every ambient line sat on top of "FREE ROAM — THE WORLD IS YOURS". The banner now yields while a toast is up (`body.toast-on`, 0.4 s fade); verified end to end in a fresh session: toast visible ⇒ banner opacity 0.
+
+**Fixed — the thumb cluster had a dead strip.** `#controls-hint` is passive text but took pointer events, and on phones its top edge overlapped the bottom of the steer arrows — taps there hit the hint. It's `pointer-events: none` now.
+
+**Open (not fixed):**
+- No collision against buildings or canopies: the rider sails through Emberstead house walls and the camera clips inside Wolfwood tree crowns. Camera/building collision is a real feature, not a polish-line fix.
+- Landmark labels collide on the valley map and minimap when places sit close (Mara's Cabin/The Wolfwood, The Old Stone Mill/The Drawbridge). A label-collision pass would fix both.
+- Photo captions mix the in-game phase word with the real capture clock without a seam ("summer · dusk · 6:38:18 AM" reads like one timestamp). Either label the real time ("shot at 6:38 AM") or print the in-game clock.
+- Stamina pacing: ~15 s of gallop winds Bramble and she stands until recovered — as designed, but it stalls anything that holds W; burst-and-rest clears the marker fine.
+
+**Environment lessons (this machine, not the game):** `python3 -m http.server` binds IPv6-only by default — always `--bind 127.0.0.1`; and Chrome's heuristic cache will serve a stale `js/main.js` after edits on the same URL, so verify fixes in a fresh browser session (this pass nearly "fixed" a working fix because of it).
+
+**Local vs live:** the public site loads clean (0 errors) but is an older build — 0/166 achievements, no pin hooks — while local is 182. The deploy stays blocked until Tyler runs `! npx wrangler login`; the 35-minute loop retries and will ship everything below once auth is back.
+
 ## 2026-12-06 (map-pins pass: leave yourself marks on the valley)
 
 **Added:** map pins. Press-and-hold the world map 450 ms (under 8 px of movement) and a pin drops — a white dot in an amber ring — at that world spot; hold an existing pin (within 8 m) to take it back; eight per saddlebag. Pins persist in `longRideHome.pins` and draw on both the 640 px valley map and the minimap's corner disc, so a mark dropped at dusk is still there in the morning. A suppress flag keeps the click that follows a hold from also firing the existing fast-travel, and `touch-action: none` plus a contextmenu guard stop the hold from turning into scroll/select on phones. The map's hint line now states the gesture. Hooks `pins()` / `pinAt(x,z)`.

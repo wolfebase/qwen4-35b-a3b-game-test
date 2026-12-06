@@ -60,6 +60,8 @@
   #controls-hint {
     position: absolute; bottom: 18px; left: 18px; font-size: 13px; opacity: 0.65;
     background: rgba(10, 14, 20, 0.45); padding: 8px 12px; border-radius: 4px; line-height: 1.5;
+    /* passive text: must never steal taps from the thumb cluster under it */
+    pointer-events: none;
   }
 
 
@@ -222,8 +224,10 @@
   #freeroam {
     position: absolute; top: 70px; left: 50%; transform: translateX(-50%);
     color: #9fd8a8; font-size: 14px; letter-spacing: 2px; text-transform: uppercase;
-    text-shadow: 0 1px 3px #000; opacity: 0.85;
+    text-shadow: 0 1px 3px #000; opacity: 0.85; transition: opacity 0.4s;
   }
+  /* the toast line sits at top 80 and would paint straight over this banner */
+  body.toast-on #freeroam { opacity: 0; }
 
   /* ---------- Settings panel ---------- */
   #settings-btn {

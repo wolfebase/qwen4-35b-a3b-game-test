@@ -3564,8 +3564,9 @@
     if (priority) toastPriorityUntil = performance.now() + ms;
     toastEl.textContent = text;
     toastEl.style.opacity = 1;
+    document.body.classList.add('toast-on');   // yields the free-roam banner while it's up
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.style.opacity = 0, ms);
+    toastTimer = setTimeout(() => { toastEl.style.opacity = 0; document.body.classList.remove('toast-on'); }, ms);
   }
 
   let chapterCardTimer = null;
@@ -3636,6 +3637,9 @@
     state.collected = 0;
     gotoWaitHinted = false;
     state.phase = 'intro';
+    // refresh the banner now — otherwise the finished chapter's objective
+    // (and its beacon) stay on screen until the intro ends
+    updateObjectiveHUD();
 
     // clear old collectibles
     for (const c of collectibles) scene.remove(c.mesh);
