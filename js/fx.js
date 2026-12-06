@@ -1246,6 +1246,72 @@ class Wisps {
   }
 }
 
+// ---------- Frost smoke: the river breathes on cold clear nights ----------
+// Supercooled fog off open water: low soft puffs that rise a metre, lean
+// downwind and die a few metres out. The river never freezes here, so on
+// deep-winter nights the water breathes all night. 26 sprites, one canvas
+// gradient shared between them.
+class FrostSmoke {
+  constructor(scene) {
+    this.puffs = [];
+    this.level = 0;
+    this.acc = 0;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const g = cv.getContext('2d');
+    const rg = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+    rg.addColorStop(0, 'rgba(224,234,242,0.9)');
+    rg.addColorStop(0.55, 'rgba(224,234,242,0.3)');
+    rg.addColorStop(1, 'rgba(224,234,242,0)');
+    g.fillStyle = rg;
+    g.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(cv);
+    for (let i = 0; i < 26; i++) {
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0 });
+      const s = new THREE.Sprite(mat);
+      s.visible = false;
+      scene.add(s);
+      this.puffs.push({ s, life: -1, max: 1, rise: 0.3, sc: 2, jx: 0, jz: 0 });
+    }
+  }
+
+  spawn(p, pos) {
+    const z = pos.z + (Math.random() - 0.5) * 70;
+    const x = -10 + Math.sin(z * 0.01) * 30 + (Math.random() - 0.5) * 11;
+    p.life = 0;
+    p.max = 6 + Math.random() * 4;
+    p.rise = 0.22 + Math.random() * 0.2;
+    p.sc = 1.6 + Math.random() * 1.4;
+    p.jx = (Math.random() - 0.5) * 0.5;
+    p.jz = (Math.random() - 0.5) * 0.5;
+    p.s.position.set(x, terrainHeight(x, z) + 0.5 + Math.random() * 0.6, z);
+    p.s.scale.setScalar(p.sc);
+    p.s.visible = true;
+  }
+
+  update(dt, want, pos) {
+    this.level += (want - this.level) * Math.min(1, dt * 0.5);
+    this.acc += dt * 3.2 * this.level;
+    while (this.acc > 1) {
+      this.acc -= 1;
+      const dead = this.puffs.find(p => p.life < 0);
+      if (dead) this.spawn(dead, pos);
+    }
+    for (const p of this.puffs) {
+      if (p.life < 0) continue;
+      p.life += dt;
+      const k = p.life / p.max;
+      if (k >= 1) { p.life = -1; p.s.visible = false; continue; }
+      p.s.position.y += p.rise * dt;
+      // the valley's west wind: one steady lean, jittered per puff
+      p.s.position.x += (0.5 + p.jx) * dt * 1.1;
+      p.s.position.z += (0.1 + p.jz) * dt * 1.1;
+      p.s.scale.setScalar(p.sc * (1 + k * 2.2));
+      p.s.material.opacity = Math.sin(Math.min(1, k) * Math.PI) * 0.4 * this.level;
+    }
+  }
+}
+
 // ---------- Owls: amber eyes in the wolfwood dark, and the calls that answer ----------
 class Owls {
   constructor(scene) {

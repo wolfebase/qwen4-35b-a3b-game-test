@@ -2,6 +2,18 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: the river breathes)
+
+**Added — frost smoke on deep-winter nights (achievement 197, "The River Breathes").** Supercooled fog off open water: 26 soft sprites sharing one canvas radial gradient, spawned on the water within ±35 m of the rider on the river's analytic centerline (`riverX(z) = -10 + sin(z*0.01)*30`, world.js), each rising ~0.3 m/s, leaning downwind, growing to ~3× and dying on a sine opacity envelope. The window is winter plus `nightFactor > 0.25`, with a 0.5/s level lerp so it opens and closes gently; verified both directions (autumn → lv 0.13 mid-fade, winter noon → lv 0.01). Checked before building that the river never freezes here — `WF_ICE` is the waterfall's frozen sheet and hail is a summer storm — so open water all winter is true and the breath never has to stop.
+
+**Fixed mid-batch — the first wiring gated on a lie.** `windStrength` (main.js:6524) sounded like weather and is not: it is the rustle gain, driven by the rider's own speed plus a slow sine. Gated or drifted on it, the smoke would vanish whenever the player galloped past — the exact bug the loop asks us to fix mid-batch. A real wind vector does not exist anywhere in the codebase (grepped `weather.wind`, `windDir`, `windX/Z`: nothing), so the class now owns the valley's west wind: one steady +x lean with per-puff jitter. The lesson filed under traps: a variable's name is not its meaning; read the formula.
+
+**Placement, judged by eye.** First screenshot had puffs drifting over the east bank; the spawn band tightened from ±7 to ±5.5 m off the centerline (visible water is ~±9) and the re-shot frame shows the mist lying on the water by the mill wheel under the aurora. Puffs that pass the camera read as mist brushing the rider, which is the point.
+
+**Test-origin hygiene.** The day-14 session from the herd batch left `longRideHome.days` in the test origin's localStorage; cleared on first open this batch (the key name is right there in main.js:249). The achievements key guess (`longRideHome.ach`) was wrong and harmless — the counter kept accumulating across test sessions, which only matters when reading unlocked totals, not deltas.
+
+**Verification:** `node --check` clean; sessions `?v=34/35`: winter night at the ford (riverX(140) ≈ 19.5) → `frost()` lv 0.95-0.97, 13-16 live puffs, screenshots judged twice; autumn and winter-noon probes close the window; console 0 errors. 26 sprites and one small loop — negligible frame cost on weak GPUs.
+
 ## 2026-12-06 (batch: the herd carries on)
 
 **Added — the calf graduates (achievement 196, "The Herd Carries On").** The calf grew over the days on the road (growth milestones at day 5 and 11) but never left the herd's edge — the logged open item. Now, three days past full height (`rideDays >= 14`), it graduates: `grow` off, scale completed to 0.95 (adult range is 0.9–1.05), a new grazing home 26 m out on a random bearing, walking state, and it keeps the herd's existing stare/trot/graze cycle as an adult. The calf hook now returns `{gone: true}` after graduation — before this the hook would have thrown on a null `bisonHerd.calf`. Witness line: "The grown calf leaves the herd's edge — it runs with the bulls now, and the valley raised it while you rode."
