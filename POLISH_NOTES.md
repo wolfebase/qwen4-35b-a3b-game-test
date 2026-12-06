@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (passing shower pass: rain in the next field)
+
+**Added:** the passing shower. `class ShowerCell` (fx.js): the other kind of rain. The storm family is one global front; this is a single small cloud — four squashed spheres at y 95 — that spawns 750-1000 m off in fair weather (never winter, never mid-storm), sweeps across the valley at a walking 9 m/s for ~150 s, and drenches exactly the hundred metres it passes over. Under it: 140 instanced vertical streaks (0.35 x 5 m, billboarded yaw) plus six 10 x 95 m veils at 0.3 opacity — virga's clustered-curtain trick — so the curtain reads from a saddle-length off, not only up close. Dry here, raining there, then blue sky behind it. Witness is *being in it* (cell within 55 m while op > 0.25), so the achievement, 163 "The Passing Shower", fires when the rider is inside the column, not on spawn; new hooks `__game.shower()` ({op, d, x, z}) and `__game.forceShower()` for probes. 140 streaks + 6 veils + 4 spheres of matrix work per frame: negligible; touch play untouched.
+
+**Mid-batch catches, all caught by looking at screenshots:** first cut aimed the cell with a 0.35 lateral lead — the path rotated ~19° and the column missed the rider by ~200 m, so the "passing shower" was a passing miss (poll: 603→206→256 m, never inside). Lead cut to 0.05. Second: the first rain render was 260 additive points — invisible against a bright summer field (2 px dots, no contrast); replaced with billboarded streaks. Third: even the streaks alone are ~10 px at 250 m — the veils exist because of that screenshot. And the probe kept photographing empty sky because it never turned toward the cell; the shower hook now carries x/z so probes can face it.
+
+**Verification:** forced cell swept 620 m → inside at 51 m with the witness toast and achievement; far frame shows the dark base and the veil falling on the mountainside, inside frame shows cloud and curtain overhead; achievement 163; console 0 errors. Natural spawns use the same aim, so a real ride meets the same sweep.
+
+**Open (non-critical):** at the far distance the veil reads as a soft gray curtain rather than crisp streaks — correct for rain 300 m off, but if it ever reads as "smoke", the move is narrower veils (6 m) at higher opacity, not more of them. The cell does not wet the ground (no puddle response): it is a visual event, and wiring RainRings into it is the natural next step if it ever wants to feel wetter.
+
 ## 2026-12-06 (moon halo pass: the silver hoop)
 
 **Added:** the moon halo. `class MoonHalo` (fx.js): a thin silver ring (RingGeometry 138-152) around the full moon, facing the camera, with a slow shimmer and breath. Deliberately corona-scale, ~9 degrees of radius at the moon's distance — the removed SunHalo's open item was that a true 22-degree ring is bigger than a portrait phone at most heights, so this one fits the frame whole on a phone and reads instantly. Gate: deep night + clear air + no fogbank phase + `lit > 0.7`, where lit = (1+cos(lunarDay·2π))/2 — the moon's own phase term, so a crescent never wears the ring. Op over 0.3 unlocks achievement 162, "The Silver Hoop"; new hook `__game.moonhalo()`. One ring, no per-frame allocation; touch play untouched.

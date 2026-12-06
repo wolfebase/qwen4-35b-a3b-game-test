@@ -334,6 +334,7 @@ const ACHIEVEMENTS = [
   { id: 'diamond', name: 'The Sky Falls Diamonds', desc: 'Stand still on a clear winter night and watch star-sleet — ice crystals glittering down out of the cold air.' },
   { id: 'sunpillar', name: 'The Sun Stands Up', desc: 'Watch the low sun stand up in a tall pillar of light on a clear dawn or dusk — cold air stacking the sun into a column.' },
   { id: 'moonhalo', name: 'The Silver Hoop', desc: 'On a clear night with a full moon, watch a thin silver ring form around the moon — cold air bending the moonlight.' },
+  { id: 'shower', name: 'The Passing Shower', desc: 'Ride through a lone rain cloud crossing the fair-weather valley — ninety seconds of rain, then blue sky again.' },
   { id: 'mammatus', name: "The Storm's Underbelly", desc: 'Ride while pouches hang beneath the storm cloud base on the west, sagging slow as honey in the wave.' }
 ];
 

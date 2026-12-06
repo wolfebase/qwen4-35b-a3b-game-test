@@ -4048,6 +4048,124 @@ class MoonHalo {
   }
 }
 
+// ---------- ShowerCell: a lone rain cloud crossing a fair-weather valley ----------
+// The storm family is one global front; this is the other kind of rain: a
+// single small cloud that spawns far off, sweeps across the valley at a
+// walking pace, and drenches exactly the ninety metres it passes over. Dry
+// here, raining there — then dry again behind it. Fair weather only, never
+// winter: summer squalls and spring passes.
+class ShowerCell {
+  constructor(scene) {
+    this.op = 0;
+    this.dist = 1e9;
+    this.active = false;
+    this.wait = 30 + Math.random() * 50;
+    this.age = 0;
+    this.x = 0; this.z = 0; this.dx = 1; this.dz = 0;
+    this.cloudMat = new THREE.MeshBasicMaterial({ color: 0x3f4954, transparent: true, opacity: 0, depthWrite: false });
+    this.cloud = new THREE.Group();
+    for (const [ox, oz, s] of [[0, 0, 1], [38, 14, 0.8], [-30, -18, 0.75], [14, -34, 0.7]]) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(34 * s, 10, 8), this.cloudMat);
+      m.scale.set(1.5, 0.42, 1.1);
+      m.position.set(ox, 0, oz);
+      this.cloud.add(m);
+    }
+    this.cloud.visible = false;
+    scene.add(this.cloud);
+    // vertical streaks, not dots: 2 px points vanished against a bright
+    // summer field, and rain reads as falling lines at any distance
+    const N = 140;
+    this.N = N;
+    this.mat = new THREE.MeshBasicMaterial({
+      color: 0x8195a5, transparent: true, opacity: 0,
+      depthWrite: false, side: THREE.DoubleSide
+    });
+    this.rain = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.35, 5), this.mat, N);
+    this.rain.frustumCulled = false;
+    this.rain.visible = false;
+    scene.add(this.rain);
+    this.drops = [];
+    for (let i = 0; i < N; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 50;
+      this.drops.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, y: Math.random() * 95, v: 45 + Math.random() * 20 });
+    }
+    // wide veils under the cloud: the streaks alone are ~10 px at 250 m, too
+    // sparse to read as rain from a distance — virga's clustered-curtain trick
+    this.curtMat = new THREE.MeshBasicMaterial({ color: 0x7c92a2, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+    this.curt = new THREE.InstancedMesh(new THREE.PlaneGeometry(10, 95), this.curtMat, 6);
+    this.curt.frustumCulled = false;
+    this.curt.visible = false;
+    scene.add(this.curt);
+    this.curtPos = [];
+    for (let i = 0; i < 6; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 30;
+      this.curtPos.push({ x: Math.cos(a) * r, z: Math.sin(a) * r });
+    }
+    this.dummy = new THREE.Object3D();
+  }
+  spawn(riderPos, near) {
+    this.active = true;
+    this.age = 0;
+    const ang = Math.random() * Math.PI * 2;
+    const R = near ? 620 : 750 + Math.random() * 250;
+    this.x = riderPos.x + Math.cos(ang) * R;
+    this.z = riderPos.z + Math.sin(ang) * R;
+    // travel across the rider's spot with a small lead: enough to sweep by,
+    // not so much that the column misses the rider (0.35 lead = ~200 m miss)
+    const tx = riderPos.x - this.x, tz = riderPos.z - this.z;
+    const L = Math.hypot(tx, tz) || 1;
+    this.dx = tx / L - tz / L * 0.05;
+    this.dz = tz / L + tx / L * 0.05;
+    const D = Math.hypot(this.dx, this.dz) || 1;
+    this.dx /= D; this.dz /= D;
+  }
+  force(riderPos) { this.spawn(riderPos, true); this.wait = 90; }
+  update(dt, ok, riderPos, camPos) {
+    if (!this.active && ok) {
+      this.wait -= dt;
+      if (this.wait <= 0) { this.wait = 70 + Math.random() * 100; this.spawn(riderPos, false); }
+    }
+    if (this.active) {
+      this.age += dt;
+      this.x += this.dx * 9 * dt;
+      this.z += this.dz * 9 * dt;
+      const env = Math.min(1, this.age / 6) * Math.min(1, Math.max(0, (150 - this.age) / 6));
+      this.op += ((ok ? env : 0) - this.op) * Math.min(1, dt * 1.2);
+      if (this.age > 150 || (!ok && this.age > 10 && this.op < 0.02)) { this.active = false; this.op = 0; }
+    } else {
+      this.op += (0 - this.op) * Math.min(1, dt * 1.2);
+    }
+    this.dist = Math.hypot(riderPos.x - this.x, riderPos.z - this.z);
+    this.cloud.visible = this.op > 0.02;
+    this.rain.visible = this.cloud.visible;
+    this.curt.visible = this.cloud.visible;
+    if (!this.cloud.visible) { this.cloudMat.opacity = 0; this.mat.opacity = 0; this.curtMat.opacity = 0; return; }
+    this.cloudMat.opacity = this.op * 0.8;
+    this.cloud.position.set(this.x, 95, this.z);
+    this.mat.opacity = this.op * 0.7;
+    const d = this.dummy;
+    for (let i = 0; i < this.N; i++) {
+      const dr = this.drops[i];
+      dr.y -= dr.v * dt;
+      if (dr.y < 0) dr.y = 95;
+      d.position.set(this.x + dr.x, dr.y, this.z + dr.z);
+      d.rotation.y = Math.atan2(camPos.x - d.position.x, camPos.z - d.position.z);
+      d.updateMatrix();
+      this.rain.setMatrixAt(i, d.matrix);
+    }
+    this.rain.instanceMatrix.needsUpdate = true;
+    this.curtMat.opacity = this.op * 0.3;
+    for (let i = 0; i < 6; i++) {
+      const cp = this.curtPos[i];
+      d.position.set(this.x + cp.x, 47.5, this.z + cp.z);
+      d.rotation.y = Math.atan2(camPos.x - d.position.x, camPos.z - d.position.z);
+      d.updateMatrix();
+      this.curt.setMatrixAt(i, d.matrix);
+    }
+    this.curt.instanceMatrix.needsUpdate = true;
+  }
+}
+
 // ---------- DustDevil: a walking column of dust on high-summer afternoons ----------
 class DustDevil {
   constructor(scene, cx, cz) {
