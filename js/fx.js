@@ -3664,12 +3664,34 @@ class HotSpring {
     scene.add(g);
     this.group = g;
     this.steam = new ChimneySmoke(scene, [{ x, y: poolY + 0.25, z }], 5);
+    // faint teal halo so the pool reads warm from a distance; the emissive
+    // water alone only reaches as far as its own rim
+    const cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 64;
+    const ctx = cv.getContext('2d');
+    const rg = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    rg.addColorStop(0, 'rgba(130,235,215,0.8)');
+    rg.addColorStop(0.5, 'rgba(90,210,190,0.28)');
+    rg.addColorStop(1, 'rgba(80,200,180,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, 64, 64);
+    this.glowM = new THREE.SpriteMaterial({
+      map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const halo = new THREE.Sprite(this.glowM);
+    halo.scale.set(8, 5.5, 1);
+    halo.position.set(0, poolY + 1.2, 0);
+    g.add(halo);
+    this._tt = 0;
   }
-  update(dt, season, nightFactor) {
-    // cold air takes more steam; after dark the pool glows from within
-    this.steam.update(dt, season === 'winter' ? 1.4 : 1.0, 0.4);
+  update(dt, season, nightFactor, wind) {
+    // cold air takes more steam; wind shears the plume like everything else
+    this.steam.update(dt, season === 'winter' ? 1.4 : 1.0, 0.4 + (wind || 0) * 0.9);
+    this._tt += dt;
     const glow = 0.25 + nightFactor * 0.75;
     this.poolM.emissive.setRGB(0.04 * glow, 0.16 * glow, 0.15 * glow);
+    this.glowM.opacity = Math.max(0, nightFactor * (0.3 + 0.07 * Math.sin(this._tt * 1.6)));
   }
 }
 
@@ -3699,12 +3721,32 @@ class ShelfCloud {
     this.m.position.set(0, 120, 0);
     this.m.visible = false;
     scene.add(this.m);
+    // a second, lower band trailing the front at its own slower pace: one band
+    // alone reads as a painted backdrop, two give the front a depth
+    this.m2 = new THREE.Mesh(
+      new THREE.CylinderGeometry(420, 420, 30, 28, 1, true, -1.3, 2.6),
+      new THREE.MeshBasicMaterial({
+        color: 0x465060, transparent: true, opacity: 0,
+        alphaMap: this.mat.alphaMap, side: THREE.BackSide, depthWrite: false, fog: false
+      })
+    );
+    this.m2.position.set(0, 96, 0);
+    this.m2.visible = false;
+    this.op2 = 0;
+    scene.add(this.m2);
   }
   update(dt, stormActive, rainIntensity, riderPos) {
     const target = stormActive ? Math.min(0.62, rainIntensity * 0.68) : 0;
     this.op += (target - this.op) * Math.min(1, dt * 0.25);
+    this.op2 += (target * 0.72 - this.op2) * Math.min(1, dt * 0.13);
     this.m.visible = this.op > 0.02;
-    if (!this.m.visible) { this.mat.opacity = 0; return; }
+    if (!this.m.visible) {
+      this.mat.opacity = 0;
+      this.op2 = 0;
+      this.m2.visible = false;
+      this.m2.material.opacity = 0;
+      return;
+    }
     this.mat.opacity = this.op;
     // ride the front in from the west: the arc must sit on the wall the rider
     // looks west at, i.e. the far side of the cylinder axis from him
@@ -3713,6 +3755,15 @@ class ShelfCloud {
       this.m.position.z = riderPos.z;
     }
     this.m.rotation.y = -Math.PI / 2;
+    this.m2.visible = this.op2 > 0.02;
+    if (this.m2.visible) {
+      this.m2.material.opacity = this.op2;
+      this.m2.position.x = this.m.position.x;
+      this.m2.position.z = this.m.position.z;
+      this.m2.rotation.y = this.m.rotation.y;
+    } else {
+      this.m2.material.opacity = 0;
+    }
   }
 }
 
@@ -3861,6 +3912,29 @@ class DustDevil {
     this.points.visible = false;
     scene.add(this.points);
     this.pos = geo.attributes.position.array;
+    // grit skittering in a tight ring at the ground contact: the column needs
+    // to touch the grass, not hover over it
+    const FN = this.fn = 14;
+    const fgeo = new THREE.BufferGeometry();
+    fgeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(FN * 3), 3));
+    this.fmat = new THREE.PointsMaterial({
+      color: 0xb7a687, size: 0.28, transparent: true, opacity: 0,
+      depthWrite: false, alphaMap: makeShadowTexture()
+    });
+    this.fpoints = new THREE.Points(fgeo, this.fmat);
+    this.fpoints.frustumCulled = false;
+    this.fpoints.visible = false;
+    scene.add(this.fpoints);
+    this.fpos = fgeo.attributes.position.array;
+    this.fseed = [];
+    for (let i = 0; i < FN; i++) {
+      this.fseed.push({
+        a: Math.random() * Math.PI * 2,
+        r: 0.7 + Math.random() * 1.1,
+        s: 2.2 + Math.random() * 1.6,
+        h: 0.1 + Math.random() * 0.6
+      });
+    }
   }
   // returns false when idle, else the rider's distance to the column
   update(dt, t, season, lastDayLight, weatherType, riderPos) {
@@ -3876,6 +3950,7 @@ class DustDevil {
         this.z = this.cz + Math.sin(a) * r;
         this.dir = Math.random() * Math.PI * 2;
         this.points.visible = true;
+        this.fpoints.visible = true;
       }
       return false;
     }
@@ -3899,12 +3974,24 @@ class DustDevil {
     }
     this.points.geometry.attributes.position.needsUpdate = true;
     this.mat.opacity = 0.75 * Math.max(0, Math.min(1, this.t / 3) * Math.min(1, this.life / 4));
+    const fade = Math.max(0, Math.min(1, this.t / 3) * Math.min(1, this.life / 4));
+    for (let i = 0; i < this.fn; i++) {
+      const s = this.fseed[i];
+      const ang = s.a + this.t * s.s;
+      this.fpos[i * 3] = this.x + Math.cos(ang) * s.r;
+      this.fpos[i * 3 + 1] = y0 + s.h + Math.sin(this.t * 3 + s.a) * 0.12;
+      this.fpos[i * 3 + 2] = this.z + Math.sin(ang) * s.r;
+    }
+    this.fpoints.geometry.attributes.position.needsUpdate = true;
+    this.fmat.opacity = 0.55 * fade;
     const d = riderPos ? Math.hypot(riderPos.x - this.x, riderPos.z - this.z) : 1e9;
     if (this.life <= 0) {
       this.state = 'wait';
       this.wait = 90 + Math.random() * 80;
       this.points.visible = false;
       this.mat.opacity = 0;
+      this.fpoints.visible = false;
+      this.fmat.opacity = 0;
       return false;
     }
     return d;
@@ -3917,7 +4004,11 @@ class BisonHerd {
     this.cx = cx; this.cz = cz;
     this.staring = false;
     this.list = [];
-    const brown = new THREE.MeshLambertMaterial({ color: 0x5f452e });
+    // winter breath: the herd in cold air, like the horse's own puff cloud
+    this.breath = new BreathPuffs(scene, 16);
+    this._bo = new THREE.Vector3();
+    this._bd = new THREE.Vector3();
+    const brown = new THREE.MeshLambertMaterial({ color: 0x6d5138 });
     const dark = new THREE.MeshLambertMaterial({ color: 0x2e2013 });
     const dark2 = new THREE.MeshLambertMaterial({ color: 0x241a0e });
     const hornM = new THREE.MeshLambertMaterial({ color: 0xcfc3a6 });
@@ -3976,6 +4067,7 @@ class BisonHerd {
         tx: cx + ox, tz: cz + oz,
         state: 'graze', st: 3 + Math.random() * 9,
         heading: Math.random() * Math.PI * 2,
+        breathT: 1 + Math.random() * 4,
       };
       g.position.set(b.tx, terrainHeight(b.tx, b.tz), b.tz);
       g.rotation.y = b.heading;
@@ -3983,10 +4075,20 @@ class BisonHerd {
       scene.add(g);
     }
   }
-  update(dt, t, riderPos) {
+  update(dt, t, riderPos, season) {
     this.staring = false;
     for (const b of this.list) {
       b.st -= dt;
+      if (season === 'winter' && b.state !== 'trot') {
+        b.breathT -= dt;
+        if (b.breathT <= 0) {
+          b.breathT = 2.6 + Math.random() * 3.6;
+          const sy = Math.sin(b.heading), cy = Math.cos(b.heading);
+          this._bo.set(b.g.position.x + sy * 1.7, b.g.position.y + 2.0, b.g.position.z + cy * 1.7);
+          this._bd.set(sy * 0.35, 0.3, cy * 0.35);
+          this.breath.spawn(this._bo, this._bd, 2);
+        }
+      }
       const dx = riderPos.x - b.g.position.x, dz = riderPos.z - b.g.position.z;
       const d = Math.hypot(dx, dz);
       const turn = (want, rate) => {

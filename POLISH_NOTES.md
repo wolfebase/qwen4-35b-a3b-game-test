@@ -2,6 +2,19 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (depth pass: four thin systems thickened)
+
+**No new systems this tick — depth instead.** Four open items from earlier passes closed:
+
+- **Shelf cloud now has a trailing band.** `ShelfCloud` gained a second, lower (y 96 vs 120), shorter cylinder on its own slower lerp (dt*0.13 vs 0.25) at 72% of the front's opacity, so the front arrives as two stacked walls instead of one painted backdrop. Hook `__game.shelf()` now returns `{ op, band2 }`. Verified in-storm: op 0.48 with band2 0.24 trailing behind it on the west frame.
+- **The hot spring's steam shears in wind and the pool reads warm from a distance.** `hotspring.update` takes the same `windStrength` the chimneys use (0.4 base + wind*0.9), so the plume leans when the rider's own speed and weather lean it; and a faint additive teal halo sprite (8 x 5.5 m, shimmering at night) now sits over the pool so the warmth reads from a saddle-length off instead of only at the rim. Verified at night: pool glow, leaning steam, halo all present.
+- **The dust devil touches the ground.** A second 14-point Points system orbits grit at 0.7-1.8 m around the column's base with its own faster spin and a bob, fading on the column's own curve; both hide together on death and spawn together on roll-out. Verified close-up: a skittering ring at the contact point, column above.
+- **The bison breathe in winter and read brown again.** Each animal now puffs BreathPuffs (the horse's own system, reused) every 2.6-6.2 s in winter unless trotting, from a point ahead of its head; and the hide material went one notch lighter (0x5f452e -> 0x6d5138) so the herd stops reading near-black at distance. Verified in a winter frame: puffs over the grazing animals, brown hides.
+
+**Verification:** `node --check` clean; headless 1280x800: winter bison frame, night spring frame, storm west frame (shelf hook 0.48/0.24), forced summer devil close-up; console 0 errors. Touch play untouched — no HUD changes this tick.
+
+**Open (non-critical):** the spring still has no surface ripples; the devil still never walks onto the rider's road (leash by design); the bison have no shaggier winter silhouette and the calf never grows up; the shelf's trailing band is subtle in full dusk light and may need a second alpha ramp if it ever reads as a double horizon.
+
 ## 2026-12-06 (winter halo pass)
 
 **Added:** the 22-degree ice-crystal halo. `class SunHalo` (fx.js): on a clear winter day with the sun up, a thin additive ring (2.5 degrees of arc at 800 m, faint reddish-white, slow shimmer) forms around the sun with two warm sun-dog glows riding on it at plus/minus 22 degrees azimuth, same altitude — the ring group rides the camera ray toward the sun so it always encircles the real sun wherever the rider looks. Fades out in summer, in rain, and after dark. Op over 0.35 unlocks achievement 159, "The Winter Halo"; new hook `__game.halo()`. Frame cost is one 72-segment ring and two sprites: nothing to worry about on weak GPUs.
@@ -30,7 +43,7 @@ And virga: rain that evaporates before it lands. `class Virga` (fx.js) hangs twe
 
 **Verified headless:** syntax clean; both achievements fire from their witnesses; shelf ramps to 0.26-0.36 under rain and decays with the storm; screenshots judged by eye across four probe runs — the pool reads as teal water in a rock ring with steam, and the shelf as a soft dark wave stacked on the western peaks with the spring steaming beside it. Console clean across six sessions (0 errors; known three.js deprecation warning only).
 
-**Open (non-critical):** the shelf is a single band; a second, lower trailing band would make the front read deeper. The pool has no ripples or steam-wind shear — steam rises straight even in wind. The spring's glow is emissive only; a faint halo sprite would read from further off.
+**Open (non-critical):** ~~the shelf is a single band; a second, lower trailing band would make the front read deeper~~ — fixed 2026-12-06 (depth pass): trailing band on a slower lerp, hook returns `{ op, band2 }`. ~~The pool has no ripples or steam-wind shear — steam rises straight even in wind~~ — shear fixed (the chimneys' windStrength now shears the steam); ~~the spring's glow is emissive only; a faint halo sprite would read from further off~~ — additive teal halo sprite added. The pool still has no surface ripples.
 
 ## 2026-12-06 (dust devil pass)
 
@@ -40,7 +53,7 @@ And virga: rain that evaporates before it lands. `class Virga` (fx.js) hangs twe
 
 **Verified headless:** syntax clean; gates probe clean (forced spawns refused in winter and at night, both stay `wait`), forced summer-noon spawn ramps opacity 0.16 to 0.55 beside the rider and fires the achievement; three screenshots judged by eye — first showed square point sprites reading as blobs (added the soft alpha map), second was too faint and half-hidden behind the horse (opacity 0.55 to 0.75, size 0.55 to 0.7, re-shot from an offset where the column clears the rider); the column reads as a leaning tan vortex against the village and meadow. Console clean across four sessions (0 errors; known three.js deprecation warning only).
 
-**Open (non-critical):** the column is particles only — no debris fleeds or grass-bend wake at its base; a few orbiting grit specks would sell the ground contact. It never walks toward the rider's road, only leashed to its meadow home, so chasing one is a short ride, not a hunt.
+**Open (non-critical):** ~~the column is particles only — no debris fleeds or grass-bend wake at its base; a few orbiting grit specks would sell the ground contact~~ — fixed 2026-12-06 (depth pass): a skittering grit ring at the contact point, fading on the column's curve. It still never walks toward the rider's road, only leashed to its meadow home, so chasing one is a short ride, not a hunt.
 
 ## 2026-12-06 (pollinator pass)
 
@@ -68,7 +81,7 @@ And virga: rain that evaporates before it lands. `class Virga` (fx.js) hangs twe
 
 **Verified headless:** syntax clean; teleports west/east/inside the herd probed all four states (graze at distance, stare fired, trot when crowded), achievement unlocked, and both screenshots judged by eye — the herd reads as humped brown cliffs grazing among the meadow flowers, feet planted, clear of the barn, road and river. Console clean (0 errors; known three.js deprecation warning only).
 
-**Open (non-critical):** the mantle hides most of the body color in shadow, so at distance the herd reads near-black rather than brown — a one-notch lighter body would sell the hide. No winter treatment yet: no breath in the cold air while the horse has its BreathPuffs, and no shaggier silhouette. The calf never grows up or leaves the herd.
+**Open (non-critical):** ~~the mantle hides most of the body color in shadow, so at distance the herd reads near-black rather than brown — a one-notch lighter body would sell the hide~~ — fixed 2026-12-06 (depth pass), hide one notch lighter. ~~No winter treatment yet: no breath in the cold air while the horse has its BreathPuffs~~ — winter breath added, the horse's own BreathPuffs reused per animal. Still open: no shaggier winter silhouette, and the calf never grows up or leaves the herd.
 
 ## 2026-12-06 (storks pass)
 
