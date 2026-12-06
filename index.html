@@ -219,7 +219,11 @@
     position: absolute; top: 100px; left: 18px; pointer-events: auto; z-index: 6;
     background: rgba(24, 20, 14, 0.95); border: 1px solid rgba(232, 176, 74, 0.4);
     border-radius: 6px; padding: 18px 22px; color: #f0e8d8; width: 340px; max-height: 70vh; overflow-y: auto; font-size: 14px;
+    scrollbar-color: rgba(232, 176, 74, 0.4) rgba(0, 0, 0, 0.25);
   }
+  #journal::-webkit-scrollbar { width: 6px; }
+  #journal::-webkit-scrollbar-thumb { background: rgba(232, 176, 74, 0.4); border-radius: 3px; }
+  #journal::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.25); }
   #journal h3 { font-size: 15px; letter-spacing: 2px; margin-bottom: 10px; color: #e8b04a; font-weight: normal; text-transform: uppercase; }
   #journal .note { border-top: 1px solid rgba(240,232,216,0.15); padding: 9px 0; cursor: pointer; }
   #journal .note:hover .nt { color: #f5d998; }
@@ -427,7 +431,7 @@
     #ach-btn { top: 108px; left: 10px; }
     #stats-btn { top: 108px; left: 102px; }
     #toast {
-      top: 147px; left: 10px; right: 104px; transform: none;
+      top: 154px; left: 10px; right: 104px; transform: none;
       text-align: left; max-width: none; font-size: 12px;
     }
     #freeroam {

@@ -12,14 +12,30 @@ Headless play-through on a local server plus a live-site smoke: title, Chapter I
 - The dialogue box lands under the thumb clusters on phones: the M/Y/E buttons and the arrow pad drew on top of the dialogue text. A `body.dlg-open` class (set where the dialogue opens and closes) fades the touch controls to 0.12 and the desktop controls hint to 0.15 while a dialogue is up; the box itself stays tappable, which is the mobile advance gesture. Verified: dims on open, restores on close.
 
 **Open (for the feature loops):**
-- Fog banks wash out close actors: at high fog mix the horse and rider are invisible even at 10 m (the whole valley goes the colour of the sky). A near-fog cap, or keeping actors lit closer in, would keep the fog dramatic without hiding the rider.
+- ~~Fog banks wash out close actors~~ **Corrected after a controlled test:** a forced fog bank at mix 1 reads as intended haze and the rider is crisp once it clears; the washed-out frames that started this note turned out to have the camera pitched up (stargaze left on), not fog. No change made. If a close-range wash is ever seen with a level camera, cap the FogExp2 density instead.
 - Spring rain reads as sparse static dots rather than streaks; it looks like fireflies at noon.
-- Stargaze in daylight raises the camera but the constellations only fade in after dark (sgTarget gates on nightFactor), so daytime K feels like a broken camera. Either gate K on night or give a faint daytime sky hint.
-- The toast line sits ~4 px under the 2x2 chip grid in portrait: not overlapping, but cramped when a toast fires right after the chips appear.
-- Touch button glyphs (O P X Y M) have no legend; the bottom hint covers the arrows, E and C and then says "the rest lives in the menu" even though M P X O Y are on screen.
-- Desktop: the dialogue box overlaps the controls hint at the bottom left; the new dim helps, but on wide screens moving the hint or the box would be cleaner.
-- The journal panel clips its last row at max-height 70vh; it scrolls, but there is no scroll affordance, so a reader may not know more pages exist.
+- ~~Stargaze in daylight raises the camera but the constellations only fade in after dark~~ Fixed in the sky pass below: K in daylight now answers with a toast and leaves the camera alone.
+- ~~The toast line sits ~4 px under the 2x2 chip grid in portrait~~ Fixed in the sky pass below (top 147 -> 154).
+- ~~Touch button glyphs (O P X Y M) have no legend~~ Fixed in the sky pass below: the touch hint now lists every button.
+- Desktop: the dialogue box overlaps the controls hint at the bottom left; the dim helps, but on wide screens moving the hint or the box would be cleaner.
+- ~~The journal panel clips its last row at max-height 70vh with no scroll affordance~~ Fixed in the sky pass below: a gold scrollbar thumb and track now show there is more below.
 - Local is ahead of live until the 35-minute deploy cron runs: the live site has no henge/moose/badgers and none of today's three fixes. Expected, not a bug.
+
+## 2026-12-06 (sky pass)
+
+**Added:**
+- The Milky Way: a dense dust-star band with a clumped core bulge plus a fainter halo, two Points layers riding the DayNight dome so the band wheels with the sky like everything else overhead. Fades in with nightFactor exactly like the star field, invisible by day, one extra draw call per layer. Hook: `__game.mw()`. Verified at night by screenshot; the band reads as a river of dust-stars crossing the upper sky.
+
+**Fixed:**
+- Stargaze in daylight: K used to raise the camera into an empty bright sky (the constellations only fade in after dark), which read as a broken camera. K in daylight now answers with "The sky is too bright to read the stars — come back after dark." and leaves the camera level; at night K stargazes as before and Escape lowers it.
+- "Lamplighter" (light every lantern along the roads) unlocked on a fresh free-roam profile with zero lanterns in the valley: the all-lit check ran over an empty list and stayed vacuously true. Now guarded on `roadLanterns.length > 0`.
+- Portrait toast moved to clear the 2x2 chip grid (top 154 px).
+- The journal panel now shows a gold scrollbar thumb and track, so a clipped last row reads as "more below" instead of "that's all".
+- The touch hint lists every on-screen button (M map, P photo, Y gallery, X stone-skip, O snowball) instead of saying "the rest lives in the menus".
+
+**Open (for the feature loops):**
+- The Milky Way band is uniform dust; real skies have dark dust lanes cutting the band. A second sparse negative layer or a darker stripe along the core would sell it, but it costs another draw call.
+- The band's core bulge sits wherever the random arc lands; if a future pass wants it over a specific horizon landmark, rotate the layer's start angle.
 
 ## 2026-12-06 (henge pass)
 

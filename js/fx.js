@@ -226,6 +226,40 @@ class DayNight {
       this.starDome.add(p);
       return { mesh: p, mat: m, lag, dim: i === 0 ? 1 : 0.55 };
     });
+    // ----- the Milky Way: a band of dust-stars along one great circle -----
+    // A dense core band with a clumped "core" bulge plus a fainter halo, both on
+    // the dome's equator so the dome's own tilt and spin carry them like the rest
+    // of the sky. Two Points draw calls, invisible by day.
+    const mwLayer = (n, sig, size, bright) => {
+      const geo = new THREE.BufferGeometry();
+      const p = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        // density bulges where the galactic core would be (a near 0)
+        const core = Math.pow(Math.cos(a * 0.5), 6);
+        const s = sig * (0.6 + core * 1.4);
+        const off = (Math.random() + Math.random() + Math.random() - 1.5) * s * 2.2;
+        const r = 1300;
+        p[i * 3] = Math.cos(a) * r;
+        p[i * 3 + 1] = off * r;
+        p[i * 3 + 2] = Math.sin(a) * r;
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+      const mat = new THREE.PointsMaterial({
+        color: bright ? 0xbcc8e8 : 0x9fb0d8, size, transparent: true, opacity: 0,
+        fog: false, alphaMap: makeShadowTexture(), depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const pts = new THREE.Points(geo, mat);
+      this.starDome.add(pts);
+      return { pts, mat };
+    };
+    const mw = mwLayer(1600, 0.035, 4.4, true);
+    const mwh = mwLayer(800, 0.14, 3.0, false);
+    this.milkyWay = mw.pts;
+    this.mwMat = mw.mat;
+    this.mwHaloMat = mwh.mat;
+
     this.starDome.rotation.z = 0.6;
     this.spinRate = 0.01;   // ambient wheel; stargaze raises it into a timelapse
 
@@ -462,6 +496,9 @@ class DayNight {
     // stars & moon — the dome slowly wheels around the pole at night
     this.starMat.opacity = this.nightFactor * 0.9;
     this.stars.visible = this.nightFactor > 0.05;
+    this.mwMat.opacity = this.nightFactor * 0.5;
+    this.mwHaloMat.opacity = this.nightFactor * 0.22;
+    this.milkyWay.visible = this.nightFactor > 0.05;
     this.starDome.rotation.y += dt * this.spinRate;
     // trails only while the wheel is actually turning the sky
     const trailK = Math.min(1, Math.max(0, (this.spinRate - 0.03) * 6));
