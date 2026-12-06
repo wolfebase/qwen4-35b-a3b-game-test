@@ -961,6 +961,61 @@ class Aurora {
 // O(n) swirl swarm: every bird orbits a slowly drifting, breathing cloud center with
 // its own radius/altitude/wobble, and a traveling density wave makes clumps form and
 // dissolve — the shape-shifting look of a real murmuration, at a fraction of boids' cost.
+// ---------- AuroraWater: the river carrying the aurora at night ----------
+// The sky gets a light show and the water answers: thin additive green
+// strips lie on the river under the aurora, shimmering per strip along the
+// centerline. Hidden whenever the rider is off the water or the aurora is
+// down — no floating green over dry grass.
+class AuroraWater {
+  constructor(scene, n = 24) {
+    this.op = 0;
+    this.n = n;
+    const geo = new THREE.PlaneGeometry(2.6, 6);
+    geo.rotateX(-Math.PI / 2);
+    // soft radial alpha: hard-edged quads read as floating glass panels
+    const cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 64;
+    const ctx = cv.getContext('2d');
+    const rg = ctx.createRadialGradient(32, 32, 4, 32, 32, 32);
+    rg.addColorStop(0, 'rgb(255,255,255)');
+    rg.addColorStop(0.6, 'rgb(120,120,120)');
+    rg.addColorStop(1, 'rgb(0,0,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, 64, 64);
+    this.mat = new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      alphaMap: new THREE.CanvasTexture(cv)
+    });
+    this.mesh = new THREE.InstancedMesh(geo, this.mat, n);
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    scene.add(this.mesh);
+    this.dummy = new THREE.Object3D();
+    this.col = new THREE.Color();
+  }
+  update(dt, t, nightFactor, level, riderPos) {
+    const nearRiver = Math.abs(riderPos.x - riverCenterX(riderPos.z)) < 30;
+    const gate = nightFactor > 0.5 && level > 0.3 && nearRiver;
+    this.op += ((gate ? 0.26 : 0) - this.op) * Math.min(1, dt * 0.6);
+    this.mesh.visible = this.op > 0.02;
+    if (!this.mesh.visible) { this.mat.opacity = 0; return; }
+    this.mat.opacity = this.op;
+    const d = this.dummy;
+    for (let i = 0; i < this.n; i++) {
+      const z = riderPos.z + (i - this.n / 2) * 7;
+      const x = riverCenterX(z);
+      d.position.set(x, WORLD.WATER_LEVEL + 0.06, z);
+      d.updateMatrix();
+      this.mesh.setMatrixAt(i, d.matrix);
+      const sh = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.3 + i * 0.7));
+      this.col.setRGB(0.35 * sh, 0.88 * sh, 0.66 * sh);
+      this.mesh.setColorAt(i, this.col);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+}
+
 class Murmuration {
   constructor(scene, count = 240) {
     this.count = count;

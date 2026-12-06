@@ -335,6 +335,7 @@ const ACHIEVEMENTS = [
   { id: 'sunpillar', name: 'The Sun Stands Up', desc: 'Watch the low sun stand up in a tall pillar of light on a clear dawn or dusk — cold air stacking the sun into a column.' },
   { id: 'moonhalo', name: 'The Silver Hoop', desc: 'On a clear night with a full moon, watch a thin silver ring form around the moon — cold air bending the moonlight.' },
   { id: 'shower', name: 'The Passing Shower', desc: 'Ride through a lone rain cloud crossing the fair-weather valley — ninety seconds of rain, then blue sky again.' },
+  { id: 'aurorawater', name: 'The River Keeps the Sky', desc: 'Ride the river at night while the aurora is out and watch the water carry the green.' },
   { id: 'mammatus', name: "The Storm's Underbelly", desc: 'Ride while pouches hang beneath the storm cloud base on the west, sagging slow as honey in the wave.' }
 ];
 

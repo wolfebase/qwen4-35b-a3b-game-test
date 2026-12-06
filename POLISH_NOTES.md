@@ -2,6 +2,18 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (aurora water pass: the river carries the sky)
+
+**Added:** aurora water. `class AuroraWater` (fx.js): when the aurora is out at night and the rider is within 30 m of the river centerline, twenty-four soft additive green patches lie on the water along the centerline, each shimmering on its own phase — the river answers the sky ribbon for ribbon. Hidden the moment the rider leaves the water or the aurora drops, so no green ever floats over dry grass. 24 instanced quads, one draw call: negligible; touch play untouched. Achievement 164, "The River Keeps the Sky"; new hook `__game.aurorawater()`.
+
+**Not a duplicate, but adjacent — and the screenshot proved it:** the first river frame also carried the "Blue Fire in the Water" toast — that is the pre-existing RiverGlow system, wake-following blue bioluminescence stirred by the rider. Different trigger (stirring vs the aurora's presence), different color, different geometry; the two coexist in one frame without reading as one system.
+
+**Mid-batch catches:** first cut drew the patches as hard-edged quads — floating glass panels on the water, the virga lesson repeating itself; a radial alphaMap canvas fixed it (soft patches, not plates). The first probe also teleported to the wrong water: it used the rider's village-side z and the camera ended up facing the wrong bank; the river centerline is analytic (`riverCenterX(z) = -10 + sin(z·0.01)·30`), so probes can now place the rider on any river bend deliberately.
+
+**Verification:** night + clear at the river ramp op to 0.23, witness toast and achievement 164 fire; screenshot judged by eye — soft green shimmer on dark water, no hard edges, no float over grass; console 0 errors.
+
+**Open (non-critical):** the patches hold the centerline with no lateral drift — if the water ever wants more life, a slow per-strip sine offset in x is the move; and the shimmer is river-only for now (lakes and the spring pool carry no aurora answer), deliberate until a second water body proves it reads there too.
+
 ## 2026-12-06 (wet ground + living spring + adaptive detail pass)
 
 **The passing shower now wets the ground** — the open item the shower pass owed. `Puddles.update` takes an `extraWet` input, and the driver feeds it `showerCell.active && dist < 90`: puddles grow under and around the cell's path while it is overhead, then dry on the usual 45 s taper once it moves on, without the global rain state ever learning about it. Verified: `puddle()` hook reads 0.34 while a forced cell was within 85 m, from a dry start under clear sky.
