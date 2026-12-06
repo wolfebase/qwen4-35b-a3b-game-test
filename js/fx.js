@@ -8105,3 +8105,161 @@ class FrogChorus {
     }
   }
 }
+
+// ---------- Dusk wagon — the valley's last traffic ----------
+// A farm wagon rides the old south road (ROAD_PATHS[0]) in the dusk window:
+// lantern on the tail stake, wheels turning, horse swinging its legs, and a
+// driver who tips his hat once if the rider greets him. One pass per dusk.
+class Wagon {
+  constructor(scene, path) {
+    this.path = densifyPath(path);
+    this.t = 0;
+    this.tip = 0;
+    this.nodded = false;
+
+    const g = new THREE.Group();
+    const wood = new THREE.MeshLambertMaterial({ color: 0x6a5138 });
+    const dark = new THREE.MeshLambertMaterial({ color: 0x4a3826 });
+    const iron = new THREE.MeshLambertMaterial({ color: 0x2a2a2e });
+
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.22, 3.4), wood);
+    bed.position.y = 0.95;
+    g.add(bed);
+    for (const side of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 3.4), dark);
+      rail.position.set(side * 0.95, 1.35, 0);
+      g.add(rail);
+      for (const z of [-1.6, 0, 1.6]) {
+        const st = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.12), dark);
+        st.position.set(side * 0.95, 1.3, z);
+        g.add(st);
+      }
+    }
+    // load: sacks and a crate, strapped under the open sky
+    const sack = new THREE.Mesh(new THREE.SphereGeometry(0.5, 7, 5), new THREE.MeshLambertMaterial({ color: 0x8a7a5a }));
+    sack.scale.set(1.2, 0.7, 1.4);
+    sack.position.set(0, 1.25, -0.7);
+    g.add(sack);
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.8), dark);
+    crate.position.set(-0.3, 1.4, 0.6);
+    crate.rotation.y = 0.4;
+    g.add(crate);
+
+    // wheels: axle baked along x so rotation.x rolls them
+    this.wheels = [];
+    const wgBig = new THREE.CylinderGeometry(0.62, 0.62, 0.14, 10);
+    wgBig.rotateZ(Math.PI / 2);
+    const wgSmall = new THREE.CylinderGeometry(0.5, 0.5, 0.14, 10);
+    wgSmall.rotateZ(Math.PI / 2);
+    for (const side of [-1, 1]) {
+      const w1 = new THREE.Mesh(wgBig, iron);
+      w1.position.set(side * 1.02, 0.62, -1.1);
+      g.add(w1);
+      this.wheels.push(w1);
+      const w2 = new THREE.Mesh(wgSmall, iron);
+      w2.position.set(side * 1.02, 0.5, 1.2);
+      g.add(w2);
+      this.wheels.push(w2);
+    }
+
+    // lantern on the tail stake: a real light so the dusk road reads
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 5), dark);
+    post.position.set(0.95, 1.9, -1.6);
+    g.add(post);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), new THREE.MeshBasicMaterial({ color: 0xffc478 }));
+    lamp.position.set(0.95, 2.3, -1.6);
+    g.add(lamp);
+    this.light = new THREE.PointLight(0xffb066, 0, 20);
+    this.light.position.set(0.95, 2.3, -1.6);
+    g.add(this.light);
+
+    // driver on the front bench: seated silhouette with a hat that tips once
+    const drv = new THREE.Group();
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.35), new THREE.MeshLambertMaterial({ color: 0x3a4a5a }));
+    torso.position.y = 0.35;
+    drv.add(torso);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshLambertMaterial({ color: 0xc8a080 }));
+    head.position.y = 0.85;
+    drv.add(head);
+    this.hat = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.1, 8), new THREE.MeshLambertMaterial({ color: 0x2a241c }));
+    this.hat.position.y = 1.0;
+    drv.add(this.hat);
+    drv.position.set(0, 1.05, 1.35);
+    g.add(drv);
+    this.driver = drv;
+
+    // the horse: body, neck, head, four legs hinged at the hip, a tail
+    const hor = new THREE.Group();
+    const coat = new THREE.MeshLambertMaterial({ color: 0x5a4632 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 1.7), coat);
+    body.position.y = 1.15;
+    hor.add(body);
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.7, 0.35), coat);
+    neck.position.set(0, 1.65, 0.95);
+    neck.rotation.x = 0.5;
+    hor.add(neck);
+    const head2 = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.3, 0.6), coat);
+    head2.position.set(0, 1.95, 1.25);
+    hor.add(head2);
+    this.legs = [];
+    for (const [lx, lz] of [[-0.28, 0.6], [0.28, 0.6], [-0.28, -0.6], [0.28, -0.6]]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 1.0, 5), coat);
+      leg.geometry = leg.geometry.clone();
+      leg.geometry.translate(0, -0.5, 0);   // pivot at the hip, swing from there
+      leg.position.set(lx, 1.0, lz);
+      hor.add(leg);
+      this.legs.push(leg);
+    }
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.1), new THREE.MeshLambertMaterial({ color: 0x2a241c }));
+    tail.position.set(0, 1.3, -0.9);
+    tail.rotation.x = 0.3;
+    hor.add(tail);
+    hor.position.set(0, 0, 3.6);
+    g.add(hor);
+    this.horse = hor;
+    for (const side of [-1, 1]) {
+      const sh = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 2.2), dark);
+      sh.position.set(side * 0.4, 0.85, 2.4);
+      g.add(sh);
+    }
+
+    this.group = g;
+    scene.add(g);
+    g.visible = false;
+  }
+
+  // day time 0..1: the wagon exists only in the dusk window and makes one pass
+  update(dt, dayTime) {
+    const on = dayTime > 0.66 && dayTime < 0.88;
+    this.group.visible = on;
+    this.light.intensity = on ? 0.9 : 0;
+    if (!on) { this.t = 0; this.nodded = false; return; }
+    this.t = Math.min(1, this.t + dt / 140);
+
+    const pts = this.path, n = pts.length - 1;
+    const i = Math.min(n - 1, Math.floor(this.t * n));
+    const f = this.t * n - i;
+    const x0 = pts[i][0], z0 = pts[i][1], x1 = pts[i + 1][0], z1 = pts[i + 1][1];
+    const wx = x0 + (x1 - x0) * f, wz = z0 + (z1 - z0) * f;
+    this.group.position.set(wx, terrainHeight(wx, wz), wz);
+    this.group.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+
+    for (const w of this.wheels) w.rotation.x -= 2.2 * dt / 0.6;
+    const ph = this.t * 220;
+    for (let k = 0; k < this.legs.length; k++) {
+      this.legs[k].rotation.x = Math.sin(ph + (k % 2 ? Math.PI : 0) + (k > 1 ? 0.6 : 0)) * 0.45;
+    }
+
+    if (this.tip > 0) {
+      this.tip = Math.max(0, this.tip - dt);
+      const k = Math.sin(Math.min(1, this.tip) * Math.PI);
+      this.hat.position.set(0.25 * k, 1.0 - 0.25 * k, 0.1 * k);
+      this.hat.rotation.z = -0.5 * k;
+    }
+  }
+
+  greet() {
+    this.tip = 1.2;
+    this.nodded = true;
+  }
+}

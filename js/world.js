@@ -821,35 +821,40 @@ function buildMeadow(scene) {
 }
 
 // ---------- Dirt road network (ribbon meshes draped on terrain) ----------
-function buildRoads(scene) {
-  // waypoints in world coords; roads are catmull-smoothed ribbons
-  const ROADS = [
-    // village -> marker -> wolfwood (the old south road)
-    [[0, 295], [20, 250], [45, 180], [60, 60], [60, -60], [30, -120], [-40, -60], [-120, 0], [-172, 52]],
-    // village -> spring hollow (east trail)
-    [[5, 300], [70, 280], [140, 240], [190, 200], [218, 182]],
-    // marker area -> cliffs base (west track)
-    [[60, -140], [10, -190], [-30, -240], [-40, -295]],
-    // village fields loop
-    [[-25, 290], [-45, 260], [-20, 235], [20, 240], [35, 270], [10, 292]]
-  ];
+// waypoints in world coords; roads are catmull-smoothed ribbons. Shared with
+// anything that travels the valley (the dusk wagon rides ROAD_PATHS[0]).
+const ROAD_PATHS = [
+  // village -> marker -> wolfwood (the old south road)
+  [[0, 295], [20, 250], [45, 180], [60, 60], [60, -60], [30, -120], [-40, -60], [-120, 0], [-172, 52]],
+  // village -> spring hollow (east trail)
+  [[5, 300], [70, 280], [140, 240], [190, 200], [218, 182]],
+  // marker area -> cliffs base (west track)
+  [[60, -140], [10, -190], [-30, -240], [-40, -295]],
+  // village fields loop
+  [[-25, 290], [-45, 260], [-20, 235], [20, 240], [35, 270], [10, 292]]
+];
 
+function densifyPath(path) {
+  const pts = [];
+  for (let i = 0; i < path.length - 1; i++) {
+    const [x0, z0] = path[i], [x1, z1] = path[i + 1];
+    const steps = Math.max(2, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 6));
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      pts.push([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t]);
+    }
+  }
+  pts.push(path[path.length - 1]);
+  return pts;
+}
+
+function buildRoads(scene) {
   const group = new THREE.Group();
   const roadMat = new THREE.MeshLambertMaterial({ color: 0x8a7452, polygonOffset: true, polygonOffsetFactor: -2 });
   const W = 3.2; // half-width
 
-  for (const path of ROADS) {
-    // densify with simple midpoint smoothing
-    const pts = [];
-    for (let i = 0; i < path.length - 1; i++) {
-      const [x0, z0] = path[i], [x1, z1] = path[i + 1];
-      const steps = Math.max(2, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 6));
-      for (let s = 0; s < steps; s++) {
-        const t = s / steps;
-        pts.push([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t]);
-      }
-    }
-    pts.push(path[path.length - 1]);
+  for (const path of ROAD_PATHS) {
+    const pts = densifyPath(path);
 
     // build ribbon geometry
     const verts = [], idx = [];
