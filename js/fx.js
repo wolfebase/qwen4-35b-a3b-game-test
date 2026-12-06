@@ -8263,3 +8263,56 @@ class Wagon {
     this.nodded = true;
   }
 }
+
+// ---------- Watch eyes at the wolfwood edge ----------
+// Two small lamps in the dark, steady a moment too long. They appear only
+// after dark, only at a distance (twelve to fifty metres), blink on their own
+// clocks, and shy away the moment the rider comes close — the valley is not
+// empty, it is watching. One sighting is enough to mark a rider.
+class WatchEyes {
+  constructor(scene, spots) {
+    this.spots = spots.map(([x, z]) => {
+      const mat = new THREE.SpriteMaterial({
+        color: 0xd8c060, transparent: true, opacity: 0,
+        depthWrite: false, blending: THREE.AdditiveBlending,
+        alphaMap: makeShadowTexture()   // a soft round glow, not an additive square
+      });
+      const a = new THREE.Sprite(mat);
+      a.position.set(-0.22, 0, 0);
+      a.scale.set(0.34, 0.34, 1);
+      const b = new THREE.Sprite(mat.clone());
+      b.position.set(0.22, 0.03, 0);
+      b.scale.set(0.34, 0.34, 1);
+      const g = new THREE.Group();
+      g.add(a);
+      g.add(b);
+      g.position.set(x, terrainHeight(x, z) + 1.1 + Math.random() * 0.6, z);
+      scene.add(g);
+      return { x, z, g, mats: [mat, b.material], on: false, wasOn: false, op: 0,
+               blinkT: 2 + Math.random() * 5, blink: 0, gone: false };
+    });
+  }
+
+  update(dt, nightFactor, riderPos) {
+    for (const e of this.spots) {
+      const d = Math.hypot(riderPos.x - e.x, riderPos.z - e.z);
+      // shy: once the rider is inside twelve metres the eyes are gone, and they
+      // only return once the rider is well away again
+      if (d < 12) e.gone = true;
+      else if (d > 30) e.gone = false;
+      const want = (nightFactor > 0.5 && d > 12 && d < 50 && !e.gone) ? 1 : 0;
+      e.op += (want * 0.85 - e.op) * Math.min(1, dt * 3);
+      e.blinkT -= dt;
+      if (e.blinkT <= 0) { e.blink = 0.12; e.blinkT = 2.5 + Math.random() * 5; }
+      if (e.blink > 0) e.blink -= dt;
+      const sy = e.blink > 0 ? 0.06 : 0.34;
+      for (const m of e.mats) m.opacity = e.op;
+      e.g.children[0].scale.y = sy;
+      e.g.children[1].scale.y = sy;
+      // turn the pair to face the rider from any approach angle
+      e.g.rotation.y = Math.atan2(riderPos.x - e.x, riderPos.z - e.z);
+      e.on = e.op > 0.2;
+      e.dist = d;
+    }
+  }
+}
