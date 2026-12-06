@@ -2,6 +2,21 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 audit (post migration / fetch / saplings / benches / snowballs)
+
+**Fixed this pass:**
+- ~~Touch snowball button collided with the fetch button on narrow screens~~ — `#t-snow` sat 8 vw beside `#t-throw` on the same row; below ~800 px wide the 64 px circles overlapped. It now sits alone on its own row (`5vw / 57vh`, the same 16 vh row spacing the map/gallery and photo/fetch rows use). Verified by rect measurement in a `?touch=1` session: no intersection with throw, photo or map.
+
+**Verified healthy this pass:**
+- Story chapter I start-to-finish on the current build: intro → 3/3 collectibles (teleport pickups, gate holds) → goto → outro → chapter II; save written with mode/chapter/phase/pos at each transition.
+- Save/load integrity: key dump (season, ach, saplings, horseName, stats, discovered, save.v1) survives reload; Continue Ride restores mode, chapter and position; the chapter recap replays and the objective pill ("Find Mara's cabin in the Wolfwood") plus its beacon appear the moment the recap ends — the pill being hidden *during* the recap is by design (`updateObjectiveHUD` runs in the intro's onEnd).
+- Performance under load: night + rain at intensity 1 + meteor shower together → p50 16.7 ms / p95 18.3 ms / max 21.7 ms over 240 frames, statistically identical to the calm clear-noon baseline (16.7 / 18.2 / 22.9). No frame over 33 ms. Zero console errors in both runs.
+- Migration geese: trigger gate (spring/autumn, first/last light, clear air) fires once per season; formation places, flaps and honks; achievement unlocks when the flock passes within 120 m; `migSet` debug setter used only for test framing.
+
+**Open (non-critical):**
+- Narrow windows (<700 px) still have the logged HUD collisions (objective/toast top overlap, hint bar/minimap bottom overlap). Keyboard-first desktop game; unchanged to avoid regressions without a real responsive pass.
+- Resume replays the chapter intro dialogue (deliberate recap, carried from the 2026-12-05 audit).
+
 ## 2026-12-05 audit (post fog bank / motes & pill fixes)
 
 **Fixed this pass:**
