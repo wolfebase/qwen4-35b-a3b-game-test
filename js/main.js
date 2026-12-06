@@ -3539,6 +3539,26 @@
             showToast("The pounce is the wolf's move — the wolf row changes you first.", 3200);
             return;
           }
+          if (act === 'skip') {
+            if (active().distanceTo(FISH_SPOT.x, FISH_SPOT.z) >= 14) {
+              showToast('No water here worth skipping — the Blue Spring is where stones fly.', 3200);
+              return;
+            }
+            window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ' }));
+            return;
+          }
+          if (act === 'cook') {
+            if (!(state.interactTarget && state.interactTarget.kind === 'camp')) {
+              showToast('The pot hangs at camp — rest by a fire first.', 3200);
+              return;
+            }
+            if (!(stats.fish > 0)) {
+              showToast('Saddlebag empty — a catch from the spring or the ford would do.', 3200);
+              return;
+            }
+            window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ' }));
+            return;
+          }
           const code = act === 'wolf' ? 'KeyV' : act === 'howl' ? 'KeyH' : 'Space';
           window.dispatchEvent(new KeyboardEvent('keydown', { code }));
           return;
@@ -5505,12 +5525,14 @@
       // phones have no keyboard — the act button is labelled E, so say tap
       if (document.body.classList.contains('touch')) {
         // "Press E" -> "Tap E" (the on-screen button is labeled E), and the
-        // secondary-key clauses: X has a touch button, Z/F/Q do not — their
-        // clauses die on touch until a touch route exists (POLISH_NOTES open)
+        // secondary-key clauses: X has a touch button; Z and Q now live on the
+        // menu sheet (skip / cook rows), so their clauses point there instead
+        // of dying; F has no row because the map already fast-travels camps
         let pt = promptEl.textContent.replace('Press E', 'Tap E');
         // drop clauses naming keys a phone does not have, separator included:
         // split on the separator so a dropped clause never eats the next one's
-        pt = pt.split(' · ').filter(seg => !/^[FZQ] — /.test(seg)).join(' · ');
+        pt = pt.split(' · ').filter(seg => !/^F — /.test(seg)).join(' · ');
+        pt = pt.replace(/Z — /g, 'sheet — ').replace(/Q — /g, 'sheet — ');
         pt = pt.replace(/ · X — /g, ' · tap X — ');
         promptEl.textContent = pt;
       }
@@ -5773,12 +5795,34 @@
     }
   }
 
+  let owlAnswerSeen = false;
   function doHowl() {
     if (wolfMode) {
       if (wolfCtl.howl()) {
         audio.howl();
         // the howl clears the air: small animals bolt, and at night foxes come to listen
         scareSmallAnimals(wolfCtl.pos, 30);
+        // an owl within earshot answers: hoot for hoot after a beat, so the
+        // wood feels occupied rather than scored
+        if (nightFactor > 0.5) {
+          let near = null, nd = 130;
+          for (const o of owls.owls) {
+            const d = Math.hypot(wolfCtl.pos.x - o.g.position.x, wolfCtl.pos.z - o.g.position.z);
+            if (d < nd) { nd = d; near = o; }
+          }
+          if (near) {
+            const speaker = near;
+            setTimeout(() => {
+              audio.hoot();
+              speaker.hootT = 9 + Math.random() * 16;
+              if (!owlAnswerSeen) {
+                owlAnswerSeen = true;
+                unlockAch('owlanswer');
+                showToast('Two hoots back out of the black dark — the wood is holding the conversation.', 4600, true);
+              }
+            }, 2400 + Math.random() * 1600);
+          }
+        }
         // the sky answers two kinds of night
         if (auroraGlow.level > 0.35 && !howlAurora) {
           howlAurora = true;
