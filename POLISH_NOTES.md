@@ -2,6 +2,18 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (alpenglow pass: the snowlines catch the last light)
+
+**Added:** alpenglow. The peak ring already got a generic dusk haze (everything lerped toward orange near the horizon), but real alpenglow is the opposite shape: a narrow window when the sun is just below the valley's horizon, snow caps only, rose not orange, glowing while the valley floor sits in shadow. Now in the per-frame peak-tint block (main.js): a sine-bell window at 0.18-0.26 and 0.74-0.82, gated on clear weather, eased in/out (`alpOp`, ~1 s time constant); the snow materials lerp toward rose (0.72/0.82 strength, rock untouched so it stays cold) and carry a faint emissive rose glow (`ag = alpOp * 0.42`, set every frame so it dies to black with the window). Witness over 0.45 fires achievement 173 "Alpenglow" + a priority toast, gated off the title screen. New hook `alpenglow()`. No new geometry, no new draw calls — four colour writes per frame.
+
+**Window placement took two probe rounds.** The first window (0.19-0.265 / 0.735-0.81) peaked where the valley sky is still bright peach, so the rose caps read as uniform pink cones against a pink sky — the phenomenon's whole drama is the *contrast* with a shadowed valley. Shifting both windows ~0.015 earlier puts the peak in deeper twilight: the dusk frame now shows rose caps floating over a dark valley under a grey sky, which is the shot the toast describes. Judged by eye at both windows (dawn 0.22 → alp 0.97, dusk 0.78 → alp 1.0) plus a noon control (alp 0, grey-blue peaks with white caps) and a rain gate (same dawn time under rain → alp decays to 0).
+
+**Probe-note:** the dawn window also crosses the morning-star and (at night-adjacent times) other witness windows, so several achievement cards queue behind the alpenglow toast in one dawn pass — expected queueing, not a clobber; each card matches its own unlock.
+
+**Verification:** `node --check` on every touched file; fresh-session probes at four states (dawn peak, noon control, dusk peak, rain gate) with screenshots judged by eye; achievement 173 unlock + card + toast observed; 0 console errors in every run.
+
+**Open (non-critical):** at the dawn peak the valley is dim but not truly dark — the game's dawn ramp brightens early, so the "valley waits in shadow" half of the phenomenon reads weaker than the dusk half; if it ever needs more drama the move is a darker dawn ramp, not a stronger glow.
+
 ## 2026-12-06 (nacreous pass: mother-of-pearl over the winter ridge, plus two fairness fixes)
 
 **Added:** nacreous clouds. `class Nacreous` (fx.js): three thin additive ribbons on the north arc above the peak ring (y 150-196 — low enough to sit just above the peak line in the follow camera; band centres project to 41-59% x / 21-26% y), a canvas-gradient pastel texture (rose → green → blue → lilac) with soft vertical edges, colour drifting slowly along the band, yawed to face the rider. Gate: clear winter twilight only (time 0.20-0.30 or 0.74-0.80); op over 0.35 witnesses achievement 172 "Mother-of-Pearl". New hook `nacreous()`. Three transparent planes — negligible frame cost on phones.

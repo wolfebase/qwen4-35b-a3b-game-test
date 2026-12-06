@@ -2709,6 +2709,9 @@
   const PEAK_DAY = new THREE.Color(0xc8d8e4), PEAK_DUSK = new THREE.Color(0xe8935a), PEAK_NIGHT = new THREE.Color(0x151d33);
   const PEAK_ROCK = new THREE.Color(0x5a6472), PEAK_SNOW = new THREE.Color(0xeef2f8);
   const _peakHaze = new THREE.Color();
+  // alpenglow: snow-only rose for the narrow windows after sunset / before sunrise
+  const ALP_ROSE = new THREE.Color(0xf5a08c);
+  let alpOp = 0, alpenglowSeen = false;
   const audio = new GameAudio();
   const frogChorus = new FrogChorus(scene, POND, ripplePool, audio, () => unlockAch('springchorus'));
   const music = new AmbientMusic(audio);
@@ -6004,6 +6007,31 @@
     peaks.farSnow.color.copy(_peakHaze).lerp(PEAK_SNOW, 0.34);
     peaks.midRock.color.copy(_peakHaze).lerp(PEAK_ROCK, 0.38);
     peaks.midSnow.color.copy(_peakHaze).lerp(PEAK_SNOW, 0.58);
+    // alpenglow: on a clear morning or evening, in the narrow window when the sun
+    // is just below the valley's horizon, the snowlines catch rose light while the
+    // valley floor sits in shadow — snow caps only, rock stays cold, faint glow of
+    // their own. The general dusk haze tints everything orange; this is the real thing.
+    {
+      const tAlp = dayNight.time;
+      let alpT = 0;
+      if (weather.type === 'none') {
+        if (tAlp > 0.18 && tAlp < 0.26) alpT = Math.sin(Math.PI * (tAlp - 0.18) / 0.08);
+        else if (tAlp > 0.74 && tAlp < 0.82) alpT = Math.sin(Math.PI * (tAlp - 0.74) / 0.08);
+      }
+      alpOp += (alpT - alpOp) * Math.min(1, dt * 0.9);
+      if (alpOp > 0.01) {
+        peaks.farSnow.color.lerp(ALP_ROSE, alpOp * 0.72);
+        peaks.midSnow.color.lerp(ALP_ROSE, alpOp * 0.82);
+      }
+      const ag = alpOp * 0.42;
+      peaks.farSnow.emissive.setRGB(ag, ag * 0.3, ag * 0.24);
+      peaks.midSnow.emissive.setRGB(ag, ag * 0.3, ag * 0.24);
+      if (!alpenglowSeen && alpOp > 0.45 && state.mode !== 'title') {
+        alpenglowSeen = true;
+        unlockAch('alpenglow');
+        showToast('Alpenglow — the last light catches the snowlines and holds them rose, while the valley waits below in shadow.', 5600, true);
+      }
+    }
     // winter blizzard: the white wind rolls through every few minutes, snowfall
     // alone stays calm — the gust flag is what turns snow into a whiteout
     if (season === 'winter') {
@@ -8011,6 +8039,6 @@ aurorawater: () => +auroraWater.op.toFixed(2), forceShower: () => { showerCell.f
     stone: () => (skipStone ? skipStone.skips : -1),
     skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), squir: () => squirrels.map(s => ({ p: s.state, v: s.g.visible })), snails: () => snails.map(s => (s.alive ? 1 : 0)), vane: () => ({ y: Math.round(vane.head.rotation.y * 100) / 100 }), swans: () => swanList.map(s => [Math.round(s.g.position.x), Math.round(s.g.position.z), +s.dip.toFixed(2)]), pecker: () => ({ b: +pecker.burst.toFixed(2), v: pecker.g.visible }), kestrel: () => ({ s: kestrel.state, v: kestrel.g.visible, y: +kestrel.g.position.y.toFixed(1) }), gulls: () => gullList.filter(g => g.g.visible).length, hedgehog: () => ({ v: hedgehog.g.visible, s: hedgehog.state, c: +hedgehog.curl.toFixed(2) }), lambs: () => lambs.map(l => ({ v: l.g.visible, x: Math.round(l.g.position.x), z: Math.round(l.g.position.z) })), fawns: () => fawns.map(f => ({ s: f.state, v: f.g.visible })), berries: () => berryBushes.map(b => (b.ripe ? 1 : 0)), rare: () => ({ nc: +nocticul.op.toFixed(2), fb: +fogbow.op.toFixed(2), sd: +sundogs.op.toFixed(2), fbpos: [Math.round(fogbow.m.position.x), Math.round(fogbow.m.position.z)], light: +lastDayLight.toFixed(2) }), ibex: () => ibexHerd.list.map(b => ({ s: b.state, x: Math.round(b.g.position.x), z: Math.round(b.g.position.z), y: +b.g.position.y.toFixed(1) })), bear: () => ({ s: bearVisit.state, x: Math.round(bear.mom.g.position.x), z: Math.round(bear.mom.g.position.z), cd: Math.round(bearVisit.cd) }), mine: () => ({ s: mine.cart.state, x: Math.round(mine.cart.g.position.x), z: Math.round(mine.cart.g.position.z), bats: +batOp.toFixed(2), adit: [Math.round(mine.ax), Math.round(mine.az)] }), th: (x, z) => +terrainHeight(x, z).toFixed(1), meadow: () => ({ pop: meadowFlowers[0].stems.visible ? meadowFlowers[0].inst.length : 0, th: meadowFlowers[1].stems.visible ? meadowFlowers[1].inst.length : 0, down: +downDrift.mat.opacity.toFixed(2) }), optics: () => ({ sp: +spectreOp.toFixed(2), lent: +lentOp.toFixed(2), roll: rollActive ? Math.round(rollT * 100) : -1 }),
       pheas: () => pheas.birds.map(b => b.state + "@" + Math.round(b.g.position.x) + "," + Math.round(b.g.position.z)), badgers: () => badgers.list.map(b => b.state + "@" + Math.round(b.g.position.x) + "," + Math.round(b.g.position.z)), moose: () => moose.list.map(b => b.state + "@" + Math.round(b.g.position.x) + "," + Math.round(b.g.position.z)), henge: () => ({ glow: +henge.glow.toFixed(2), d: +Math.hypot(active().pos.x - henge.cx, active().pos.z - henge.cz).toFixed(1) }), swifts: () => ({ op: +swiftOp.toFixed(2), n: swiftList.length, alt: Math.round(swiftList[0].m.position.y) }), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
-    cloudSea: () => +cloudSea.op.toFixed(2), nacreous: () => +nacreous.op.toFixed(2),
+    cloudSea: () => +cloudSea.op.toFixed(2), nacreous: () => +nacreous.op.toFixed(2), alpenglow: () => +alpOp.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();
