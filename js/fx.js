@@ -2332,7 +2332,8 @@ class GameAudio {
   }
 
   // wolf howl: a long two-part glide — rise, hold with vibrato, fall away
-  howl() {
+  // vol scales both voices — the cave's echoes return quieter each time
+  howl(vol = 1) {
     if (!this.enabled) return;
     const t = this.ctx.currentTime;
     const o = this.ctx.createOscillator();
@@ -2361,12 +2362,12 @@ class GameAudio {
     f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.8;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.22, t + 0.15);
-    g.gain.setValueAtTime(0.22, t + 1.4);
+    g.gain.exponentialRampToValueAtTime(0.22 * vol, t + 0.15);
+    g.gain.setValueAtTime(0.22 * vol, t + 1.4);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 2.3);
     const g2 = this.ctx.createGain();
     g2.gain.setValueAtTime(0.0001, t + 0.9);
-    g2.gain.exponentialRampToValueAtTime(0.05, t + 1.2);
+    g2.gain.exponentialRampToValueAtTime(0.05 * vol, t + 1.2);
     g2.gain.exponentialRampToValueAtTime(0.0001, t + 2.3);
     o.connect(f); o2.connect(g2); f.connect(g); g2.connect(g);
     g.connect(this.master);

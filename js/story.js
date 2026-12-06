@@ -364,7 +364,8 @@ const ACHIEVEMENTS = [
   { id: 'ford', name: "The River's Own Gate", desc: 'Ride the mill ford — the shallow closes over the hooves, pushes back, and opens again behind.' },
   { id: 'elmosfire', name: 'The Saint on the Mill', desc: 'Watch St. Elmo’s fire burn on the weathervane tip while the storm is overhead.' },
   { id: 'beltvenus', name: 'The Rose Above the Shadow', desc: 'Turn from the sun at twilight and watch the Earth’s own shadow rise, with the Belt of Venus above it.' },
-  { id: 'cavemouth', name: 'The Mouth of the Old Hill', desc: 'Stand at the dark door of the Wolfwood cave, under the tawny eyes — the cool air breathes out to meet you.' }
+  { id: 'cavemouth', name: 'The Mouth of the Old Hill', desc: 'Stand at the dark door of the Wolfwood cave, under the tawny eyes — the cool air breathes out to meet you.' },
+  { id: 'caveecho', name: 'What the Hill Answers', desc: 'Call into the dark of the Wolfwood cave and wait — three replies, a little further off each time.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

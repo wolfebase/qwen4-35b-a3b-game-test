@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: the cave answers)
+
+**Added — the Wolfwood cave talks back (achievement 193, "What the Hill Answers").** The cave from the owl's-door batch had one offer: stand near it. Now it has two. Standing within 10 m of the mouth the prompt reads "Press E to call into the dark — the hill answers" (touch: "Tap E …"), and calling — E, H, or the menu sheet's howl row — answers: the call, then three echoes at falling volume (0.6 / 0.4 / 0.25 of a full howl, via a new `vol` parameter on `GameAudio.howl`), each staggered with a pale additive ring spreading from the mouth and billboarded to the camera, so the answer is visible and not just heard. A 9 s cooldown keeps it a conversation; calling again inside it gets "The dark is still thinking about your last call." Works rider or wolf — the howl row from the touch pass routes here too (H within 30 m of the mouth diverts to the call instead of the plain howl). Hook `cave()` grew `cd` and live `rings`.
+
+**Fixed — the cooldown answer ate itself.** `showToast` suppresses non-priority toasts while a priority one is up (by design, so chapter cards and witness lines aren't drowned). The call toast is priority — so the guard toast, fired half a second later, was invisible: the player called twice and got silence both times. The guard is now priority too; player-initiated feedback must never be suppressible. Found by probing: the first guard read came back as the call toast, and the second attempt looked like a dead E key until `showToast`'s priority line explained it.
+
+**Verification:** `node --check` clean; fresh sessions (`?v=29/31`): prompt reads at 4.7 m; first call → toast + achievement + `cd` 9 decaying + 3 rings scheduled, frame judged by eye — the ring sweeps out of the mouth as a pale wave through the trees; second call inside the window → guard toast (fresh session, post-fix); H at the mouth routes to the call (guard toast proves the divert); console 0 errors. No HUD or touch-layout change; three pooled ring meshes, one small update loop.
+
 ## 2026-12-06 (batch: the wolf rides in the menu sheet)
 
 **Fixed — the logged mobile prompt gap, and the dead keys behind it.** The open item said prompts still said "Press E" on phones; the main chain in fact already swapped to "Tap E" (the on-screen `#t-act` button is labeled E). What was actually broken underneath: prompts and toasts *teaching keys a phone does not have*. The camp prompt named F (fast travel) and Q (cook a fish), the spring prompt named Z, the dog prompt named X, and the wolf toasts named V, H and SPACE — of those, only X has a touch button (`#t-throw`). A phone player reading them was being told to press keys that do not exist.
