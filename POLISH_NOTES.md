@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: the cave joins the map)
+
+**Added — the Wolfwood Cave on the world map.** One LANDMARKS entry (`x -205, z 118, r 16`) and the cave inherits everything the list provides: the discovery radius and toast, the map marker with its label, and map fast travel. Verified end to end headless: standing at the mouth fires the discovery; the map screenshot shows "The Wolfwood Cave" beside The Wolfwood; a click at the computed `w2m` pixel (493, 447) teleported the rider from the village to (-199, 124) and closed the map; console 0 errors.
+
+**Corrected — a wrong open item from the touch batch.** Batch 23 recorded "fast travel wants a map route, not another button." It wanted nothing: the map's click handler has always fast-travelled to any discovered landmark — both camps included — with tap support and a footer hint that says so ("Click a discovered landmark to fast-travel · press-and-hold to drop a pin"). The F cycle is a convenience, not the only route, and phones always had it. Struck through in that section; the remaining open items (touch routes for stone-skip Z and cooking Q) stand.
+
+**Why this batch is one entry and a correction.** The map system already provides discovery, markers and travel; the only real gap was an unregistered landmark. Where a list entry does the job, the cheap and consistent change is the right one — the loop's inventory-grep rule paid for itself twice here (once in batch 23's miss, once in this correction).
+
 ## 2026-12-06 (batch: the cave answers)
 
 **Added — the Wolfwood cave talks back (achievement 193, "What the Hill Answers").** The cave from the owl's-door batch had one offer: stand near it. Now it has two. Standing within 10 m of the mouth the prompt reads "Press E to call into the dark — the hill answers" (touch: "Tap E …"), and calling — E, H, or the menu sheet's howl row — answers: the call, then three echoes at falling volume (0.6 / 0.4 / 0.25 of a full howl, via a new `vol` parameter on `GameAudio.howl`), each staggered with a pale additive ring spreading from the mouth and billboarded to the camera, so the answer is visible and not just heard. A 9 s cooldown keeps it a conversation; calling again inside it gets "The dark is still thinking about your last call." Works rider or wolf — the howl row from the touch pass routes here too (H within 30 m of the mouth diverts to the call instead of the plain howl). Hook `cave()` grew `cd` and live `rings`.
@@ -20,7 +28,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Fixed — the sheet would have run off a landscape phone.** Seven 56 px rows are ~454 px; `.rows` had no height cap, so on an 844x390 landscape phone the top rows would sit above the screen. Capped at `calc(100vh - 56px)` with `overflow-y: auto` — measured 390x844: all seven rows visible; 844x390: scrollHeight 454 in a 333 px box, top at 56 px, scrollable.
 
-**Still open (honest):** touch routes for fast travel (F) and stone-skip (Z) and cooking (Q) do not exist yet — fast travel wants a map route, not another button; their prompt clauses are dropped on touch until then, so nothing dead is displayed.
+**Still open (honest):** touch routes for stone-skip (Z) and cooking (Q) do not exist yet; their prompt clauses are dropped on touch until then, so nothing dead is displayed. ~~fast travel wants a map route, not another button~~ (wrong, corrected 2026-12-06 in the cave-map batch: clicking a discovered landmark on the world map — camps included — fast-travels on every platform, tap included; the map footer has always said so, and the F cycle is only a convenience).
 
 **Verification:** clause-split unit cases (5/5); headless `?touch=1` at 390x844: sheet fits with seven rows and the sapling prompt reading "Tap E to plant a sapling here"; pounce row unguarded → guard toast; wolf row tap 1 → taming toast ("A great grey wolf steps out…"), tap 2 → `wolfMode` true; pounce row while wolf → Space dispatched, no guard, still wolf; landscape measurements above; console 0 errors. One probe race recorded: the first guard-toast read came back as an ambient cumulus toast that fired in the same second — re-stepped with state reads between dispatches and it holds.
 

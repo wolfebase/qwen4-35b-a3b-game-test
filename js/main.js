@@ -3372,7 +3372,10 @@
     { name: 'The Fallen Star', x: fallenStar.x, z: fallenStar.z, r: 16 },
     { name: 'The Eldest Tree', x: eldest.x, z: eldest.z, r: 24 },
     { name: 'The Crystal Hollow', x: hollow.x, z: hollow.z, r: 20 },
-    { name: 'The Starlit Glade', x: glade.x, z: glade.z, r: 16 }
+    { name: 'The Starlit Glade', x: glade.x, z: glade.z, r: 16 },
+    // the cave from the owl's-door batch: discovery, map marker and map
+    // fast travel come free with the list entry
+    { name: 'The Wolfwood Cave', x: -205, z: 118, r: 16 }
   ];
   const discovered = new Set();
   let discoveryTimer = null;
