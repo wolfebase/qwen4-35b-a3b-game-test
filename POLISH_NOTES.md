@@ -2,6 +2,18 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (mobile sky button and virga pass)
+
+**Added:** a stargaze button for phones. `KeyK` had no touch path, so stargaze was desktop-only; new `#t-sky` (`☾`) joins the right touch column (own row at `bottom: 57vh` wide, `52vh` narrow, clear of every other button at both widths), wired `tap('t-sky', 'KeyK')` and added to the touch hint legend. The day/night guard still applies: tapping in daylight shows the "too bright" toast, tapping after dark engages stargaze (verified: `stargaze()` true, `sgPitch` 0.5, `sgMix` 0.97; 13 touch buttons, zero pairwise overlaps, none offscreen at 390x844).
+
+And virga: rain that evaporates before it lands. `class Virga` (fx.js) hangs twelve wide instanced curtains (26 x 38 m) in four loose clusters on a west arc ~500-610 m out, just above the ridge line, with a vertical alpha ramp that fades in soft at the top (no hard edge where it would meet a cloud base) and dies before the ground; they ride with the rider so the west always keeps its distant rain. Fades in only while rain intensity is above 0.45, out when it drops; op over 0.25 unlocks achievement 158, "The Rain That Never Lands". New hook `__game.virga()`. In a real rain the sequence now reads: rain starts, virga streaks the west, then the shelf rolls in and the storm arrives — virga sits behind the shelf band once the front is overhead, which is the right order.
+
+**Mid-batch catches:** first cut was twenty-six thin 1.6 m planes — on a phone screen half a degree wide, invisible scratches; widened to clustered 26 m curtains after projecting instance positions to screen pixels. The hard opaque top edge read as floating scratches, so the alpha ramp now fades in at the top too. Placed at 92-106 m first (reads, but hangs in empty sky), then 52-60 m (the west ridge hides them completely — mountains sit between rider and curtains), settled at 86-98 m. Pale 0xa8bccd vanished against the noon rain sky; deepened to slate 0x8aa0b4 with the opacity ceiling at 0.62.
+
+**Verification:** `node --check` clean; headless at 390x844 `?touch=1` and 1280x800: clear weather holds virga at 0, rain ramps it 0.03 -> 0.26+ within ~8 s and the toast + achievement fire, clear weather again fades it to 0; day tap toasts "too bright" and leaves stargaze off, night tap engages; screenshots judged west-facing at noon and dusk on both viewports; console 0 errors.
+
+**Open (non-critical):** virga is deliberately subtle — on a pale noon sky it is a whisper rather than a statement; that matches the real thing and the toast carries the discovery, but if it ever reads as nothing at all on weak GPUs, the fallback is raising the opacity ceiling, not the geometry.
+
 ## 2026-12-06 (spring and storm pass)
 
 **Added:** two horizon-scale pieces. A hot spring at the flat ground east of the Windward Cliffs (20, -298): a teal pool sitting in a low mineral collar ringed with ten rocks, steam rising off it (the chimney-smoke system reused, thicker in winter), and a faint inner glow after dark; within 16 m unlocks achievement 156, "The Hill's Warm Breath". And a shelf cloud: while a storm is armed in the rain, a dark band with vertically faded top and bottom edges ramps in on the western horizon and rides ahead of the front, facing the rider wherever he goes; op over 0.3 unlocks achievement 157, "The Shelf Rolls In". New hooks `__game.hotspring()` and `__game.shelf()`.

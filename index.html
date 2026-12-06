@@ -86,6 +86,8 @@
   #t-throw { left: 13vw; bottom: 41vh; }
   /* own row: beside the fetch button it collided with it on narrow touch screens */
   #t-snow { left: 5vw; bottom: 57vh; }
+  /* stargaze gets its own row in the right column, clear at every width */
+  #t-sky { right: 5vw; bottom: 57vh; }
 
   #prompt {
     position: absolute; bottom: 200px; left: 50%; transform: translateX(-50%);
@@ -468,6 +470,7 @@
     #t-gallop { right: 26vw; bottom: 40vh; }
     #t-cam { right: 4vw; bottom: 40vh; }
     #t-snow { left: 4vw; bottom: 52vh; }
+    #t-sky { right: 4vw; bottom: 52vh; }
   }
 
   /* landscape phones: gamepad clusters hug the sides, the middle lane stays the world.
@@ -535,6 +538,7 @@
     <div class="tbtn" id="t-gallery">Y</div>
     <div class="tbtn" id="t-throw">X</div>
     <div class="tbtn" id="t-snow">O</div>
+    <div class="tbtn" id="t-sky">☾</div>
   </div>
   <div id="prompt" class="hidden"></div>
   <div id="toast"></div>

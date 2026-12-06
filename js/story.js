@@ -329,7 +329,8 @@ const ACHIEVEMENTS = [
   { id: 'sunflowers', name: 'The Golden Acre', desc: 'Ride into the wild sunflower field beside the old south road and watch the whole patch turn with the wind.' },
   { id: 'devil', name: "The Meadow's Little Storm", desc: 'Stand beside a dust devil as it wanders the south meadow on a high-summer afternoon and watch it lean into the wind.' },
   { id: 'hotspring', name: "The Hill's Warm Breath", desc: 'Find the steaming pool at the foot of the Windward Cliffs and watch its steam rise straight up.' },
-  { id: 'shelf', name: 'The Shelf Rolls In', desc: 'Ride while a shelf cloud stacks itself on the western horizon ahead of a storm.' }
+  { id: 'shelf', name: 'The Shelf Rolls In', desc: 'Ride while a shelf cloud stacks itself on the western horizon ahead of a storm.' },
+  { id: 'virga', name: 'The Rain That Never Lands', desc: 'Watch virga streak out of a distant cloud base and evaporate into dry air before it reaches the ground.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

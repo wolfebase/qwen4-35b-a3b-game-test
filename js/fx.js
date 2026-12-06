@@ -3716,6 +3716,63 @@ class ShelfCloud {
   }
 }
 
+// ---------- Virga: distant rain that evaporates before it lands ----------
+class Virga {
+  constructor(scene) {
+    this.op = 0;
+    // tall thin planes with a vertical alpha ramp: solid at the cloud base,
+    // gone mid-fall, which is the whole point of virga
+    const cv = document.createElement('canvas');
+    cv.width = 8; cv.height = 64;
+    const ctx = cv.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, 64);
+    // soft in at the top (emerging from the cloud base, no hard edge),
+    // solid through the upper fall, gone before it would land
+    grad.addColorStop(0, 'rgb(120,120,120)');
+    grad.addColorStop(0.18, 'rgb(255,255,255)');
+    grad.addColorStop(0.5, 'rgb(170,170,170)');
+    grad.addColorStop(1, 'rgb(0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 8, 64);
+    this.mat = new THREE.MeshBasicMaterial({
+      color: 0x8aa0b4, transparent: true, opacity: 0,
+      alphaMap: new THREE.CanvasTexture(cv), depthWrite: false,
+      side: THREE.DoubleSide, fog: false
+    });
+    // four clustered groups of wide curtains, not one thin line per degree —
+    // virga falls in coherent sheets off a common base, and on a phone screen
+    // a 5 m shaft at 520 m is half a degree: invisible
+    const N = this.n = 12;
+    this.m = new THREE.InstancedMesh(new THREE.PlaneGeometry(26, 38), this.mat, N);
+    this.m.frustumCulled = false;
+    const d = new THREE.Object3D();
+    const clusters = [-0.75, -0.28, 0.18, 0.68];
+    for (let i = 0; i < N; i++) {
+      const c = clusters[i % 4];
+      const a = c + (Math.random() - 0.5) * 0.22;
+      const r = 500 + Math.random() * 110;
+      const x = -Math.cos(a) * r, z = Math.sin(a) * r;   // west arc, group rides with the rider
+      // just above the west ridge line: lower and the ridge hides them,
+      // higher and they hang in empty sky with no base to fall from
+      d.position.set(x + (Math.random() - 0.5) * 30, 86 + Math.random() * 12, z + (Math.random() - 0.5) * 30);
+      d.rotation.y = Math.atan2(-x, -z);
+      d.updateMatrix();
+      this.m.setMatrixAt(i, d.matrix);
+    }
+    this.group = new THREE.Group();
+    this.group.add(this.m);
+    scene.add(this.group);
+  }
+  update(dt, rainIntensity, riderPos) {
+    const target = rainIntensity > 0.45 ? Math.min(0.62, rainIntensity * 0.68) : 0;
+    this.op += (target - this.op) * Math.min(1, dt * 0.12);
+    this.group.visible = this.op > 0.02;
+    if (!this.group.visible) { this.mat.opacity = 0; return; }
+    this.mat.opacity = this.op;
+    if (riderPos) { this.group.position.x = riderPos.x; this.group.position.z = riderPos.z; }
+  }
+}
+
 // ---------- DustDevil: a walking column of dust on high-summer afternoons ----------
 class DustDevil {
   constructor(scene, cx, cz) {
