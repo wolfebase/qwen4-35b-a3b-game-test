@@ -3442,12 +3442,17 @@
   // this the music and ambience keep sounding on a phone battery while the game
   // is not even on screen. Resume only if the player had sound on.
   document.addEventListener('visibilitychange', () => {
+    // phones kill background tabs without warning: bank the ride before the
+    // browser does it for us. save() carries its own clobber guard.
+    if (document.hidden && state.mode !== 'title') save();
     if (!audio.ctx) return;
     try {
       if (document.hidden) audio.ctx.suspend();
       else if (audio.enabled) audio.ctx.resume();
     } catch (e) { /* a context that refuses to wait just keeps waiting */ }
   });
+  // iOS Safari leans on pagehide rather than visibilitychange on close/switch
+  window.addEventListener('pagehide', () => { if (state.mode !== 'title') save(); });
   const frogChorus = new FrogChorus(scene, POND, ripplePool, audio, () => unlockAch('springchorus'));
   const music = new AmbientMusic(audio);
 

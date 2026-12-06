@@ -3,6 +3,14 @@
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
 
+## 2026-12-06 (batch: bank the ride before the browser does)
+
+**Fixed — a hidden tab lost the ride.** `visibilitychange` suspended the audio and nothing else. Free roam autosaves every five seconds, but story beats, the last position and anything since the last beat lived only in memory — and phones kill background tabs without warning, mid-ride, with no unload chance. `visibilitychange` (hidden) and `pagehide` (what iOS leans on for close/switch) now both call `save()`, which carries its own story-over-freeroam clobber guard, and both skip the title screen. Verified end to end: teleport to (140,−30), fire pagehide, reload, Continue — the rider stands at (140,−30).
+
+**Verified — the new drag-look works with a finger.** The pointer-event orbit/pitch added for the hawks was tested at 390×844 with `?touch=1`: the gallop thumb accelerates to 21.2 m/s as before, and a touch drag on the canvas pitches the camera from world-dir Y −0.23 (horizon) to +0.75 (sky) — so the shower, the hawk and the aurora are now in reach on phones too, which is half of why the pitch landed. Taps still pat and act; drags that start on the horse also pat, which is the existing pointerdown behaviour and reads as a happy accident, not a bug.
+
+**Note, recorded — headless has no fingers.** `touchscreen.tap` needs hasTouch on the browser context, which playwright-cli cannot set; touch was verified by dispatching synthetic PointerEvents straight at the real handlers — the same event stream a finger produces, pointerType included.
+
 ## 2026-12-06 (batch: the valley learns the sound of weather)
 
 **Added — rain and snow finally speak.** Enumerating the audio vocabulary found the biggest sensory gap in the game: rain was silent. The sky opens, streaks fall, rings pucker the puddles — and the only sound was the thunder that came after. Two looped noise voices join the wind now: a bandpassed patter for rain and a high airy hiss for snowfall, both at zero gain until the weather asks. The rain level follows the global weather *and* the local passing shower cell (distance-faded), so riding out of a cell drains the patter behind you; the snow hiss swells with the blizzard; and the wind leans in (+0.045 over its base) while a storm or blizzard is up. Verified headless: ctx running after the start gesture, rain gain 0.046 at intensity 0.83, snow 0.022 at its half level without a blizzard, both back to zero on clear, wind returning to base through its LFO band.
