@@ -292,7 +292,10 @@ const ACHIEVEMENTS = [
   { id: 'migration', name: 'The Long Formation', desc: 'Stand still while the geese cross the valley in V — they are going somewhere better.' },
   { id: 'willowshade', name: 'Shade of the Willow', desc: 'Stand in the willow shade at golden hour — the skiff has been waiting all year.' },
   { id: 'crosswinds', name: 'Crosswinds', desc: 'Stand beneath the patchwork balloon as it crosses the valley — someone up there is waving back.' },
-  { id: 'orchardgift', name: "The Orchard's Gift", desc: 'Shake the branches in autumn and let the apples drum down into the grass.' }
+  { id: 'orchardgift', name: "The Orchard's Gift", desc: 'Shake the branches in autumn and let the apples drum down into the grass.' },
+  { id: 'squirrelneighbor', name: "The Orchard's Neighbor", desc: 'Shake an apple tree while a squirrel lives in its crown.' },
+  { id: 'snailmail', name: 'Snail Mail', desc: 'Spot a snail crossing the wet grass in the rain.' },
+  { id: 'windreader', name: 'Wind Reader', desc: 'Stand under the Old Windmill while a storm spins its weathervane.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

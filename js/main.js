@@ -1636,6 +1636,113 @@
     return { trees, apples, canopyMat, dotMat };
   })();
   let orchardDone = false;
+  let squirrelDone = false;
+
+  // ----- squirrels live in the orchard crowns and ride the branches between them -----
+  function placeSquirrel(s, tree) {
+    s.g.position.set(tree.x + 0.5, tree.y + 4.5, tree.z + 0.4);
+    s.heading = Math.random() * Math.PI * 2;
+    s.g.rotation.y = s.heading;
+  }
+  function squirrelHop(s, tree) {
+    s.from.copy(s.g.position);
+    s.to.set(tree.x + 0.5, tree.y + 4.5, tree.z + 0.4);
+    s.dest = tree;
+    s.heading = Math.atan2(-(s.to.z - s.from.z), s.to.x - s.from.x);
+    s.state = 'hop'; s.hop = 1; s.t = 6 + Math.random() * 7;
+  }
+  const squirrels = (() => {
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0xa86038 });
+    const tailMat = new THREE.MeshLambertMaterial({ color: 0xc07848 });
+    const list = [];
+    for (let i = 0; i < 2; i++) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 7), bodyMat);
+      body.scale.set(0.9, 1.25, 0.8);
+      body.position.y = 0.16;
+      g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), bodyMat);
+      head.position.set(0.1, 0.36, 0);
+      g.add(head);
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 5), bodyMat);
+      ear.position.set(0.08, 0.46, 0.05);
+      g.add(ear);
+      const ear2 = ear.clone(); ear2.position.z = -0.05;
+      g.add(ear2);
+      const tail = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 7), tailMat);
+      tail.scale.set(0.55, 1.5, 0.55);
+      tail.position.set(-0.16, 0.26, 0);
+      tail.rotation.z = 0.45;
+      g.add(tail);
+      g.visible = false;
+      scene.add(g);
+      const s = { g, tail, tree: orchard.trees[i === 0 ? 1 : 4], state: 'perch', t: 4 + Math.random() * 6,
+        ph: Math.random() * 6, from: new THREE.Vector3(), to: new THREE.Vector3(), dest: null, hop: 0, heading: 0 };
+      placeSquirrel(s, s.tree);
+      list.push(s);
+    }
+    return list;
+  })();
+
+  // ----- snails come out with the rain and leave with the drying -----
+  const snails = (() => {
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0xc8b898 });
+    const shellMat = new THREE.MeshLambertMaterial({ color: 0x9a7a52 });
+    const ringMat = new THREE.MeshLambertMaterial({ color: 0x7a5c3a });
+    const list = [];
+    for (let i = 0; i < 5; i++) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), bodyMat);
+      body.scale.set(2.0, 0.65, 0.9);
+      body.position.y = 0.05;
+      g.add(body);
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.14, 9, 7), shellMat);
+      shell.scale.set(1, 0.95, 0.95);
+      shell.position.set(-0.05, 0.16, 0);
+      g.add(shell);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.026, 6, 14), ringMat);
+      ring.position.copy(shell.position);
+      g.add(ring);
+      const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.1, 4), bodyMat);
+      ant.position.set(0.14, 0.12, 0.03);
+      ant.rotation.z = -0.5;
+      g.add(ant);
+      const ant2 = ant.clone(); ant2.position.z = -0.03;
+      g.add(ant2);
+      g.visible = false;
+      scene.add(g);
+      list.push({ g, alive: false, fade: 0, heading: 0, t: 0 });
+    }
+    return list;
+  })();
+  let snailSeen = false;
+
+  // ----- the windmill wears a weathervane that reads every gust -----
+  const vane = (() => {
+    const wy = terrainHeight(windmill.x, windmill.z);
+    const g = new THREE.Group();
+    const metalMat = new THREE.MeshLambertMaterial({ color: 0x3a3a42 });
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 1.5, 6), metalMat);
+    pole.position.set(windmill.x, wy + 20.0, windmill.z);
+    g.add(pole);
+    const head = new THREE.Group();
+    head.position.set(windmill.x, wy + 20.8, windmill.z);
+    g.add(head);
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.05), metalMat);
+    head.add(shaft);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.26, 6), metalMat);
+    tip.rotation.z = -Math.PI / 2;
+    tip.position.x = 0.72;
+    head.add(tip);
+    const fin = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.26), metalMat);
+    fin.position.x = -0.55;
+    head.add(fin);
+    const arms = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.9), metalMat);
+    head.add(arms);
+    scene.add(g);
+    return { head, x: windmill.x, z: windmill.z, a: 0.6, t: 0 };
+  })();
+  let windDone = false;
 
   // ----- hens work the farmstead yard: peck, wander, resent nothing -----
   const HEN_YARD = { x: 126, z: 186 };
@@ -3575,6 +3682,14 @@
         a.mesh.position.copy(a.home);
         a.mesh.scale.setScalar(1);
       }
+      // the shake sends the squirrels scattering to the far crowns
+      const farTree = orchard.trees[Math.floor(Math.random() * orchard.trees.length)];
+      for (const s of squirrels) squirrelHop(s, farTree);
+      if (!squirrelDone) {
+        squirrelDone = true;
+        unlockAch('squirrelneighbor');
+        showToast('Something bushy rides the branches down — a squirrel, glaring at you from the next crown.', 4600, true);
+      }
       audio.chime();
       if (!orchardDone) {
         orchardDone = true;
@@ -5466,6 +5581,82 @@
           }
         }
       }
+      // ----- squirrels perch and flick; snails cross the wet ground; the vane reads the wind -----
+      {
+        const sNow = performance.now();
+        const bare = season === 'winter';
+        for (const s of squirrels) {
+          s.g.visible = !bare;
+          if (bare) continue;
+          s.tail.rotation.z = 0.45 + Math.sin(sNow * 0.0022 + s.ph) * 0.14;
+          if (s.state === 'hop') {
+            s.hop -= dt / 0.8;
+            const k = 1 - Math.max(0, s.hop);
+            s.g.position.lerpVectors(s.from, s.to, k);
+            s.g.position.y += Math.sin(k * Math.PI) * 1.4;
+            s.g.rotation.y = s.heading;
+            if (s.hop <= 0) { s.state = 'perch'; s.tree = s.dest; }
+          } else {
+            s.t -= dt;
+            if (s.t <= 0) {
+              const others = orchard.trees.filter(t => t !== s.tree);
+              squirrelHop(s, others[Math.floor(Math.random() * others.length)]);
+            }
+          }
+        }
+        let aliveN = 0;
+        for (const s of snails) if (s.alive) aliveN++;
+        for (const s of snails) {
+          if (s.alive) {
+            s.t -= dt;
+            if (s.t <= 0) { s.t = 2 + Math.random() * 3; s.heading += (Math.random() - 0.5) * 2.2; }
+            s.g.position.x += Math.sin(s.heading) * 0.12 * dt;
+            s.g.position.z += Math.cos(s.heading) * 0.12 * dt;
+            s.g.position.y = terrainHeight(s.g.position.x, s.g.position.z) + 0.01;
+            s.g.rotation.y = s.heading;
+            if (s.g.scale.x < 1) s.g.scale.setScalar(Math.min(1, s.g.scale.x + dt * 1.6));
+            if (weather.intensity < 0.1 ||
+                Math.hypot(s.g.position.x - rider.pos.x, s.g.position.z - rider.pos.z) > 70) {
+              s.alive = false; s.fade = 1.2;
+            }
+          } else if (s.fade > 0) {
+            s.fade -= dt;
+            s.g.scale.setScalar(Math.max(0.001, s.fade / 1.2));
+            if (s.fade <= 0) s.g.visible = false;
+          } else if (weather.type === 'rain' && weather.intensity > 0.3 && aliveN < 3 && !s.g.visible) {
+            for (let tries = 0; tries < 6; tries++) {
+              const a = Math.random() * Math.PI * 2, r = 6 + Math.random() * 18;
+              const sx = rider.pos.x + Math.cos(a) * r, sz = rider.pos.z + Math.sin(a) * r;
+              if (terrainHeight(sx, sz) <= WORLD.WATER_LEVEL + 0.3) continue;
+              s.g.position.set(sx, terrainHeight(sx, sz) + 0.01, sz);
+              s.g.scale.setScalar(0.001);
+              s.g.visible = true; s.alive = true; s.fade = 0;
+              s.heading = Math.random() * Math.PI * 2; s.t = 2 + Math.random() * 3;
+              aliveN++;
+              if (!snailSeen) {
+                snailSeen = true;
+                unlockAch('snailmail');
+                showToast('Snails on the wet grass — the rain brought the slow travellers out.', 4600, true);
+              }
+              break;
+            }
+          }
+        }
+        vane.t += dt;
+        let ta;
+        if (weather.intensity > 0.65) { vane.a += 2.6 * dt; ta = vane.a; }
+        else ta = Math.sin(vane.t * 0.05) * 1.2 + Math.sin(vane.t * 0.013 + 2) * 2.2;
+        let vd = (ta - vane.head.rotation.y) % (Math.PI * 2);
+        if (vd > Math.PI) vd -= Math.PI * 2;
+        if (vd < -Math.PI) vd += Math.PI * 2;
+        vane.head.rotation.y += vd * Math.min(1, dt * (1.2 + weather.intensity * 6));
+        if (!windDone && weather.intensity > 0.7 &&
+            Math.hypot(rider.pos.x - vane.x, rider.pos.z - vane.z) < 32) {
+          windDone = true;
+          unlockAch('windreader');
+          showToast('Under the Old Windmill in full storm, the weathervane spins like a held breath let go.', 4800, true);
+        }
+      }
       // ----- migration: a V of geese crosses once per season, at first or last light -----
       {
         const migr = (season === 'spring' || season === 'autumn') && !migActive && !migDone[season] &&
@@ -6325,7 +6516,7 @@
     buried: () => (buried ? buried.def.id : null),
     dig: () => { digT = 2.4; return true; },
     stone: () => (skipStone ? skipStone.skips : -1),
-    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), squir: () => squirrels.map(s => ({ p: s.state, v: s.g.visible })), snails: () => snails.map(s => (s.alive ? 1 : 0)), vane: () => ({ y: Math.round(vane.head.rotation.y * 100) / 100 }), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();
