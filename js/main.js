@@ -1236,8 +1236,10 @@
   let photoFilter = 0;
   function updatePhotoHint() {
     const h = document.querySelector('#photomode .hint');
-    if (h) h.textContent = 'Photo mode — drag to look · F to capture · U filter: ' + PHOTO_FILTERS[photoFilter].name
-      + ' · 1 head high / 2 grazing / 3 to the camera · P or Esc to exit · the world keeps moving';
+    if (h) h.textContent = isTouch
+      ? 'Photo mode — drag to look · ◯ shutter · ♞ pose · ❖ filter: ' + PHOTO_FILTERS[photoFilter].name + ' · ✕ to exit · the world keeps moving'
+      : 'Photo mode — drag to look · F to capture · U filter: ' + PHOTO_FILTERS[photoFilter].name
+        + ' · 1 head high / 2 grazing / 3 to the camera · P or Esc to exit · the world keeps moving';
   }
   const POSE_LABELS = {
     proud: 'Head high, chest out — the portrait pose.',
@@ -1257,6 +1259,11 @@
     if (!on) setPhotoPose(null);
     document.getElementById('photomode').classList.toggle('hidden', !on);
     document.getElementById('hud').style.opacity = on ? '0' : '1';
+    // on touch the steering bar swaps for the shutter cluster over a still scene
+    if (isTouch) {
+      document.getElementById('touch').classList.toggle('hidden', on);
+      document.getElementById('photo-touch').classList.toggle('hidden', !on);
+    }
     // photo mode frames the world — a world map left open over it ruins the shot
     if (on) { camYawOffset = 0; updatePhotoHint(); closeWorldMap(); }
     refreshStaminaVis();
@@ -2874,7 +2881,7 @@
     document.getElementById('touch').classList.remove('hidden');
     document.body.classList.add('touch');
     const ch = document.getElementById('controls-hint');
-    if (ch) ch.innerHTML = 'Thumbs: ◀ ▶ steer · ▲ ride · ✦ gallop · ▼ slow<br>E talk / interact · C camera<br>M map · P photo · Y gallery · X stone-skip · O snowball (winter) · ☾ stargaze';
+    if (ch) ch.innerHTML = 'Thumbs: ◀ ▶ steer · ▲ ride · ✦ gallop · ▼ slow<br>E talk / interact · C camera<br>M map · P photo · Y gallery · X stone-skip · O snowball (winter) · ☾ stargaze<br>In photo mode: ◯ shutter · ♞ pose · ❖ filter · ✕ exit';
     const hold = (id, codes) => {
       const el = document.getElementById(id);
       const on = e => { e.preventDefault(); codes.forEach(c => { keys[c] = true; }); el.classList.add('down'); };
@@ -2903,6 +2910,26 @@
     tap('t-snow', 'KeyO');
     tap('t-gallery', 'KeyY');
     tap('t-sky', 'KeyK');
+    // photo mode on touch: shutter, pose cycle, filter cycle, exit.
+    // Re-parented out of #hud first: photo mode fades #hud to opacity 0 to
+    // frame the world, and a parent's opacity cannot be overridden by children.
+    document.body.appendChild(document.getElementById('photo-touch'));
+    document.getElementById('pt-shoot').addEventListener('pointerdown', e => {
+      e.preventDefault();
+      pendingCapture = true;
+    });
+    let poseStep = 0;
+    document.getElementById('pt-pose').addEventListener('pointerdown', e => {
+      e.preventDefault();
+      poseStep = (poseStep + 1) % 4;
+      if (poseStep === 0) setPhotoPose(null);
+      else window.dispatchEvent(new KeyboardEvent('keydown', { code: ['Digit1', 'Digit2', 'Digit3'][poseStep - 1] }));
+    });
+    document.getElementById('pt-filter').addEventListener('pointerdown', e => {
+      e.preventDefault();
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyU' }));
+    });
+    tap('pt-exit', 'KeyP');
   }
   window.addEventListener('keydown', e => {
     keys[e.code] = true;

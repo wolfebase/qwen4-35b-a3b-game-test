@@ -65,15 +65,23 @@
 
   /* touch controls: phones and tablets get thumbs, not keyboards */
   #touch { position: absolute; inset: 0; pointer-events: none; z-index: 9; }
-  #touch .tbtn {
+  /* photo mode on touch: the steering bar is dead weight over a still scene,
+     so it swaps for a shutter cluster — thumb-reach shutter, pose/filter/exit
+     in a right-hand column. Same .tbtn look, same z, same dim-with-dialog. */
+  #photo-touch { position: absolute; inset: 0; pointer-events: none; z-index: 9; }
+  #touch .tbtn, #photo-touch .tbtn {
     position: absolute; width: 64px; height: 64px; border-radius: 50%;
     background: rgba(240, 232, 216, 0.14); border: 1px solid rgba(240, 232, 216, 0.35);
     color: #f0e8d8; font-size: 22px; line-height: 62px; text-align: center;
     pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none;
     opacity: 0.75;
   }
-  #touch .tbtn.down { background: rgba(232, 176, 74, 0.4); opacity: 0.95; }
+  #touch .tbtn.down, #photo-touch .tbtn.down { background: rgba(232, 176, 74, 0.4); opacity: 0.95; }
   #touch .tbtn.wide { width: 84px; border-radius: 32px; }
+  #pt-shoot { left: 50%; margin-left: -38px; bottom: 4vh; width: 76px; height: 76px; line-height: 74px; font-size: 26px; opacity: 0.92; border-width: 2px; }
+  #pt-pose { right: 5vw; bottom: 16vh; }
+  #pt-filter { right: 5vw; bottom: 30vh; }
+  #pt-exit { right: 5vw; bottom: 44vh; }
   #t-left { left: 5vw; bottom: 9vh; }
   #t-right { left: 21vw; bottom: 9vh; }
   #t-ride { right: 5vw; bottom: 9vh; }
@@ -111,7 +119,7 @@
   /* the dialogue box lands over the thumb clusters on narrow screens — fade the
      controls (and the key hint on desktop) while a dialogue is up; the box itself
      stays tappable, which is the mobile advance gesture */
-  body.dlg-open #touch { opacity: 0.12; pointer-events: none; }
+  body.dlg-open #touch, body.dlg-open #photo-touch { opacity: 0.12; pointer-events: none; }
   body.dlg-open #controls-hint { opacity: 0.15; }
   #dialogue .chapter-title {
     font-size: 15px; letter-spacing: 3px; text-transform: uppercase; color: #e8b04a; margin-bottom: 12px;
@@ -497,8 +505,9 @@
     #prompt { top: auto; bottom: 92px; left: 50%; right: auto; transform: translateX(-50%); max-width: 40vw; text-align: center; font-size: 12px; padding: 5px 12px; }
     #speedo { bottom: 10px; left: 50%; right: auto; transform: translateX(-50%); text-align: center; }
     /* thumb clusters: steering left, throttle right, utilities in two rows above */
-    #touch .tbtn { width: 52px; height: 52px; font-size: 18px; line-height: 50px; }
+    #touch .tbtn, #photo-touch .tbtn { width: 52px; height: 52px; font-size: 18px; line-height: 50px; }
     #touch .tbtn.wide { width: 72px; }
+    #pt-shoot { width: 64px; height: 64px; margin-left: -32px; line-height: 62px; font-size: 22px; }
     #t-left { left: 10px; bottom: 10px; }
     #t-right { left: 70px; bottom: 10px; }
     #t-map { left: 10px; bottom: 70px; }
@@ -570,6 +579,12 @@
     <div class="tbtn" id="t-throw">X</div>
     <div class="tbtn" id="t-snow">O</div>
     <div class="tbtn" id="t-sky">☾</div>
+  </div>
+  <div id="photo-touch" class="hidden">
+    <div class="tbtn" id="pt-shoot">◯</div>
+    <div class="tbtn" id="pt-pose">♞</div>
+    <div class="tbtn" id="pt-filter">❖</div>
+    <div class="tbtn" id="pt-exit">✕</div>
   </div>
   <div id="prompt" class="hidden"></div>
   <div id="toast"></div>
