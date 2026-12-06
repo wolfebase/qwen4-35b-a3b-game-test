@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: regression scan after a day of code changes + the feeding truce)
+
+**Scanned:** today's four changes (rain-streak sprite, duck startle, dialogue lift, dedup) got a headless scan pass. Touch portrait 390x844 `?touch=1`: thirteen thumb buttons, zero pairwise overlaps, zero offscreen, every one ≥44 px; the 48 px ☰ chip opens the menu sheet, a 90 px drag closes it, a backdrop tap closes it. Desktop story run: chapter dialogue clicks through to the end, W moves the rider 47 m, K engages stargaze (the trail ghosts sit behind the bright stars), Escape releases it. Console 0 errors at both viewports.
+
+**Fixed — feeding, then standing still, ended in a scatter (found by reasoning about yesterday's startle).** The family bolted the moment the crumbs ran out even when the rider was still standing there — punishing exactly the right behaviour. Feeding now grants an 8 s truce (`fedT`): startle is suppressed until it expires, so a rider who fed has time to move on before the hurry resumes. Proven with a pinned rider: crumbs confirmed, rider 2.2 m off the mother, startleMix holds 0 through crumbs+4 s (the old code fired there), then reaches 0.89 at +12 s and pushes the family out past the 8 m boundary.
+
+**Fixed — the dialogue lift regressed landscape phones.** Yesterday's ≥700 px lift (the desktop overlap fix) pushed a full dialogue box into the compass and minimap corners on a ~390 px tall landscape phone. Height-gated: the lift now applies at (min-width: 700 px) and (min-height: 560 px); landscape keeps the old margin (box rows 207-363 at 844x390, corners clear) and desktop keeps the lift (36 px of clearance over the hint at both 720 and 800 viewport heights).
+
+**Verification:** `node --check` clean; the scan numbers above; the grace timeline measured with a confirmed feed (the first attempt mis-probed — E pressed before the prompt existed, so no crumbs and no truce to test; re-run with the fed value checked); stargaze frame judged by eye; console 0 errors.
+
 ## 2026-12-06 (batch: the duck family notices you)
 
 **Added — duck scatter (achievement 188, "The River's Hurry").** The duck family was the one animal in the valley that ignored the rider: badgers flee, flocks startle, wisps dodge — and mother and her three ducklings looped their meander through everything. Now a rider inside 8 m of the mother sends the family into a hurry: the course speeds 1.4x and a lateral push carries them off the bow, with the ducklings inheriting all of it through the wake they ride (the pushed line goes into the same history the ducklings read). Two guards keep it honest: the push is clamped to a ±10 m water corridor so a scare can never beach the family on the bank, and feeding outranks fright — with crumbs out the family stays, because the toast already promised it. The startle eases in and out over about half a second, so it is a paddle and not a cut; the first scatter per profile unlocks achievement 188 with its toast. Hook `duckst()`.

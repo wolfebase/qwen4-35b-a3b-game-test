@@ -174,8 +174,9 @@
   body.dlg-open #touch, body.dlg-open #photo-touch { opacity: 0.12; pointer-events: none; }
   body.dlg-open #controls-hint { opacity: 0.15; }
   /* wide screens: lift the box clear of the bottom-left controls hint (the logged
-     overlap) instead of leaning on the dim to forgive it */
-  @media (min-width: 700px) { #dialogue .box { margin-bottom: 148px; } }
+     overlap) instead of leaning on the dim to forgive it. Height-gated: a landscape
+     phone (~390 px tall) would push a full box into the compass and minimap corners */
+  @media (min-width: 700px) and (min-height: 560px) { #dialogue .box { margin-bottom: 148px; } }
   #dialogue .chapter-title {
     font-size: 15px; letter-spacing: 3px; text-transform: uppercase; color: #e8b04a; margin-bottom: 12px;
   }

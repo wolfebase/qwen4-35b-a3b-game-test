@@ -7645,6 +7645,8 @@ class DuckFamily {
     this.startle = 0;            // seconds of hurry left once a rider cuts inside 8 m
     this.startleMix = 0;         // eased 0..1, so the scatter is a paddle, not a jump cut
     this.startledEvent = false;  // set once per scatter so main.js can witness it
+    this.fedT = 0;               // grace after crumbs: feeding, then standing still,
+                                 // must not end in the family bolting (8 s of truce)
 
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 20),
       new THREE.MeshBasicMaterial({ color: 0xcfe8f0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
@@ -7683,10 +7685,12 @@ class DuckFamily {
     // the family notices you: a rider inside 8 m sends mother into a hurry along
     // the meander and off the bow; the ducklings inherit it through the wake.
     // Feeding outranks fright — crumbs win, and the toast already said so.
+    if (feed && feed.t > 0) this.fedT = 8;
+    this.fedT = Math.max(0, this.fedT - dt);
     if (near) {
       const m0 = this.members[0].g.position;
       const nd = Math.hypot(near.x - m0.x, near.z - m0.z);
-      if (this.feedMix < 0.25 && nd < 8 && this.startle === 0) {
+      if (this.feedMix < 0.25 && this.fedT <= 0 && nd < 8 && this.startle === 0) {
         this.startle = 5;
         this.startledEvent = true;
       }
