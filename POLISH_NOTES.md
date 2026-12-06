@@ -2,6 +2,22 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 audit (post hens/moths/ringlets + squirrels/snails/vane)
+
+**Fixed this pass:**
+- ~~Snails crawled in winter rain~~ — the spawn gate checked rain type and intensity only, so the slow travellers came out on frozen ground in winter. Gated out winter; verified no snails in winter rain and three alive in summer rain (cap holds).
+
+**Verified healthy this pass:**
+- Story chapter I start-to-finish headless: intro → 3/3 lanterns (teleport pickups, collect gate holds) → goto → outro → chapter II opens; `save.v1` written with mode/chapter/phase/pos at the transition.
+- Save/load: all seven `longRideHome.*` keys survive a reload; Continue Ride restores chapter 1 and the saved position; the intro replay during the recap is the known deliberate mapping.
+- Performance under load: midnight + rain at intensity 1 + aurora 0.99 + an active meteor shower together → p50 16.7 / p95 18.3 / max 18.9 ms over 240 frames, zero frames over 33 ms — identical to the calm-noon baseline.
+- Achievements panel renders all 123 rows including the three new ones (The Orchard's Neighbor, Snail Mail, Wind Reader); the button count tracks the unlocked set.
+- Panel and key sweep (J/M/T/Y/P) open and close without exception; console clean across the whole session (story run, reload, resume, load perf run).
+
+**Open (non-critical, carried):**
+- Narrow windows (<700 px) still have the logged HUD collisions (objective/toast top overlap, hint bar/minimap bottom overlap).
+- Resume replays the chapter intro dialogue (deliberate recap).
+
 ## 2026-12-06 audit (post migration / fetch / saplings / benches / snowballs)
 
 **Fixed this pass:**

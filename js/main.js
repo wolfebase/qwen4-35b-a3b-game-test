@@ -5623,7 +5623,7 @@
             s.fade -= dt;
             s.g.scale.setScalar(Math.max(0.001, s.fade / 1.2));
             if (s.fade <= 0) s.g.visible = false;
-          } else if (weather.type === 'rain' && weather.intensity > 0.3 && aliveN < 3 && !s.g.visible) {
+          } else if (weather.type === 'rain' && weather.intensity > 0.3 && season !== 'winter' && aliveN < 3 && !s.g.visible) {
             for (let tries = 0; tries < 6; tries++) {
               const a = Math.random() * Math.PI * 2, r = 6 + Math.random() * 18;
               const sx = rider.pos.x + Math.cos(a) * r, sz = rider.pos.z + Math.sin(a) * r;
