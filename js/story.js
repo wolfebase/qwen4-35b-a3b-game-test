@@ -361,7 +361,8 @@ const ACHIEVEMENTS = [
   { id: 'firstsnow', name: "The Year's First Snow", desc: 'Watch the season’s first snow settle over the valley — once per ride, it still counts.' },
   { id: 'duckbread', name: 'Bread for the Line', desc: 'Scatter crumbs at the duck family and let the four of them settle around them.' },
   { id: 'duckscatter', name: "The River's Hurry", desc: 'Cut inside eight metres and watch the family bolt: mother first, ducklings in her wake.' },
-  { id: 'ford', name: "The River's Own Gate", desc: 'Ride the mill ford — the shallow closes over the hooves, pushes back, and opens again behind.' }
+  { id: 'ford', name: "The River's Own Gate", desc: 'Ride the mill ford — the shallow closes over the hooves, pushes back, and opens again behind.' },
+  { id: 'elmosfire', name: 'The Saint on the Mill', desc: 'Watch St. Elmo’s fire burn on the weathervane tip while the storm is overhead.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
