@@ -2,6 +2,15 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (badger sett pass)
+
+**Added:**
+- A badger family at the clearing on the Wolfwood edge (−120, 100): dirt mound, dark mouth and a ring of spoil heaps; a mother and two cubs come out at dawn and dusk (same light window as the foxes), the mother digs in cycles while the cubs hop about, and anything riding within 5.5 m startles the whole family into the sett (30–55 s before they peek out again). Witness toast plus the achievement "The Sett's Tenants" — 148 now.
+
+**Open (non-critical, carried):**
+- The sett mouth is a flat dark disc; from ground level on the mound's flank it reads as a decal rather than a hole. A recessed arch (half-cylinder + dark cap) would be the real fix.
+- The cubs wander ~3 m east of the mouth, so a rider arriving from the south-east startles them before reaching viewing distance — the witness wants you holding ~8 m or more. Deliberate (shy cubs), but a first-time rider may ride past without seeing the family.
+
 ## 2026-12-06 (mobile HUD pass)
 
 **Fixed this pass:**

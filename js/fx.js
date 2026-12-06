@@ -2909,6 +2909,146 @@ class Pheasants {
   }
 }
 
+// ---------- Badgers: a sett family that works the dirt at first and last light ----------
+class Badgers {
+  constructor(scene, sx, sz) {
+    this.onWitness = null;
+    this.list = [];
+    this.cd = 5;
+    this.active = 0;
+    const gy = terrainHeight(sx, sz);
+    const dirtMat = new THREE.MeshLambertMaterial({ color: 0x8a7452 });
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(3.2, 10, 8), dirtMat);
+    mound.scale.set(1.5, 0.55, 1.3);
+    mound.position.set(sx, gy - 0.5, sz);
+    scene.add(mound);
+    // the mouth: a dark arch facing the open ground (south-southeast)
+    const face = 0.35;
+    const mx = sx + Math.sin(face) * 4.2, mz = sz + Math.cos(face) * 4.2;
+    const mouth = new THREE.Mesh(new THREE.CircleGeometry(0.85, 12), new THREE.MeshBasicMaterial({ color: 0x0b0a08 }));
+    mouth.position.set(mx, gy + 0.4, mz);
+    mouth.rotation.y = face;
+    scene.add(mouth);
+    // spoil heaps: fresh dark dirt flung around the mound, each sitting on its own ground height
+    const spoilMat = new THREE.MeshLambertMaterial({ color: 0x4a3d2c });
+    for (let i = 0; i < 12; i++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.3 + Math.random() * 0.3, 6, 5), spoilMat);
+      s.scale.y = 0.4;
+      const a = (i / 12) * Math.PI * 2 + Math.random() * 0.4;
+      const r = 3.6 + Math.random() * 2.4;
+      s.position.set(sx + Math.sin(a) * r, terrainHeight(sx + Math.sin(a) * r, sz + Math.cos(a) * r) + 0.12, sz + Math.cos(a) * r);
+      scene.add(s);
+    }
+    this.mouth = { x: mx, z: mz, y: gy };
+    // mother + two cubs
+    const furMat = new THREE.MeshLambertMaterial({ color: 0x8a8894 });
+    const whiteMat = new THREE.MeshLambertMaterial({ color: 0xe8e4da });
+    const blackMat = new THREE.MeshLambertMaterial({ color: 0x1a1a1c });
+    for (let i = 0; i < 3; i++) {
+      const s = i === 0 ? 0.8 : 0.45;
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), furMat);
+      body.scale.set(0.8, 0.72, 1.25);
+      body.position.y = 0.42;
+      g.add(body);
+      const headPivot = new THREE.Group();
+      headPivot.position.set(0, 0.5, 0.62);
+      g.add(headPivot);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), whiteMat);
+      head.scale.set(0.85, 0.8, 1.15);
+      headPivot.add(head);
+      for (const side of [-1, 1]) {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.1, 0.5), blackMat);
+        stripe.position.set(side * 0.13, 0.16, -0.02);
+        headPivot.add(stripe);
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), blackMat);
+        ear.position.set(side * 0.16, 0.2, -0.1);
+        headPivot.add(ear);
+      }
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), blackMat);
+      nose.position.set(0, 0.02, 0.3);
+      headPivot.add(nose);
+      const legs = [];
+      for (const fx2 of [-1, 1]) for (const fz of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.28, 5), blackMat);
+        leg.position.set(fx2 * 0.26, 0.14, fz * 0.34);
+        g.add(leg);
+        legs.push(leg);
+      }
+      g.scale.set(s, s, s);
+      g.visible = false;
+      scene.add(g);
+      this.list.push({
+        g, headPivot, legs, kid: i > 0, ph: Math.random() * 6.28,
+        state: 'in', t: 0, yaw: 0,
+        hx: mx + 1.5 + i * 1.1, hz: mz + (i - 1) * 1.6,
+        from: new THREE.Vector3(), to: new THREE.Vector3()
+      });
+    }
+  }
+  update(dt, t, active, riderPos) {
+    this.active = active;
+    let allOut = 0;
+    for (const b of this.list) {
+      b.t += dt;
+      const mouth = this.mouth;
+      if (b.state === 'in') {
+        if (active > 0.3) { b.cdT = (b.cdT || 0) - dt; }
+        if (active > 0.3 && (b.cdT || 0) <= 0 && b.t > 0) {
+          b.state = 'out'; b.t = 0; b.g.visible = true;
+          b.g.position.set(mouth.x, mouth.y, mouth.z);
+        }
+      } else if (b.state === 'out') {
+        if (active < 0.1) {   // the light goes: everyone heads home
+          b.state = 'dash'; b.t = 0;
+          b.from.copy(b.g.position);
+          b.to.set(mouth.x, 0, mouth.z);
+        } else {
+          // waddle a slow loop around their patch of sett
+          const r = 2.2 + (b.kid ? 0.8 : 0);
+          const a = t * (b.kid ? 0.5 : 0.3) + b.ph;
+          const wx = b.hx + Math.cos(a) * r, wz = b.hz + Math.sin(a) * r * 0.8;
+          b.g.position.x += (wx - b.g.position.x) * Math.min(1, dt * 1.4);
+          b.g.position.z += (wz - b.g.position.z) * Math.min(1, dt * 1.4);
+          b.g.position.y = terrainHeight(b.g.position.x, b.g.position.z) + (b.kid ? Math.max(0, Math.sin(t * 3 + b.ph)) * 0.12 : 0);
+          const dx = wx - b.g.position.x, dz = wz - b.g.position.z;
+          if (dx * dx + dz * dz > 0.0004) b.yaw = Math.atan2(dx, dz);
+          b.g.rotation.y = b.yaw;
+          const step = Math.sin(t * 5 + b.ph);
+          b.legs[0].rotation.x = step * 0.4; b.legs[3].rotation.x = step * 0.4;
+          b.legs[1].rotation.x = -step * 0.4; b.legs[2].rotation.x = -step * 0.4;
+          // mother digs in cycles; cubs just roll about
+          const dig = b.kid ? 0 : Math.max(0, Math.sin(t * 0.35 + b.ph)) - 0.75;
+          b.headPivot.rotation.x = dig > 0 ? 0.85 : Math.max(0, Math.sin(t * 1.1 + b.ph)) * 0.15;
+          if (dig > 0) {
+            b.g.rotation.z = Math.sin(t * 9 + b.ph) * 0.06;
+            b.legs[2].rotation.x = -0.6 - Math.sin(t * 12) * 0.3;
+            b.legs[3].rotation.x = -0.6 - Math.cos(t * 12) * 0.3;
+          } else b.g.rotation.z = 0;
+          const d = Math.hypot(riderPos.x - b.g.position.x, riderPos.z - b.g.position.z);
+          if (d < 5.5) {
+            b.state = 'dash'; b.t = 0;
+            b.from.copy(b.g.position);
+            b.to.set(mouth.x, 0, mouth.z);
+          }
+        }
+      } else if (b.state === 'dash') {
+        const k = Math.min(1, b.t / 1.1);
+        b.g.position.x = b.from.x + (b.to.x - b.from.x) * k;
+        b.g.position.z = b.from.z + (b.to.z - b.from.z) * k;
+        b.g.position.y = terrainHeight(b.g.position.x, b.g.position.z) - k * 1.2;   // sink into the sett
+        b.g.rotation.y = Math.atan2(b.to.x - b.from.x, b.to.z - b.from.z);
+        if (k >= 1) { b.state = 'in'; b.t = 0; b.g.visible = false; b.cdT = 30 + Math.random() * 25; }
+      }
+      if (b.state === 'out') allOut++;
+    }
+    if (this.onWitness && allOut === this.list.length) {
+      const d = Math.hypot(riderPos.x - this.mouth.x, riderPos.z - this.mouth.z);
+      if (d < 34) this.onWitness(d);
+    }
+  }
+}
+
 // ---------- Foxes: shy wild foxes that appear at dawn and dusk ----------
 class Foxes {
   constructor(scene, spawns) {

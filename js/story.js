@@ -319,7 +319,8 @@ const ACHIEVEMENTS = [
   { id: 'brocken', name: 'The Giant in the Fog', desc: 'See your own shadow’s halo on the fog from the Windward Cliffs.' },
   { id: 'lenticular', name: 'The Sky’s Still Water', desc: 'Watch lenticular clouds stack over the peaks in a hard wind.' },
   { id: 'gloryroll', name: 'The Valley’s Morning Roll', desc: 'See the morning glory cloud roll the valley at dawn.' },
-  { id: 'pheasant', name: 'Roadside Burst', desc: 'Startle a pheasant off the marsh ridge — they always go the way you are not.' }
+  { id: 'pheasant', name: 'Roadside Burst', desc: 'Startle a pheasant off the marsh ridge — they always go the way you are not.' },
+  { id: 'badger', name: 'The Sett’s Tenants', desc: 'Watch a badger family work the sett at first or last light.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
