@@ -2,6 +2,18 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: winter answers the hooves; a calm ride for tired eyes)
+
+**Added — a gallop in deep winter throws white spray.** The hoof-kick system was dry-season only: under snow the gate (`seasonSnowMix < 0.3`) correctly kept tan dust off the white ground, but then nothing answered the hooves at all. Now the same burst becomes a pale `SNOW_SPRAY` puff with ice-spray physics (faster, shorter-lived, falls back) once the pack is in. Verified at 94 km/h across the east meadow: spray reads behind the hooves in a screenshot, the tan trail is untouched in the dry season (the gate only changed shape, not meaning).
+
+**Added — "Calm ride" in settings.** The gallop camera sway is a sense-of-speed cue, not a necessity; a new row beside Calm skies pins it off for motion-sensitive eyes and phones. Persisted like every other pin. Verified live both ways: at 26 m/s with sway on the shake amplitude reads 0.045 on a probe hook; flipping the row to On drops it to 0 while the speed holds, and the setting survives a reload through localStorage.
+
+**Trap, recorded — the giant hook literal ate a new key silently.** The new `calm` probe hook was shadowed by a pre-existing `calm: () => storm.calm` further down the same `window.__game` object: an object literal keeps the last duplicate key with no warning, so the probe read a boolean's `.ride` as undefined while the settings handler ran perfectly. Renamed to `calmset`. New hook names get a uniqueness grep before they get trusted.
+
+**Note, recorded — a blocked rider looks like a broken gate.** The first shake/spray probe galloped from the spawn and read 5.2 m/s forever: the rider was pinned against a village obstacle, so the speed-gated burst never fired and the sway never engaged. Probe `speed` (and `state.mode`, per the earlier trap) before concluding a gate is wrong.
+
+## 2026-12-06 (batch: the sky wears its whole crown)
+
 ## 2026-12-06 (batch: the sky wears its whole crown)
 
 **Added — the parhelic circle and its tangent arcs.** On the same cold, clear, low-sun air that raises the sun's two siblings, a white horizontal band now runs the width of the sky through the sun, and a small arc curls tangent over each dog. Three extra meshes inside the existing sundogs group (a 240 m additive band, two ring-segment arcs seated so their crowns touch the dogs' tops), easing on its own clock on the sundogs' gate — the same crystals and the same sun make the circle physically, so it shares their trigger. Achievement 203, "The Sky's Full Crown", fires with its own verse; the HUD total reads 203. Verified headless at the morning light (band 0.28 dayLight): `parh()` eases 0.4 → 0.61, the band reads across the sky in a screenshot facing the sun, the arcs show faintly over the dogs, and depth is right — the band hides behind a nearer house and only runs over the far mountains.
