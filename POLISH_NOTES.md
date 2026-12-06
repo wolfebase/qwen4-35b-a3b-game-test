@@ -2,6 +2,18 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (wind + photo pass: gust fronts and a thirds grid)
+
+**Added:** gust fronts across the meadow. Flower sway was a per-flower sine at one global wind strength, so every bloom nodded in phase — wind you could hear but not see as *weather*. Sway now reads a traveling gust, `gustAt(x, z, t)` (a slow sine sweeping ~1/14 Hz across the field), so pressure waves visibly roll through the grass: some patches lean while others stand calm, and riding into a gust stiffens the bloom ahead of you. It multiplies into the existing sway math (`0.4 + swayW * g`), so calm evenings stay gentle and storms still whip. Hook `gust()` samples it at the rider for probes.
+
+**Added:** a rule-of-thirds grid for photo mode — desktop `I`, phones a new `▦` button (`#pt-grid`, left edge above the shutter cluster) that forwards the same key. One absolutely-positioned div drawing four hairlines from layered linear-gradients: zero geometry, zero draw calls, and it fades with the rest of photo mode's furniture. Shutter capture now also ticks the phone haptic (12 ms), matching the achievement and constellation ticks — a photo taken one-handed on a phone previously had no confirmation at all.
+
+**Two traps, both caught by screenshots:** (1) the grid div was authored inside `#hud`'s markup, and photo mode fades `#hud` to opacity 0 — the grid existed in the DOM, computed "visible", and rendered nothing; it is re-parented to `document.body` at init, the same treatment `#photo-touch` already gets. (2) Full-viewport thirds lines ran straight across the 9 vh letterbox bars, reading as a rendering bug; the div is now inset `top/bottom: 9vh` so the grid sits exactly on the frame a photographer sees.
+
+**Fixed — the hint never said so:** the touch hint got "· ▦ thirds" but the desktop string never mentioned the key; the desktop screenshot showed a grid with no documented way to toggle it. The desktop hint now reads "· I thirds" beside the capture/filter/pose keys. (Found by reading my own screenshot, again.)
+
+**Verification:** `node --check` on every file; probe: gust samples swing 0.27-0.78 across positions (a real wave, not a constant), grid off → on → off with the hidden class tracking, exiting photo mode resets it; touch 390x844: `▦` rect overlaps shutter/pose/filter/exit all false, grid on in both frames; desktop and touch screenshots judged by eye — hairlines on the letterbox frame, clear of the thumb cluster.
+
 ## 2026-12-06 (discovery-banner pass: the phone layout bug caught in a screenshot)
 
 **Fixed — a real portrait collision, found by reading my own screenshot:** the menu-sheet probe frame showed the discovery banner ("DISCOVERED / The Old Farmstead") landing straight on the portrait prompt stack — `#discovery` sits at `top: 30%`, which on a 844 px phone is y≈253, inside the prompt box (219-265) and grazing the stamina bar (292). On desktop 30% is open sky, so this only ever bit phones. The banner now sits at 52% — the band between stamina and the upper touch rows — with a smaller 24 px name and a soft dark plate (`rgba(10,12,16,0.55)`, 12 px radius, 8/16 padding) so the gold text never fuses with the faint touch-button circles behind it; without the plate the ✕ button's glyph read as part of the name ("XThe Old"). Landscape phones keep the 30% centre lane (the portrait rule is scoped to the `max-width: 700px` block, so desktop is untouched).
