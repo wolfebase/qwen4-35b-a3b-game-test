@@ -1007,6 +1007,8 @@
   const swifts = buildSwifts(scene);
   const swiftGroup = swifts.group, swiftMat = swifts.mat, swiftList = swifts.list;
   let ibexSeen = false, swiftSeen = false, swiftOp = 0;
+  const bear = buildBear(scene);
+  const bearVisit = { state: 'away', t: 0, cd: 25, bush: -1, seen: false, spawn: null };
 
   // stable UI
   const coatListEl = document.getElementById('coat-list');
@@ -6381,6 +6383,95 @@
           showToast('Swifts stitch the cliff face at last light — all angles and no hesitation.', 5000, true);
         }
       }
+      // ----- the bramble's other guest: a bear and her cubs in autumn -----
+      {
+        const bv = bearVisit;
+        bv.cd -= dt;
+        const mom = bear.mom, cubs = bear.cubs;
+        const walkTo = (obj, tx, tz, sp, ph) => {
+          const dx = tx - obj.g.position.x, dz = tz - obj.g.position.z;
+          const d = Math.hypot(dx, dz);
+          if (d > 0.2) {
+            const dir = Math.atan2(dx, dz);
+            const st = Math.min(sp, 0.6 + d * 1.2);
+            obj.g.position.x += Math.sin(dir) * st * dt;
+            obj.g.position.z += Math.cos(dir) * st * dt;
+            let dy = dir - obj.g.rotation.y;
+            while (dy > Math.PI) dy -= Math.PI * 2;
+            while (dy < -Math.PI) dy += Math.PI * 2;
+            obj.g.rotation.y += dy * Math.min(1, dt * 4);
+            const sw = Math.sin(performance.now() * 0.006 + ph + (ph > 0 ? Math.PI : 0));
+            for (let i = 0; i < 4; i++) obj.legs[i].rotation.x = sw * 0.4 * Math.min(1, st / 2);
+          }
+          obj.g.position.y += (terrainHeight(obj.g.position.x, obj.g.position.z) - obj.g.position.y) * Math.min(1, dt * 8);
+        };
+        if (bv.state === 'away') {
+          let bi = -1;
+          for (let i = 0; i < berryBushes.length; i++) if (berryBushes[i].ripe) { bi = i; break; }
+          if (season === 'autumn' && bv.cd <= 0 && !wolfMode && bi >= 0 &&
+              Math.hypot(rider.pos.x - berryBushes[bi].x, rider.pos.z - berryBushes[bi].z) < 110) {
+            const b = berryBushes[bi];
+            const a = Math.random() * Math.PI * 2;
+            bv.spawn = { x: b.x + Math.cos(a) * 35, z: b.z + Math.sin(a) * 35 };
+            bv.bush = bi; bv.state = 'approach'; bv.t = 0;
+            const sy = terrainHeight(bv.spawn.x, bv.spawn.z);
+            mom.g.position.set(bv.spawn.x, sy, bv.spawn.z);
+            for (let i = 0; i < 2; i++) cubs[i].g.position.set(bv.spawn.x + (i ? 2 : -2), sy, bv.spawn.z - 1.5);
+            mom.g.visible = true;
+            for (const c of cubs) c.g.visible = true;
+          } else if (bv.cd <= 0) bv.cd = 10;
+        } else {
+          const b = berryBushes[bv.bush];
+          const tp = mom.g.position;
+          const dR = Math.hypot(rider.pos.x - tp.x, rider.pos.z - tp.z);
+          if (bv.state === 'approach') {
+            walkTo(mom, b.x, b.z, 2.4, 0);
+            for (let i = 0; i < 2; i++) walkTo(cubs[i], tp.x + (i ? 2.2 : -2.2), tp.z - 1.5, 2.8, i + 1);
+            if (Math.hypot(b.x - tp.x, b.z - tp.z) < 2.2) {
+              bv.state = 'feed'; bv.t = 30 + Math.random() * 15;
+              b.ripe = false; b.regrow = 120;
+            }
+          } else if (bv.state === 'feed') {
+            bv.t -= dt;
+            mom.headPivot.rotation.x += (0.95 - mom.headPivot.rotation.x) * Math.min(1, dt * 3);
+            mom.g.position.y += (terrainHeight(tp.x, tp.z) - mom.g.position.y) * Math.min(1, dt * 8);
+            for (const l of mom.legs) l.rotation.x *= 0.9;
+            for (let i = 0; i < 2; i++) {
+              const c = cubs[i];
+              const dM = Math.hypot(tp.x - c.g.position.x, tp.z - c.g.position.z);
+              if (dM > 3.5) {
+                walkTo(c, tp.x + Math.sin(i * 3 + performance.now() * 0.0003) * 2.5, tp.z + Math.cos(i * 3 + performance.now() * 0.0003) * 2.5, 2.2, i + 1);
+                c.hop = undefined;
+              } else {
+                if ((c.t = (c.t || 0) - dt) <= 0) { c.t = 2 + Math.random() * 3; c.hop = 0; }
+                if (c.hop !== undefined && c.hop < 1) {
+                  c.hop = Math.min(1, c.hop + dt / 0.7);
+                  c.g.position.y = terrainHeight(c.g.position.x, c.g.position.z) + Math.sin(Math.PI * c.hop) * 0.5;
+                  c.g.rotation.z = Math.sin(Math.PI * c.hop * 2) * 0.35;
+                } else {
+                  c.g.rotation.z *= 0.9;
+                  c.g.position.y += (terrainHeight(c.g.position.x, c.g.position.z) - c.g.position.y) * Math.min(1, dt * 8);
+                }
+                c.headPivot.rotation.x += (0.2 - c.headPivot.rotation.x) * Math.min(1, dt * 3);
+              }
+            }
+            if (!bv.seen && dR < 35) {
+              bv.seen = true;
+              unlockAch('bramblebear');
+              showToast('A bear and two cubs pick through the bramble — the hedge’s late bounty, shared.', 5200, true);
+            }
+            if (dR < 11 || bv.t <= 0) { bv.state = 'flee'; audio.huff(); }
+          } else if (bv.state === 'flee') {
+            walkTo(mom, bv.spawn.x, bv.spawn.z, 3.4, 0);
+            for (let i = 0; i < 2; i++) walkTo(cubs[i], bv.spawn.x + (i ? 2 : -2), bv.spawn.z - 1.5, 3.8, i + 1);
+            if (Math.hypot(bv.spawn.x - tp.x, bv.spawn.z - tp.z) < 1.5) {
+              bv.state = 'away'; bv.cd = 110 + Math.random() * 90;
+              mom.g.visible = false;
+              for (const c of cubs) c.g.visible = false;
+            }
+          }
+        }
+      }
       // ----- migration: a V of geese crosses once per season, at first or last light -----
       {
         const migr = (season === 'spring' || season === 'autumn') && !migActive && !migDone[season] &&
@@ -7240,7 +7331,7 @@
     buried: () => (buried ? buried.def.id : null),
     dig: () => { digT = 2.4; return true; },
     stone: () => (skipStone ? skipStone.skips : -1),
-    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), squir: () => squirrels.map(s => ({ p: s.state, v: s.g.visible })), snails: () => snails.map(s => (s.alive ? 1 : 0)), vane: () => ({ y: Math.round(vane.head.rotation.y * 100) / 100 }), swans: () => swanList.map(s => [Math.round(s.g.position.x), Math.round(s.g.position.z), +s.dip.toFixed(2)]), pecker: () => ({ b: +pecker.burst.toFixed(2), v: pecker.g.visible }), kestrel: () => ({ s: kestrel.state, v: kestrel.g.visible, y: +kestrel.g.position.y.toFixed(1) }), gulls: () => gullList.filter(g => g.g.visible).length, hedgehog: () => ({ v: hedgehog.g.visible, s: hedgehog.state, c: +hedgehog.curl.toFixed(2) }), lambs: () => lambs.map(l => ({ v: l.g.visible, x: Math.round(l.g.position.x), z: Math.round(l.g.position.z) })), fawns: () => fawns.map(f => ({ s: f.state, v: f.g.visible })), berries: () => berryBushes.map(b => (b.ripe ? 1 : 0)), rare: () => ({ nc: +nocticul.op.toFixed(2), fb: +fogbow.op.toFixed(2), sd: +sundogs.op.toFixed(2), fbpos: [Math.round(fogbow.m.position.x), Math.round(fogbow.m.position.z)], light: +lastDayLight.toFixed(2) }), ibex: () => ibexHerd.list.map(b => ({ s: b.state, x: Math.round(b.g.position.x), z: Math.round(b.g.position.z), y: +b.g.position.y.toFixed(1) })), swifts: () => ({ op: +swiftOp.toFixed(2), n: swiftList.length, alt: Math.round(swiftList[0].m.position.y) }), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), squir: () => squirrels.map(s => ({ p: s.state, v: s.g.visible })), snails: () => snails.map(s => (s.alive ? 1 : 0)), vane: () => ({ y: Math.round(vane.head.rotation.y * 100) / 100 }), swans: () => swanList.map(s => [Math.round(s.g.position.x), Math.round(s.g.position.z), +s.dip.toFixed(2)]), pecker: () => ({ b: +pecker.burst.toFixed(2), v: pecker.g.visible }), kestrel: () => ({ s: kestrel.state, v: kestrel.g.visible, y: +kestrel.g.position.y.toFixed(1) }), gulls: () => gullList.filter(g => g.g.visible).length, hedgehog: () => ({ v: hedgehog.g.visible, s: hedgehog.state, c: +hedgehog.curl.toFixed(2) }), lambs: () => lambs.map(l => ({ v: l.g.visible, x: Math.round(l.g.position.x), z: Math.round(l.g.position.z) })), fawns: () => fawns.map(f => ({ s: f.state, v: f.g.visible })), berries: () => berryBushes.map(b => (b.ripe ? 1 : 0)), rare: () => ({ nc: +nocticul.op.toFixed(2), fb: +fogbow.op.toFixed(2), sd: +sundogs.op.toFixed(2), fbpos: [Math.round(fogbow.m.position.x), Math.round(fogbow.m.position.z)], light: +lastDayLight.toFixed(2) }), ibex: () => ibexHerd.list.map(b => ({ s: b.state, x: Math.round(b.g.position.x), z: Math.round(b.g.position.z), y: +b.g.position.y.toFixed(1) })), bear: () => ({ s: bearVisit.state, x: Math.round(bear.mom.g.position.x), z: Math.round(bear.mom.g.position.z), cd: Math.round(bearVisit.cd) }), swifts: () => ({ op: +swiftOp.toFixed(2), n: swiftList.length, alt: Math.round(swiftList[0].m.position.y) }), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();

@@ -2104,6 +2104,52 @@ function buildSwifts(scene) {
   return { group, list, mat };
 }
 
+// ---------- The bramble's other guest: a bear and her two cubs ----------
+// Autumn evenings the mother picks through the ripe bramble while the cubs
+// tumble around her; riders who come too close get a huff and an exit.
+function buildBear(scene) {
+  const furMat = new THREE.MeshLambertMaterial({ color: 0x4a3626 });
+  const cubMat = new THREE.MeshLambertMaterial({ color: 0x5d452f });
+  const mk = (mat, s) => {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), mat);
+    body.scale.set(1, 0.9, 1.5);
+    body.position.y = 0.78;
+    g.add(body);
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 1.05, 0.85);
+    g.add(headPivot);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 9, 7), mat);
+    headPivot.add(head);
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.3), mat);
+    snout.position.set(0, -0.06, 0.3);
+    headPivot.add(snout);
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 5), mat);
+      ear.position.set(side * 0.22, 0.26, 0);
+      headPivot.add(ear);
+    }
+    const legs = [];
+    for (const [lx, lz] of [[-0.3, 0.5], [0.3, 0.5], [-0.3, -0.5], [0.3, -0.5]]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(lx, 0.62, lz);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.62, 0.22), mat);
+      leg.position.y = -0.31;
+      pivot.add(leg);
+      g.add(pivot);
+      legs.push(pivot);
+    }
+    const tail = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 5), mat);
+    tail.position.set(0, 0.85, -0.95);
+    g.add(tail);
+    g.scale.setScalar(s);
+    g.visible = false;
+    scene.add(g);
+    return { g, headPivot, legs };
+  };
+  return { mom: mk(furMat, 1.0), cubs: [mk(cubMat, 0.45), mk(cubMat, 0.42)] };
+}
+
 // ---------- Fences near the village ----------
 function buildFences(scene) {
   const mat = new THREE.MeshLambertMaterial({ color: 0x6a5138 });

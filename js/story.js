@@ -309,7 +309,8 @@ const ACHIEVEMENTS = [
   { id: 'fogbow', name: 'The White Rainbow', desc: 'Find the fog’s own bow at the grey hour, when the bank rolls in.' },
   { id: 'sundogs', name: "The Sun's Two Siblings", desc: 'Spot the sun’s two bright siblings flanking it on a clear, low-sun day.' },
   { id: 'ibexcliff', name: "The Cliff's Sure-Footed", desc: 'Meet the ibex herd picking their way along the ledges of the Windward Cliffs.' },
-  { id: 'swiftlight', name: 'Swifts over the Light', desc: 'Watch the swifts dart the cliff face at first or last light.' }
+  { id: 'swiftlight', name: 'Swifts over the Light', desc: 'Watch the swifts dart the cliff face at first or last light.' },
+  { id: 'bramblebear', name: "The Bramble's Other Guest", desc: 'Watch a bear and her cubs pick through the autumn bramble.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
