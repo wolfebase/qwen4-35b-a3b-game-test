@@ -310,7 +310,10 @@ const ACHIEVEMENTS = [
   { id: 'sundogs', name: "The Sun's Two Siblings", desc: 'Spot the sun’s two bright siblings flanking it on a clear, low-sun day.' },
   { id: 'ibexcliff', name: "The Cliff's Sure-Footed", desc: 'Meet the ibex herd picking their way along the ledges of the Windward Cliffs.' },
   { id: 'swiftlight', name: 'Swifts over the Light', desc: 'Watch the swifts dart the cliff face at first or last light.' },
-  { id: 'bramblebear', name: "The Bramble's Other Guest", desc: 'Watch a bear and her cubs pick through the autumn bramble.' }
+  { id: 'bramblebear', name: "The Bramble's Other Guest", desc: 'Watch a bear and her cubs pick through the autumn bramble.' },
+  { id: 'minedark', name: 'The Mine That Keeps Its Dark', desc: 'Find the Old Mine — adit open, rails still running out of the dark.' },
+  { id: 'cartpush', name: 'The Cart Answers', desc: 'Give the old handcart a push along the rails.' },
+  { id: 'batdusk', name: 'Dusk Wings over the Adit', desc: 'Watch the bats stitch the dusk above the Old Mine.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

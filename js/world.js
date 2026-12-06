@@ -2150,6 +2150,101 @@ function buildBear(scene) {
   return { mom: mk(furMat, 1.0), cubs: [mk(cubMat, 0.45), mk(cubMat, 0.42)] };
 }
 
+// ---------- The Old Mine: an adit, two rails, and a handcart that still answers ----------
+function buildMine(scene, mx, mz) {
+  const group = new THREE.Group();
+  const gy = terrainHeight(mx, mz);
+  const soilMat = new THREE.MeshLambertMaterial({ color: 0x5a4a38 });
+  const rockMat = new THREE.MeshLambertMaterial({ color: 0x6e6a63 });
+  const woodMat = new THREE.MeshLambertMaterial({ color: 0x4a3626 });
+  const rustMat = new THREE.MeshLambertMaterial({ color: 0x7a4a30 });
+  const dx = 0.83, dz = -0.55;                      // the adit faces this way
+  const px = -dz, pz = dx;                          // perpendicular across the face
+  const mound = new THREE.Mesh(new THREE.SphereGeometry(6, 12, 8), soilMat);
+  mound.scale.set(1.3, 0.55, 1.1);
+  mound.position.set(mx, gy - 0.6, mz);
+  group.add(mound);
+  const ax = mx + dx * 6.8, az = mz + dz * 6.8;     // the mouth at the foot of the mound
+  const ay = gy + 0.6;                              // the mound's surface sits ~gy+0.7 here
+  const dark = new THREE.Mesh(new THREE.CircleGeometry(1.0, 16), new THREE.MeshBasicMaterial({ color: 0x0b0a08 }));
+  dark.position.set(ax, ay + 0.3, az);
+  dark.lookAt(ax + dx * 6, ay + 0.1, az + dz * 6);
+  group.add(dark);
+  for (const side of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.2, 0.22), woodMat);
+    post.position.set(ax + px * side * 1.0, ay + 1.0, az + pz * side * 1.0);
+    group.add(post);
+  }
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.24, 0.24), woodMat);
+  lintel.position.set(ax, ay + 2.0, az);
+  lintel.rotation.y = Math.atan2(-pz, px);
+  group.add(lintel);
+  const railStart = 7.0, railLen = 8.0;
+  for (const side of [-1, 1]) {
+    for (let s = 0; s < 6; s++) {
+      const s0 = railStart + s * (railLen / 6), s1 = railStart + (s + 1) * (railLen / 6);
+      const x0 = ax + dx * s0, z0 = az + dz * s0, y0 = terrainHeight(x0, z0) + 0.06;
+      const x1 = ax + dx * s1, z1 = az + dz * s1, y1 = terrainHeight(x1, z1) + 0.06;
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, Math.hypot(x1 - x0, z1 - z0)), rustMat);
+      seg.position.set((x0 + x1) / 2 + px * side * 0.45, (y0 + y1) / 2, (z0 + z1) / 2 + pz * side * 0.45);
+      seg.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+      group.add(seg);
+    }
+  }
+  const spoil = new THREE.Mesh(new THREE.ConeGeometry(3.2, 2.6, 9), rockMat);
+  spoil.position.set(mx - dx * 7, gy + 0.8, mz - dz * 7);
+  group.add(spoil);
+  const cart = new THREE.Group();
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 0.8), rustMat);
+  bed.position.y = 0.45;
+  cart.add(bed);
+  for (const [wx, wz] of [[-0.35, 0.45], [0.35, 0.45], [-0.35, -0.45], [0.35, -0.45]]) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.08, 8), woodMat);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(wx, 0.18, wz);
+    cart.add(w);
+  }
+  for (const side of [-1, 1]) {
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 1.0), woodMat);
+    handle.position.set(side * 0.4, 0.6, -0.8);
+    handle.rotation.x = 0.35;
+    cart.add(handle);
+  }
+  cart.rotation.y = Math.atan2(dx, dz);
+  const cartS = 9.0;
+  cart.position.set(ax + dx * cartS, terrainHeight(ax + dx * cartS, az + dz * cartS) + 0.1, az + dz * cartS);
+  group.add(cart);
+  scene.add(group);
+  return { group, mx, mz, gy, ax, az, dx, dz, cart: { g: cart, state: 'parked', t: 0, from: cartS, to: cartS, s: cartS, pushed: false } };
+}
+
+// ---------- Bats over the adit: dusk stitches of wing on jittery loops ----------
+function buildBats(scene) {
+  const mat = new THREE.MeshLambertMaterial({ color: 0x1a1612, transparent: true, opacity: 0 });
+  const group = new THREE.Group();
+  const list = [];
+  for (let i = 0; i < 6; i++) {
+    const m = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 0.3), mat);
+    m.add(body);
+    const wings = [];
+    for (const side of [-1, 1]) {
+      const wg = new THREE.Group();
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 0.16), mat);
+      wing.position.x = side * 0.24;
+      wg.add(wing);
+      m.add(wg);
+      wings.push(wg);
+    }
+    group.add(m);
+    list.push({ m, wings, ph: Math.random() * Math.PI * 2, rate: 0.5 + Math.random() * 0.4,
+      rad: 4 + Math.random() * 7, jit: Math.random() * Math.PI * 2 });
+  }
+  group.visible = false;
+  scene.add(group);
+  return { group, list, mat };
+}
+
 // ---------- Fences near the village ----------
 function buildFences(scene) {
   const mat = new THREE.MeshLambertMaterial({ color: 0x6a5138 });

@@ -2567,6 +2567,23 @@ class GameAudio {
     o.connect(f); f.connect(g); g.connect(this.master);
     o.start(t); o.stop(t + 0.36);
   }
+  cartRattle() {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime;
+    for (const d of [0, 0.09, 0.2]) {
+      const o = this.ctx.createOscillator();
+      o.type = 'square';
+      o.frequency.setValueAtTime(240 - d * 300, t + d);
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = 500; f.Q.value = 1.2;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t + d);
+      g.gain.exponentialRampToValueAtTime(0.035, t + d + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.08);
+      o.connect(f); f.connect(g); g.connect(this.master);
+      o.start(t + d); o.stop(t + d + 0.1);
+    }
+  }
   woodTap() {
     if (!this.enabled) return;
     const t = this.ctx.currentTime;
