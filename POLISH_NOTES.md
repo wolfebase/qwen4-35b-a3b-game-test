@@ -2,6 +2,18 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (dawn cart pass: east-trail traffic, and a scan-order bug that stole greetings)
+
+**Added:** the market cart — a second Wagon on the east trail (ROAD_PATHS[1]) riding first light (time 0.20-0.30; the Wagon's dusk window is now a constructor parameter, so both carts share one class and one update path). Meet it within 7 m and the prompt offers "wish the market cart well"; the hat-tip, achievement 171 "The Early Cart" and the driver's line follow the dusk carter's pattern, and the spent-nod prompt closes the meeting. New hook `dawnwagon()`.
+
+**The bug the probe caught, and it was real:** the ubiquitous "plant a sapling" offer — commented "the last offer of all" — sat *above* the wagon blocks in the interact scan, so standing stopped beside the dusk wagon, a snowman, or the new cart showed the sapling prompt instead of the greeting. The probe could not get a dawkart target at eight offsets around the cart before seeing the ordering. The sapling block now sits last, below every other offer, as its comment always claimed; verified both directions (the cart greets at 4 m; open earth still offers the sapling).
+
+**Mobile (320×568):** the free-roam banner now stacks *above* the toast in the ≤380 px portrait block (chips → 4 px → banner → 6 px → toast), closing the old "two-line toast within 2 px of the banner" gap and making a long-toast overlap impossible in that column; measured rects: chips 108-146, banner 150-172, three-line toast 178-221.
+
+**Verification:** `node --check` on every touched file; fresh-session probe: cart visible and moving on the east trail at t 0.24, target, prompt, greet, achievement and spent-nod prompt all read; open-earth sapling offer intact after the reorder; 320×568 rects measured; greeting screenshot judged by eye (lantern point and driver silhouette in the pre-sunrise dim, prompt and speedo clear of each other); 0 console errors in every run.
+
+**Open (non-critical):** both carts share the Wagon's single 140 s pass, so each is one crossing per window with no respawn mid-window (the meeting-not-service design the dusk wagon already had); and at 320 px the achievement panel is a top-centre overlay that briefly covers the toast column while it shows — true at every width, just tighter on the small strip.
+
 ## 2026-12-06 (postcard pass: the valley keeps a diary)
 
 **Added:** one postcard a day, filed by the dusk itself. When the day crosses into golden hour (time 0.68-0.76, the band `timeWord` calls dusk) the view you were riding through is captured quietly — no flash, no chime, no photo mode — and stamped "Day N · <place> · <season> · dusk" into the existing gallery, with achievement 170 "A Postcard a Day" on the first. It reuses `capturePhoto` behind an `auto` flag plus a caption override: there is still exactly one capture path in the engine, and the manual photo-mode flow (flash, chime, "press Y" toast) is untouched. The gallery's eight-card quota and oldest-first eviction carry over unchanged, so the diary runs eight days deep by design.
@@ -96,7 +108,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Verification:** audit clean at 320×568 and 360×740 (19 visible elements each, zero overlaps, zero offscreen, worst-case prompt measured 211×33 and 238×33); regression pass: 390×844 touch clean (20 elements) and desktop 1280×800 boots with the name at 13px; screenshots at both small sizes judged by eye — prompt legible bottom-left and clear of the thumb cluster, toast/banner stack clear of the 52vh row, compact speedo tucked under the ▲ button; console 0 errors. Layout-only tick: no JS touched, no new systems.
 
-**Open (non-critical):** prompts still say "Press E" on phones where interaction is a tap — a touch-aware reword (name the action button or a glyph instead of the key) is the next mobile pass; and at 568px a two-line toast can come within 2px of the free-roam banner (not flagged by the audit threshold, visible as tight in the screenshot) — worth a look if a third short-portrait size ever shows up.
+**Open (non-critical):** prompts still say "Press E" on phones where interaction is a tap — a touch-aware reword (name the action button or a glyph instead of the key) is the next mobile pass; and ~~at 568px a two-line toast can come within 2px of the free-roam banner~~ (closed 2026-12-06, dawn cart pass: banner stacks above the toast in the ≤380px portrait block, measured gaps 4/6px).
 
 ## 2026-12-06 (sun-shower bow pass: rain and sun in the same frame)
 

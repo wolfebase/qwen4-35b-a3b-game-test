@@ -8144,8 +8144,9 @@ class FrogChorus {
 // lantern on the tail stake, wheels turning, horse swinging its legs, and a
 // driver who tips his hat once if the rider greets him. One pass per dusk.
 class Wagon {
-  constructor(scene, path) {
+  constructor(scene, path, win) {
     this.path = densifyPath(path);
+    this.win = win || [0.66, 0.88];   // the dusk road by default; the market cart rides first light
     this.t = 0;
     this.tip = 0;
     this.nodded = false;
@@ -8263,7 +8264,7 @@ class Wagon {
 
   // day time 0..1: the wagon exists only in the dusk window and makes one pass
   update(dt, dayTime) {
-    const on = dayTime > 0.66 && dayTime < 0.88;
+    const on = dayTime > this.win[0] && dayTime < this.win[1];
     this.group.visible = on;
     this.light.intensity = on ? 0.9 : 0;
     if (!on) { this.t = 0; this.nodded = false; return; }
