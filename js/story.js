@@ -290,6 +290,7 @@ const ACHIEVEMENTS = [
   { id: 'benchkeeper', name: 'The Bench That Keeps the View', desc: 'Build a bench at a vista so the view keeps its visitors, and they keep theirs.' },
   { id: 'sitstill', name: 'The Visitor', desc: 'Sit a while on a bench you built and let the valley come to you.' },
   { id: 'signreader', name: 'The Wayfinder', desc: 'Read every signpost in the valley — the directions are carved in wood and grain.' },
+  { id: 'koiewatch', name: 'The Pond Keeps Colours', desc: 'Linger at the Blue Spring and watch the koi trace their circles under the water.' },
   { id: 'snowballer', name: 'Snowball Season', desc: 'Scoop a snowball in winter and land it on Biscuit. He will forgive you before you can throw again.' },
   { id: 'migration', name: 'The Long Formation', desc: 'Stand still while the geese cross the valley in V — they are going somewhere better.' },
   { id: 'willowshade', name: 'Shade of the Willow', desc: 'Stand in the willow shade at golden hour — the skiff has been waiting all year.' },

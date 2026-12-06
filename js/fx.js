@@ -9063,3 +9063,65 @@ class Satellite {
     }
   }
 }
+
+// ---------- Koi of the Blue Spring ----------
+// Six koi circle the pond just under the skin of the water: faint orange and
+// white ghosts by day through the 0.85 water, and at night each trails a soft
+// teal wake that answers the spring's own bioluminescence. Every few seconds
+// one rolls at the surface and a ring widens out from it.
+class KoiPool {
+  constructor(scene) {
+    this.cx = 220; this.cz = 180;
+    this.y = terrainHeight(220, 180) + 0.6 - 0.02;   // cruising at the surface, backs breaking the waterline
+    this.list = [];
+    const bodyGeo = new THREE.SphereGeometry(0.5, 8, 6);
+    bodyGeo.scale(0.62, 0.22, 0.2);
+    const tailGeo = new THREE.ConeGeometry(0.16, 0.34, 4);
+    tailGeo.rotateZ(Math.PI / 2);
+    const wakeGeo = new THREE.PlaneGeometry(1.7, 0.22);
+    wakeGeo.rotateX(-Math.PI / 2);
+    const colors = [0xe87830, 0xf0ece0, 0xe8b040, 0xe87830, 0xf0ece0, 0xd85838];
+    for (let i = 0; i < 6; i++) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(bodyGeo, new THREE.MeshLambertMaterial({ color: colors[i] }));
+      const tail = new THREE.Mesh(tailGeo, new THREE.MeshLambertMaterial({ color: colors[i] }));
+      tail.position.x = -0.42;
+      const wake = new THREE.Mesh(wakeGeo, new THREE.MeshBasicMaterial({
+        color: 0x7fe8dc, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      wake.position.set(-1.05, 0.32, 0);   // rides ON the water so the additive glow is not swallowed by it
+      g.add(body, tail, wake);
+      scene.add(g);
+      this.list.push({
+        g, wake,
+        ox: (Math.random() - 0.5) * 3.2, oz: (Math.random() - 0.5) * 3.2,
+        r: 1.4 + Math.random() * 2.2,
+        w: (0.16 + Math.random() * 0.2) * (Math.random() < 0.5 ? -1 : 1),
+        a: Math.random() * Math.PI * 2,
+        ph: Math.random() * 6.28,
+        rippleT: 4 + Math.random() * 8
+      });
+    }
+  }
+  update(dt, t, nightFactor, ripple) {
+    for (const k of this.list) {
+      k.a += k.w * dt;
+      const x = this.cx + k.ox + Math.cos(k.a) * k.r;
+      const z = this.cz + k.oz + Math.sin(k.a) * k.r;
+      const y = this.y + Math.sin(t * 0.9 + k.ph) * 0.05;
+      k.g.position.set(x, y, z);
+      // tangent heading: local +X along the swim direction
+      const vx = -Math.sin(k.a) * Math.sign(k.w), vz = Math.cos(k.a) * Math.sign(k.w);
+      k.g.rotation.y = Math.atan2(-vz, vx);
+      // tail flick rides the circle a little faster than the body
+      k.g.rotation.z = Math.sin(t * 3.1 + k.ph) * 0.08;
+      k.wake.material.opacity = nightFactor * (0.3 + 0.14 * Math.sin(t * 2 + k.ph));
+      k.rippleT -= dt;
+      if (k.rippleT <= 0) {
+        k.rippleT = 6 + Math.random() * 8;
+        ripple(x, z);
+      }
+    }
+  }
+}
