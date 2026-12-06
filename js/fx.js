@@ -1452,6 +1452,124 @@ class Owls {
   }
 }
 
+// ---------- Hawks: the valley's sentinels, riding thermals no one else feels ----------
+// A kestrel works the meadow at five metres; a hawk works the sky at sixty.
+// Two birds circle slow thermals over the open country — flap, glide, flap —
+// and now and then fold their wings and stoop. Stand still under a circuit
+// long enough and the hawk notices, and comes down to look.
+class Hawk {
+  constructor(scene) {
+    this.list = [];
+    const homes = [{ x: -70, z: -170 }, { x: 130, z: 40 }];   // west meadow, east valley
+    for (let i = 0; i < homes.length; i++) {
+      const h0 = homes[i];
+      const g = new THREE.Group();
+      g.rotation.order = 'YXZ';      // yaw, then pitch, then roll — the bank reads right at any heading
+      const mat = new THREE.MeshLambertMaterial({ color: 0x3a2c20, side: THREE.DoubleSide });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 5), mat);
+      body.scale.set(0.9, 0.75, 2.4);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.035, 0.55), mat);
+      tail.position.z = -0.62;
+      const wingL = new THREE.Group(); wingL.position.set(-0.16, 0.02, 0);
+      const wl = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.03, 0.4), mat);
+      wl.position.x = -0.62;
+      wingL.add(wl);
+      const wingR = new THREE.Group(); wingR.position.set(0.16, 0.02, 0);
+      const wr = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.03, 0.4), mat);
+      wr.position.x = 0.62;
+      wingR.add(wr);
+      g.add(body, tail, wingL, wingR);
+      scene.add(g);
+      const s = i === 0 ? 1 : -1;    // one circles left, one right
+      const h = {
+        g, wingL, wingR, s,
+        cx: h0.x, cz: h0.z, tx: h0.x, tz: h0.z,   // thermal centre and its slow drift target
+        r: 26 + Math.random() * 18,
+        a: Math.random() * Math.PI * 2,
+        w: 0.26 + Math.random() * 0.1,
+        baseY: terrainHeight(h0.x, h0.z) + 46 + Math.random() * 24,
+        y: 0, phase: Math.random() * 6,
+        flapT: 2 + Math.random() * 3,
+        stoop: 0, stoopT: 24 + Math.random() * 30,
+        lookT: 0, looked: false,
+        driftT: 30 + Math.random() * 40,
+      };
+      h.y = h.baseY;
+      this.list.push(h);
+    }
+    this.onLook = null;    // the hawk has come down to look at the rider
+    this.onStoop = null;   // a stoop passed near enough to hear
+  }
+
+  update(dt, t, riderPos, riderSpeed, sunY, bad) {
+    const day = sunY > -0.02 && !bad;
+    for (const h of this.list) {
+      h.g.visible = day;
+      if (!day) continue;
+      // the thermal wanders; the hawk follows it at a drifting pace
+      h.driftT -= dt;
+      if (h.driftT <= 0) {
+        h.driftT = 45 + Math.random() * 45;
+        h.tx = h.cx + (Math.random() - 0.5) * 70;
+        h.tz = h.cz + (Math.random() - 0.5) * 70;
+      }
+      h.cx += (h.tx - h.cx) * Math.min(1, dt * 0.02);
+      h.cz += (h.tz - h.cz) * Math.min(1, dt * 0.02);
+
+      // curiosity: the rider stands still under the circuit — the hawk notices
+      const dc = Math.hypot(riderPos.x - h.cx, riderPos.z - h.cz);
+      if (dc < 30 && riderSpeed < 1.5) h.lookT += dt; else h.lookT = Math.max(0, h.lookT - dt * 1.5);
+      const curious = h.lookT > 2.5;
+      if (curious && !h.looked && h.stoop <= 0) {
+        h.looked = true;
+        if (this.onLook) this.onLook(dc);
+      }
+
+      // now and then, a stoop: fold, dive, pull out
+      if (h.stoop > 0) h.stoop -= dt;
+      else {
+        h.stoopT -= dt;
+        if (h.stoopT <= 0 && !curious) {
+          h.stoop = 4.5;
+          h.stoopT = 34 + Math.random() * 40;
+          if (this.onStoop && dc < 90) this.onStoop();
+        }
+      }
+      const dive = h.stoop > 0 ? Math.sin((1 - h.stoop / 4.5) * Math.PI) : 0;
+
+      // altitude: the breathing circuit, or the slow descent to look, or the stoop's dive
+      const gy = terrainHeight(h.cx, h.cz);
+      let targetY = h.baseY + Math.sin(t * 0.5 + h.phase) * 0.8;
+      if (curious) targetY = gy + 24;
+      if (dive > 0) targetY = h.baseY - (h.baseY - (gy + 9)) * dive;
+      h.y += (targetY - h.y) * Math.min(1, dt * (dive > 0 ? 2.2 : curious ? 0.4 : 0.6));
+
+      // the circuit: radius and speed tighten through the dive; the circle slows when curious
+      h.a += h.w * h.s * (curious ? 0.7 : 1) * (1 + 1.9 * dive) * dt;
+      const rEff = h.r * (1 - 0.62 * dive);
+      h.g.position.set(h.cx + Math.cos(h.a) * rEff, h.y, h.cz + Math.sin(h.a) * rEff);
+      // heading along the tangent; bank into the turn; nose follows the dive
+      const fx = -Math.sin(h.a) * h.s, fz = Math.cos(h.a) * h.s;
+      h.g.rotation.y = Math.atan2(fx, fz);
+      h.g.rotation.z = 0.42 * h.s * (1 - 0.5 * dive);
+      h.g.rotation.x = dive > 0 ? 0.55 * Math.cos((1 - h.stoop / 4.5) * Math.PI) : 0.04;
+
+      // wings: flap in bursts, then hold the glide; tuck straight for the stoop
+      if (dive > 0.15) {
+        h.wingL.rotation.z = -0.06; h.wingR.rotation.z = 0.06;
+      } else if (h.flapT > 0) {
+        h.flapT -= dt;
+        const f = Math.sin(t * 8.5 + h.phase) * 0.55;
+        h.wingL.rotation.z = -f; h.wingR.rotation.z = f;
+      } else {
+        const sway = Math.sin(t * 0.9 + h.phase) * 0.02;
+        h.wingL.rotation.z = -0.1 + sway; h.wingR.rotation.z = 0.1 - sway;
+        if (h.flapT < -4) h.flapT = 1.6 + Math.random() * 2.6;   // resume flapping after a long glide
+      }
+    }
+  }
+}
+
 // ---------- Ambient music: a quiet pad that follows the sun ----------
 // Slow-swelling chords from two progressions — warmer by day, lower and darker
 // at night — crossfading every 20-28 s. Toggled with L. Deliberately tiny
@@ -2585,6 +2703,26 @@ class GameAudio {
       o.connect(g).connect(this.master);
       o.start(t + call[2]); o.stop(t + call[2] + 0.5);
     }
+  }
+
+  // hawk's scream: a thin, fierce descending whistle — faint, because it is far
+  kite() {
+    if (!this.enabled || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(1650, t);
+    o.frequency.exponentialRampToValueAtTime(1050, t + 0.5);
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 1400;
+    f.Q.value = 1.2;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.02, t + 0.07);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.62);
+    o.connect(f); f.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + 0.68);
   }
 
   heronCall() {

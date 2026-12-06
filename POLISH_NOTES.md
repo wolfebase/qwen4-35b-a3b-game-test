@@ -3,6 +3,18 @@
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
 
+## 2026-12-06 (batch: the valley gets a sentinel)
+
+**Added — two hawks ride the thermals.** The kestrel works the meadow at five metres; nothing worked the sky at sixty. Two hawks circle slow, wandering thermals over the west meadow and the east valley — flap in bursts, hold a long glide with a slight dihedral sway, bank into the turn, one left-hand circuit and one right — and every half-minute or so fold their wings and stoop: radius tightens, nose follows the dive, pull out and climb back. They are day birds and storm-shy: gone at night and in rain or blizzard, when the owls take the watch.
+
+**Added — the hawk notices you.** Stand still under a circuit for a couple of seconds and the hawk slows, folds a little, and eases down to twenty-four metres to look — then a thin descending scream, far off, because it is far off. Achievement 204, "The Same Wind". It also joins the journal as the twelfth resident, noted by standing under its circuit.
+
+**Fixed — the camera could not look up all day.** The photo-mode hint has always said "drag to look", but the drag handler was mouse-only and yaw-only: vertical drags did nothing on desktop and touch had no look handler at all. So every sky spectacle — the hawk's circuit, the sundogs' crown, the aurora overhead — sat above the frame's top edge in daylight, unphotographable. Drag is now pointer events (mouse, touch, pen), vertical drag pitches the look point (clamped so the horizon never flips), and the canvas carries `touch-action: none` so phones hand the gesture to the game instead of the browser's overscroll. Verified: dragging up puts a stooping hawk in frame at thirty metres; a plain ride without dragging frames the horizon exactly as before.
+
+**Trap, recorded — a staring hawk will not stoop.** The forced-stoop probe hook read stoop 0 forever: the stoop is suppressed while the rider stands under the circuit (correct — a bird that has you is not diving), and the hook only pushed `stoopT`. The hook now clears `lookT` too. When a forced action never fires, check what state gates it before trusting the physics.
+
+**Note, recorded — the journal radius must cover the whole circuit.** The hawk's circuit radius rolls 26–44 m; the bestiary entry first shipped at r 38, so a rider standing at the circuit centre with a wide hawk would never note it. Widened to 46: standing anywhere under the circuit, the journal fills.
+
 ## 2026-12-06 (batch: the ledger of the sky, audited)
 
 **Fixed — a second achievement pair shared one id.** `starwish` and the constellation reader were both `stargazer` in the table (the shooting-star wish at story.js:191, "Reader of the Stars" unlocked in toggleStargaze at main.js:6412). Same id-keyed guard as the skater pair: whichever fired first kept the id, the other could never toast, and the list could never complete. The wish is now `starwish` (story + its unlock at main.js:6668); the constellation reader keeps `stargazer`.
