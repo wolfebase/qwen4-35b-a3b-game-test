@@ -4016,6 +4016,38 @@ class SunPillar {
   }
 }
 
+// ---------- MoonHalo: a thin silver ring around the moon in clear cold air ----------
+// Not the 22-degree ring — that one is bigger than a portrait phone at most
+// moon heights. This is the corona-scale hoop (~9 degrees of radius at the
+// moon's distance): the whole ring fits the frame, reads instantly on a
+// phone, and stays distinct from the moon's soft glow disc in DayNight.
+class MoonHalo {
+  constructor(scene) {
+    this.op = 0;
+    this.mat = new THREE.MeshBasicMaterial({
+      color: 0xcfe0ff, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(138, 152, 72), this.mat);
+    this.group = new THREE.Group();
+    this.group.add(ring);
+    this.group.visible = false;
+    scene.add(this.group);
+  }
+  update(dt, t, nightFactor, ok, lit, moonPos, camPos) {
+    const target = (nightFactor > 0.5 && ok && lit > 0.7) ? 0.42 : 0;
+    this.op += (target - this.op) * Math.min(1, dt * 0.4);
+    this.group.visible = this.op > 0.02;
+    if (!this.group.visible) { this.mat.opacity = 0; return; }
+    this.group.position.copy(moonPos);
+    this.group.lookAt(camPos);
+    const shimmer = 0.85 + 0.15 * Math.sin(t * 0.9 + 1.0);
+    this.mat.opacity = this.op * shimmer;
+    const s = 1 + 0.02 * Math.sin(t * 0.5);
+    this.group.scale.set(s, s, 1);
+  }
+}
+
 // ---------- DustDevil: a walking column of dust on high-summer afternoons ----------
 class DustDevil {
   constructor(scene, cx, cz) {

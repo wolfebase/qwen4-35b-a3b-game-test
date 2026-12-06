@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (moon halo pass: the silver hoop)
+
+**Added:** the moon halo. `class MoonHalo` (fx.js): a thin silver ring (RingGeometry 138-152) around the full moon, facing the camera, with a slow shimmer and breath. Deliberately corona-scale, ~9 degrees of radius at the moon's distance — the removed SunHalo's open item was that a true 22-degree ring is bigger than a portrait phone at most heights, so this one fits the frame whole on a phone and reads instantly. Gate: deep night + clear air + no fogbank phase + `lit > 0.7`, where lit = (1+cos(lunarDay·2π))/2 — the moon's own phase term, so a crescent never wears the ring. Op over 0.3 unlocks achievement 162, "The Silver Hoop"; new hook `__game.moonhalo()`. One ring, no per-frame allocation; touch play untouched.
+
+**Mid-batch catches:** the first stargaze screenshot looked like the ring was centred on the wrong object — a cream disc sat top-right, unhooped. Projection settled it: the ring and the moon mesh are concentric by construction (both read `dayNight.moon.position`); the cream disc was a rising floating lantern, a ground system passing through the sky view. Re-probed at t=0.8 (moon ~14° up, inside the normal frame): moon NDC (0, 0.82), hoop concentric around it, witness toast and achievement firing.
+
+**Verification:** full moon ramps to 0.38 with toast; new moon (lunarDay 0.5) decays to 0.02 in 8 s; screenshots judged by eye at t=0.9 (hoop against the dark sky, clean circle) and t=0.8 (thinner contrast against dusk, still legible); console 0 errors.
+
+**Open (non-critical):** against a bright dusk sky the hoop is subtle — it shines at deeper night, and the gate permits any full-moon night, so most players will meet it dark. No reddish inner rim like a true 22° halo: kept clean blue-white for phone legibility; if it ever reads too plain, a 1-px warm inner edge is the move.
+
 ## 2026-12-06 (sun pillar pass: the sun stands up)
 
 **Added:** the sun pillar. `class SunPillar` (fx.js): with the sun just above the horizon in clear cold air, plate crystals mirror it into a vertical column — two additive gradient planes (32 m and 10 m wide, soft on every edge via a destination-in horizontal falloff, virga's lesson), yawed toward the sun but never pitched so the column stays plumb, base anchored below the horizon 550 m out, shimmer and a slow width wobble. Gate: `dayLight` in (0.04, 0.2) — the dawn/dusk band that never overlaps the sundogs' (0.22-0.55), plus clear air and no fogbank phase — so the sky-optics family now reads ring by day-mid, pillar by day-edge, moonbow and fogbow by fog, and the two never fire together. Op over 0.3 unlocks achievement 161, "The Sun Stands Up"; new hook `__game.sunpillar()`. Two planes, no per-frame allocation: nothing to worry about on weak GPUs; touch play untouched.
