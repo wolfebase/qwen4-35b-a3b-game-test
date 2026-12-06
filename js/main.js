@@ -2755,6 +2755,7 @@
     || location.search.indexOf('touch=1') >= 0;
   if (isTouch) {
     document.getElementById('touch').classList.remove('hidden');
+    document.body.classList.add('touch');
     const ch = document.getElementById('controls-hint');
     if (ch) ch.innerHTML = 'Thumbs: ◀ ▶ steer · ▲ ride · ✦ gallop · ▼ slow<br>E — talk / interact · C — camera · the rest lives in the menus';
     const hold = (id, codes) => {

@@ -16,9 +16,12 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 **Fixed this pass:**
 - ~~Narrow windows (<700 px) HUD collisions (objective/toast top overlap, hint bar/minimap bottom overlap)~~ — the HUD now has a second layout below 700 px wide: the objective tucks in beside the compass, the four menu buttons become a 2x2 grid of thumb-sized chips, toast / free-roam banner / interaction prompt stack left-aligned under them, the minimap shrinks and sits under the compass, the wanted stars clear the thumb row, the hint bar keeps clear of the speedo, and the thumb cluster moves to a roomy two-column four-row grid (every button clear of its neighbours, 64 px targets kept). Verified by pairwise rect-overlap measurement of every HUD element plus every touch button at 390x844 with ?touch=1 and at 640x800 desktop: zero overlaps at both; screenshots judged by eye at both sizes; desktop 1280x720 layout measured unchanged (objective still centred, minimap bottom-centre).
 
+**Fixed later the same day (stamina + landscape):**
+- ~~Landscape phones (~844x390) still get the desktop corner layout, where the hint bar and minimap crowd the thumb buttons~~ — a (max-height: 480px) and (orientation: landscape) block now gives landscape its own layout: menu chips in one top row with the objective beside them, minimap + compass shrunk to the top-right corner, freeroam banner and toast centred in a second strip, prompt and speedo stacked in the clear centre lane, and the twelve touch buttons as 52 px gamepad clusters hugging the sides (steering left, throttle right, utilities in two rows above each). The keyboard hint hides on touch in landscape. Verified by pairwise rect-overlap measurement with a forced long toast at 844x390, 667x375 and 390x844: zero overlaps at all three; screenshots judged by eye at 844x390 and 390x844.
+- ~~The stamina bar sat on the thumb cluster in every touch layout (the earlier portrait pass missed it — it was not in the measured element list)~~ — portrait moves it to the empty band under the prompt stack, landscape tucks it under the menu chips; both re-measured clean.
+
 **Open (non-critical, carried):**
-- Landscape phones (~844x390) still get the desktop corner layout, where the hint bar and minimap crowd the thumb buttons; a (max-height: 480px) pass is owed.
-- The phone menu chips are ~33 px tall — tappable, but under the 44 px ideal; a proper phone menu sheet would be the real fix.
+- The phone menu chips are ~33 px tall in portrait and ~30 px in landscape — tappable, but under the 44 px ideal; a proper phone menu sheet would be the real fix.
 
 ## 2026-12-06 audit (post hens/moths/ringlets + squirrels/snails/vane)
 

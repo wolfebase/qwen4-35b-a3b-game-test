@@ -440,6 +440,11 @@
     }
     #controls-hint { font-size: 11px; max-width: 62vw; padding: 6px 9px; }
     #speedo { bottom: 12px; right: 12px; }
+    /* the stamina bar was sitting on the thumb cluster: move it to the empty band under the prompt stack */
+    #stamina-wrap {
+      top: 292px; bottom: auto; left: 50%; right: auto;
+      transform: translateX(-50%); width: 140px; text-align: center;
+    }
     /* thumb cluster: two columns, four rows, every button clear of its neighbours */
     #t-left { left: 4vw; bottom: 14vh; }
     #t-right { left: 26vw; bottom: 14vh; }
@@ -453,6 +458,43 @@
     #t-gallop { right: 26vw; bottom: 40vh; }
     #t-cam { right: 4vw; bottom: 40vh; }
     #t-snow { left: 4vw; bottom: 52vh; }
+  }
+
+  /* landscape phones: gamepad clusters hug the sides, the middle lane stays the world.
+     52 px buttons (still over the 44 px tap ideal), three rows a side, HUD in one top strip. */
+  @media (max-height: 480px) and (orientation: landscape) {
+    body.touch #controls-hint { display: none; }
+    /* one top strip: menu chips, objective, minimap + compass to the right */
+    #settings-btn, #journal-btn, #ach-btn, #stats-btn { font-size: 10px; padding: 8px 9px; top: 8px; }
+    #settings-btn { left: 10px; }
+    #journal-btn { left: 78px; }
+    #ach-btn { left: 146px; }
+    #stats-btn { left: 214px; }
+    #objective { left: 282px; right: auto; top: 8px; max-width: 38vw; font-size: 12px; padding: 4px 9px; text-align: left; }
+    #objective .sub { font-size: 10px; }
+    #minimap { top: 8px; right: 64px; bottom: auto; left: auto; transform: none; width: 64px; height: 64px; }
+    #compass { top: 8px; right: 8px; width: 48px; height: 48px; }
+    #freeroam { top: 48px; left: 50%; right: auto; transform: translateX(-50%); max-width: 40vw; font-size: 10px; text-align: center; }
+    #toast { top: 74px; left: 50%; right: auto; transform: translateX(-50%); max-width: 46vw; font-size: 11px; text-align: center; }
+    #wanted { top: 80px; bottom: auto; right: 8px; font-size: 14px; }
+    #stamina-wrap { top: 46px; bottom: auto; left: 10px; right: auto; width: 140px; text-align: left; }
+    #prompt { top: auto; bottom: 92px; left: 50%; right: auto; transform: translateX(-50%); max-width: 40vw; text-align: center; font-size: 12px; padding: 5px 12px; }
+    #speedo { bottom: 10px; left: 50%; right: auto; transform: translateX(-50%); text-align: center; }
+    /* thumb clusters: steering left, throttle right, utilities in two rows above */
+    #touch .tbtn { width: 52px; height: 52px; font-size: 18px; line-height: 50px; }
+    #touch .tbtn.wide { width: 72px; }
+    #t-left { left: 10px; bottom: 10px; }
+    #t-right { left: 70px; bottom: 10px; }
+    #t-map { left: 10px; bottom: 70px; }
+    #t-gallery { left: 70px; bottom: 70px; }
+    #t-photo { left: 10px; bottom: 130px; }
+    #t-throw { left: 70px; bottom: 130px; }
+    #t-snow { left: 130px; bottom: 130px; }
+    #t-ride { right: 10px; bottom: 10px; }
+    #t-slow { right: 70px; bottom: 10px; }
+    #t-act { right: 10px; bottom: 70px; }
+    #t-gallop { right: 90px; bottom: 70px; }
+    #t-cam { right: 90px; bottom: 130px; }
   }
 </style>
 </head>
