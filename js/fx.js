@@ -3524,6 +3524,93 @@ class Storks {
   }
 }
 
+// ---------- Sunflowers: a wild golden field on the meadow's west shoulder ----------
+class SunflowerField {
+  constructor(scene, cx, cz, r, count) {
+    this.cx = cx; this.cz = cz; this.r = r;
+    this.acc = 999;
+    this.season = '';
+    this.droop = 0;
+    const stemG = new THREE.CylinderGeometry(0.035, 0.055, 1, 5);
+    stemG.translate(0, 0.5, 0);
+    const petalG = new THREE.CylinderGeometry(0.3, 0.24, 0.09, 9);
+    const coreG = new THREE.CylinderGeometry(0.14, 0.14, 0.12, 8);
+    this.stemM = new THREE.MeshLambertMaterial({ color: 0x4a6a2a });
+    this.petalM = new THREE.MeshLambertMaterial({ color: 0xf2c230 });
+    this.coreM = new THREE.MeshLambertMaterial({ color: 0x5a3a1a });
+    this.xs = []; this.zs = []; this.ys = []; this.hs = []; this.ph = [];
+    let tries = 0;
+    while (this.xs.length < count && tries < count * 4) {
+      tries++;
+      const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * r;
+      const x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr;
+      const h = terrainHeight(x, z);
+      if (h < WORLD.WATER_LEVEL + 1) continue;
+      this.xs.push(x); this.zs.push(z); this.ys.push(h);
+      this.hs.push(1.5 + Math.random() * 0.9);
+      this.ph.push(Math.random() * Math.PI * 2);
+    }
+    this.n = this.xs.length;
+    this.stems = new THREE.InstancedMesh(stemG, this.stemM, this.n);
+    this.petals = new THREE.InstancedMesh(petalG, this.petalM, this.n);
+    this.cores = new THREE.InstancedMesh(coreG, this.coreM, this.n);
+    for (const m of [this.stems, this.petals, this.cores]) {
+      m.frustumCulled = false;
+      scene.add(m);
+    }
+    this.dummy = new THREE.Object3D();
+    this.v = new THREE.Vector3();
+    this.w = new THREE.Vector3();
+    const col = new THREE.Color();
+    for (let i = 0; i < this.n; i++) {
+      this.petals.setColorAt(i, col.setHSL(0.12 + Math.random() * 0.02, 0.85, 0.5 + Math.random() * 0.08));
+    }
+    if (this.petals.instanceColor) this.petals.instanceColor.needsUpdate = true;
+    this.write(0, 0.3);
+  }
+  write(t, wind) {
+    const d = this.dummy;
+    for (let i = 0; i < this.n; i++) {
+      const gust = (Math.sin(t * 1.2 + this.ph[i]) * 0.05 + Math.sin(t * 0.41 + this.ph[i] * 2) * 0.025) * (1 + wind * 1.6);
+      const gust2 = Math.cos(t * 0.9 + this.ph[i]) * 0.04 * (1 + wind * 1.6);
+      d.rotation.set(gust2, 0, gust);
+      d.position.set(this.xs[i], this.ys[i], this.zs[i]);
+      d.scale.set(1, this.hs[i], 1);
+      d.updateMatrix();
+      this.stems.setMatrixAt(i, d.matrix);
+      d.scale.set(1, 1, 1);
+      this.v.set(0, this.hs[i], 0).applyEuler(d.rotation).add(d.position);
+      d.rotation.set(gust2 + 0.4 + this.droop, 0, gust);
+      d.position.copy(this.v);
+      d.updateMatrix();
+      this.petals.setMatrixAt(i, d.matrix);
+      this.w.set(0, 0.09, 0).applyEuler(d.rotation).add(this.v);
+      d.position.copy(this.w);
+      d.updateMatrix();
+      this.cores.setMatrixAt(i, d.matrix);
+    }
+    this.stems.instanceMatrix.needsUpdate = true;
+    this.petals.instanceMatrix.needsUpdate = true;
+    this.cores.instanceMatrix.needsUpdate = true;
+  }
+  update(dt, t, season, weatherType) {
+    const bare = season === 'winter' || season === 'spring';
+    this.stems.visible = this.petals.visible = this.cores.visible = !bare;
+    if (bare) return;
+    if (season !== this.season) {
+      this.season = season;
+      this.droop = season === 'autumn' ? 0.55 : 0;
+      this.petalM.color.set(season === 'autumn' ? 0xd89a20 : 0xf2c230);
+    }
+    this.acc += dt;
+    if (this.acc < 1 / 15) return;
+    this.acc = 0;
+    const wind = 0.3 + (weatherType === 'rain' || weatherType === 'snow' ? 0.35 : 0)
+      + 0.2 * (0.5 + 0.5 * Math.sin(t * 0.1));
+    this.write(t, wind);
+  }
+}
+
 // ---------- Bison: the old herd on the south meadow ----------
 class BisonHerd {
   constructor(scene, cx, cz) {

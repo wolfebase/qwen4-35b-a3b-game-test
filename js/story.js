@@ -325,7 +325,8 @@ const ACHIEVEMENTS = [
   { id: 'henge', name: 'The Circle Remembers', desc: 'Ride the ring of standing stones after full dark and let the old runes wake.' },
   { id: 'lynx', name: "The Cliffs' Quiet Cats", desc: "Watch a pair of lynx on the Windward Cliffs at first or last light — the valley's shyest cats, deciding whether you are worth the climb." },
   { id: 'storks', name: 'Home by the Long Light', desc: 'Watch a pair of storks cross the valley at first or last light and settle on the farmstead pole.' },
-  { id: 'bison', name: 'Thunder on the Grass', desc: 'Ride among the bison herd on the south meadow and let one of the old ones lift a great head and look back at you.' }
+  { id: 'bison', name: 'Thunder on the Grass', desc: 'Ride among the bison herd on the south meadow and let one of the old ones lift a great head and look back at you.' },
+  { id: 'sunflowers', name: 'The Golden Acre', desc: 'Ride into the wild sunflower field beside the old south road and watch the whole patch turn with the wind.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

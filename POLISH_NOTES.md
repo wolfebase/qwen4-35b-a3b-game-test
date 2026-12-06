@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (sunflower pass)
+
+**Added:** a wild sunflower field on the meadow's south shoulder (36, 268) — 120 instanced plants (stem + petal disc + dark core) 1.5-2.4 m tall, placed by rejection sampling above the water line, with per-plant hue variation and a gust-driven sway rewritten at 15 Hz (three instanced meshes, three draw calls total). Seasonal: bare in spring/winter, bright gold in summer, bowed deep-ochre seed heads in autumn. Riding in unlocks achievement 154, "The Golden Acre". New hook `__game.sunflowers()`.
+
+**Fixed mid-batch:** the first placement (36, 242) sat on the drawbridge's east ramp and raised leaf — the verification screenshots showed a giant dark slab across the frame. Moved the field 26 m south to open ground clear of the bridge span, the old road and the bison herd's ground; re-verified with fresh screenshots.
+
+**Verified headless:** syntax clean; 120 plants placed, hidden in winter, droop 0.55 + ochre petals in autumn; achievement fires inside the field; wide, in-field and autumn screenshots judged by eye — the patch reads as a golden band from the road and as head-high yellow faces from inside, feet planted, nothing clipping. Console clean (0 errors; known three.js deprecation warning only).
+
+**Open (non-critical):** sheep graze through the field's west edge and clip stems at close range — pastoral, but a fence line or a sheep-home nudge away from the patch would clean it. Heads tilt uniformly sunward; real sunflowers track the sun across the day, and following dayNight's sun azimuth would be a lovely one-line change. No bees yet — a few lazy hover particles over the patch in summer would sell it further.
+
 ## 2026-12-06 (bison pass)
 
 **Added:** a bison herd on the south meadow's far edge (60, 262) — four old ones and a calf, brown-boxed with a shoulder hump, shaggy mantle and cream horns, ~50 m off the default spawn so the first thing a free-roam rider can turn toward is living weight. States: graze (head down, bobbing, slow leash back to home ground), walk, stare (a rider inside 30 m pulls some animals' heads up to look back for 4-7 s), trot (crowd within 6 m and they roll out at 5 m/s). Legs swing while walking, heads lerp between poses, everything follows terrainHeight. Stare witness unlocks achievement 153, "Thunder on the Grass". New hook `__game.bison()`.
