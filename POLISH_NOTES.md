@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: the sky wears its whole crown)
+
+**Added — the parhelic circle and its tangent arcs.** On the same cold, clear, low-sun air that raises the sun's two siblings, a white horizontal band now runs the width of the sky through the sun, and a small arc curls tangent over each dog. Three extra meshes inside the existing sundogs group (a 240 m additive band, two ring-segment arcs seated so their crowns touch the dogs' tops), easing on its own clock on the sundogs' gate — the same crystals and the same sun make the circle physically, so it shares their trigger. Achievement 203, "The Sky's Full Crown", fires with its own verse; the HUD total reads 203. Verified headless at the morning light (band 0.28 dayLight): `parh()` eases 0.4 → 0.61, the band reads across the sky in a screenshot facing the sun, the arcs show faintly over the dogs, and depth is right — the band hides behind a nearer house and only runs over the far mountains.
+
+**Honest note — the arcs are the faintest element, and that is faithful.** In the field the upper tangent arcs are the hardest part of the crown to see against a bright sky; here they read as a suggestion at dawn and will read a shade stronger at dusk. The band and the dogs carry the moment. If a future pass wants the arcs bolder, raise `arcMat`'s ceiling, not the band's — the band at full width is already at the edge of "pretty" and "stripe across the frame".
+
+## 2026-12-06 (batch: the frozen river breathes, and two ice bugs die)
+
 ## 2026-12-06 (batch: the frozen river breathes, and two ice bugs die)
 
 **Added — wisps off the ice.** Deep winter glazes the river; at winter twilight (`seasonSnowMix > 0.6`, sun between −0.3 and 0.22) the cold channel gives its heat back to the air: a 26-point additive cloud of soft wisps rises 2.8 m over the water, each on its own life cycle, sway and drift, re-seated along the channel around the rider each frame so the breath always reads in front of the saddle. One Points mesh, no lights, trivial frame cost. First pass read as discrete bubbles at size 2.6 and as nothing at 1.8; landed at 2.2 with a softer alpha falloff and tint 0.75/0.85/0.95 — screenshot-judged at the dawn channel. Hook: `riverSteam()`.
