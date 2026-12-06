@@ -4634,6 +4634,8 @@ class BisonHerd {
     // two boxes per bison that fill out over the mantle and belly when winter sets in
     this.shag = 0;
     this.calfGrowth = 0;      // 0..1, driven from the days on the road in main.js
+    this.wantGrad = false;    // main: rideDays >= 14
+    this.graduated = false;
     this.calf = null;
     const shagM = new THREE.MeshLambertMaterial({ color: 0x201609 });
     const shagMantleG = new THREE.BoxGeometry(1.78, 1.22, 1.45);
@@ -4687,6 +4689,18 @@ class BisonHerd {
       shagSkirt.position.set(0, 0.98, 0.05);
       shagSkirt.visible = false;
       g.add(shagSkirt);
+      // tufts: the winter coat reads shaggy at the silhouette, not like two clean boxes
+      const tuftG = new THREE.BoxGeometry(0.5, 0.42, 0.3);
+      for (let i = 0; i < 3; i++) {
+        const tf = new THREE.Mesh(tuftG, shagM);
+        tf.position.set(-0.6 + i * 0.6, -0.5, 0.62);
+        tf.rotation.z = (i - 1) * 0.22;
+        shagMantle.add(tf);
+      }
+      const tf2 = new THREE.Mesh(tuftG, shagM);
+      tf2.position.set(0.86, -0.3, 0.4);
+      tf2.rotation.x = 0.3;
+      shagSkirt.add(tf2);
       g.scale.setScalar(s);
       const b = {
         g, head, legs, s, shagMantle, shagSkirt,
@@ -4706,6 +4720,21 @@ class BisonHerd {
   }
   update(dt, t, riderPos, season) {
     this.staring = false;
+    // graduation: three days past full height the calf leaves the herd's edge
+    // and takes the bulls' flank — the herd goes on without a calf behind it
+    if (this.wantGrad && this.calf) {
+      const c = this.calf;
+      c.grow = false;
+      c.s = 0.95;
+      c.g.scale.setScalar(0.95);
+      const a = Math.random() * Math.PI * 2;
+      c.hx += Math.cos(a) * 26;
+      c.hz += Math.sin(a) * 26;
+      c.tx = c.hx; c.tz = c.hz;
+      c.state = 'walk'; c.st = 8;
+      this.calf = null;
+      this.graduated = true;
+    }
     // the coat eases in with the season and back out with the thaw
     this.shag += ((season === 'winter' ? 1 : 0) - this.shag) * Math.min(1, dt * 0.5);
     const shagOn = this.shag > 0.02;

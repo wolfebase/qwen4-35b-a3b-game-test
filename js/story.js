@@ -367,7 +367,8 @@ const ACHIEVEMENTS = [
   { id: 'cavemouth', name: 'The Mouth of the Old Hill', desc: 'Stand at the dark door of the Wolfwood cave, under the tawny eyes — the cool air breathes out to meet you.' },
   { id: 'caveecho', name: 'What the Hill Answers', desc: 'Call into the dark of the Wolfwood cave and wait — three replies, a little further off each time.' },
   { id: 'leafkick', name: 'The Autumn Gives Way', desc: 'Take a leaf pile at speed and scatter it across the valley — it regrows by morning.' },
-  { id: 'owlanswer', name: 'The Wood Answers Back', desc: 'Howl at night within earshot of the Wolfwood owls, and wait — hoot for hoot.' }
+  { id: 'owlanswer', name: 'The Wood Answers Back', desc: 'Howl at night within earshot of the Wolfwood owls, and wait — hoot for hoot.' },
+  { id: 'calfleaves', name: 'The Herd Carries On', desc: 'Let the calf you watched grow run with the bulls — the herd goes on without a calf behind it.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

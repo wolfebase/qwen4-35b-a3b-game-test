@@ -2,6 +2,18 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: the herd carries on)
+
+**Added — the calf graduates (achievement 196, "The Herd Carries On").** The calf grew over the days on the road (growth milestones at day 5 and 11) but never left the herd's edge — the logged open item. Now, three days past full height (`rideDays >= 14`), it graduates: `grow` off, scale completed to 0.95 (adult range is 0.9–1.05), a new grazing home 26 m out on a random bearing, walking state, and it keeps the herd's existing stare/trot/graze cycle as an adult. The calf hook now returns `{gone: true}` after graduation — before this the hook would have thrown on a null `bisonHerd.calf`. Witness line: "The grown calf leaves the herd's edge — it runs with the bulls now, and the valley raised it while you rode."
+
+**Added — winter coat tufts.** The winter shag was two clean boxes (mantle + skirt) over the body — a heavier coat, not a shaggy one. Three tuft boxes hang off the mantle's lower edge and one off the skirt's side, scaled with the coat, so the silhouette breaks up. Close-up screenshot judged: reads angular-shag at arm's length, subtle at distance — honest about that in the section, the tufts are a silhouette fix, not a fur system.
+
+**Trap, recorded — the grep that nearly shipped a duplicate.** This batch started as twilight bats wheeling around the rider, written and wired, and `node --check` caught `Identifier 'bats' has already been declared`: `buildBats(scene)` at main.js:1083 — the old mine's dusk bats — already existed. The inventory grep that missed it: `grep -rn "\bbat\b\|bats\|…"` on macOS BSD grep, where the `\b`-in-BRE semantics and a `head -6` truncation filled the output with "den" matches inside "hidden"/"warden" and never reached the real hits. The bat patch was reverted whole before any commit (fx class, three main.js wires, the story entry, one stray blank line — tree verified clean with `git status`). Rule for this repo: stem greps without `\b`, never `head`-truncate, and let `node --check`'s identifier collisions be the last line of defense, not the first.
+
+**Identified, not built — the pale round bodies.** Day and winter herd screenshots show pale rounded animals with dark legs beside the bison; compared across seasons they are the pre-existing sheep (and lambs), not a new system and not the winter coat. Noted so nobody builds a sheep twice.
+
+**Verification:** `node --check` clean; session `?v=32`: calf hook `(62, 267)` at scale 0.6, `setSeason('winter')` → shag 0.93, close-up screenshot of the coat; session `?v=33` with `localStorage longRideHome.days = 14`: calf hook `{gone: true}`, witness toast live, HUD counter 5/196 → 7/196 (calfleaves plus the ambient day-milestone "The Valley Turns"); console 0 errors in both.
+
 ## 2026-12-06 (batch: the sheet learns two small hands, and the owl answers)
 
 **Added — touch routes for stone-skip (Z) and cooking (Q): the long-open item, closed.** Two more action rows on the menu sheet: 🪨 Skip a stone ("at the Blue Spring — stones off the water") and 🍳 Cook a fish ("at camp, with a catch in the saddlebag"). They dispatch the same KeyZ / KeyQ keydowns the keyboard path uses, with in-row guards that name the place instead of failing silently: away from the spring, "No water here worth skipping — the Blue Spring is where stones fly."; away from camp, "The pot hangs at camp — rest by a fire first."; at camp with an empty saddlebag, "Saddlebag empty — a catch from the spring or the ford would do.". Verified headless at 390x844: nine rows, scrollHeight == clientHeight (576) — nothing scrolls in portrait; landscape still scrolls inside the existing cap.
@@ -735,7 +747,7 @@ And virga: rain that evaporates before it lands. `class Virga` (fx.js) hangs twe
 
 **Verified headless:** syntax clean; teleports west/east/inside the herd probed all four states (graze at distance, stare fired, trot when crowded), achievement unlocked, and both screenshots judged by eye — the herd reads as humped brown cliffs grazing among the meadow flowers, feet planted, clear of the barn, road and river. Console clean (0 errors; known three.js deprecation warning only).
 
-**Open (non-critical):** ~~the mantle hides most of the body color in shadow, so at distance the herd reads near-black rather than brown — a one-notch lighter body would sell the hide~~ — fixed 2026-12-06 (depth pass), hide one notch lighter. ~~No winter treatment yet: no breath in the cold air while the horse has its BreathPuffs~~ — winter breath added, the horse's own BreathPuffs reused per animal. Still open: no shaggier winter silhouette, and the calf never grows up or leaves the herd.
+**Open (non-critical):** ~~the mantle hides most of the body color in shadow, so at distance the herd reads near-black rather than brown — a one-notch lighter body would sell the hide~~ — fixed 2026-12-06 (depth pass), hide one notch lighter. ~~No winter treatment yet: no breath in the cold air while the horse has its BreathPuffs~~ — winter breath added, the horse's own BreathPuffs reused per animal. ~~Still open: no shaggier winter silhouette, and the calf never grows up or leaves the herd.~~ Both closed 2026-12-06 (herd-carries-on batch): coat tufts break the silhouette, and the calf graduates at day 14 into the bulls' flank.
 
 ## 2026-12-06 (storks pass)
 
