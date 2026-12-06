@@ -486,6 +486,16 @@
       transform: none; text-align: left; font-size: 13px; padding: 6px 10px;
       width: max-content; max-width: calc(100vw - 114px);
     }
+    /* the discovery banner sat at 30% — straight onto the prompt stack on
+       phones; 52% puts it in the band below the stamina, and the soft plate
+       keeps the gold text off the faint touch-button circles behind it */
+    #discovery {
+      top: 52%;
+      background: rgba(10, 12, 16, 0.55);
+      border-radius: 12px;
+      padding: 8px 16px;
+    }
+    #discovery .name { font-size: 24px; }
     #wanted { bottom: calc(14vh + 74px); right: 12px; font-size: 16px; }
     #minimap {
       top: 102px; right: 12px; bottom: auto; left: auto;

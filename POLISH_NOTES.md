@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (discovery-banner pass: the phone layout bug caught in a screenshot)
+
+**Fixed — a real portrait collision, found by reading my own screenshot:** the menu-sheet probe frame showed the discovery banner ("DISCOVERED / The Old Farmstead") landing straight on the portrait prompt stack — `#discovery` sits at `top: 30%`, which on a 844 px phone is y≈253, inside the prompt box (219-265) and grazing the stamina bar (292). On desktop 30% is open sky, so this only ever bit phones. The banner now sits at 52% — the band between stamina and the upper touch rows — with a smaller 24 px name and a soft dark plate (`rgba(10,12,16,0.55)`, 12 px radius, 8/16 padding) so the gold text never fuses with the faint touch-button circles behind it; without the plate the ✕ button's glyph read as part of the name ("XThe Old"). Landscape phones keep the 30% centre lane (the portrait rule is scoped to the `max-width: 700px` block, so desktop is untouched).
+
+**Verification:** rect-overlap probe of discovery vs prompt/toast/freeroam/stamina at 390x844, 375x667 and 844x390 — false everywhere, banner opacity ≈1 at trigger in all three; portrait screenshot judged by eye (plate reads as intentional UI, buttons dimmed beneath it, prompt stack clear).
+
+**Probe trap worth remembering:** playwright-cli reuses one browser session across `run-code` calls, and discovery fires once per profile — a re-probe in the same session measured opacity 0 and a blank screenshot until the session was closed and reopened. Any probe that triggers a one-shot discovery or achievement needs a fresh session, or a `localStorage.clear()` + reload first.
+
 ## 2026-12-06 (sky pass: four more constellations to name)
 
 **Added:** four constellations filling the empty arcs of the dome — The Heron (az 55), The Well (az 135), The Road North (az 210), The Ferry (az 285), each with pts/edges/lines in the existing shape of the array, so the build loop, the gaze-naming loop, the persistent `longRideHome.stars` save and the journal's star rows pick them up untouched. The naming count was hardcoded in three places and is now generic: the naming toast's `(n/5)` became `(n/CONSTELLATIONS.length)`, the "All five burn overhead" completion toast is count-free, and the `skyward` achievement description says "every constellation overhead". Naming also gained the phone haptic tick (20 ms) alongside the chime, matching the achievement tick already in `unlockAch`. Hook `cons()` (name + named) for probes.
