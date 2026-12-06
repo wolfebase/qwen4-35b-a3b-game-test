@@ -3787,6 +3787,12 @@
 
   function save() {
     try {
+      // freeroam must never clobber a story save: one click on "Free Roam Only"
+      // used to autosave over the chapter progress and the story was gone at the
+      // next reload (the freeroam note then replaced it on the title). A story
+      // save outranks freeroam; a freeroam-only player has no story save to lose.
+      const prev = loadSave();
+      if (prev && prev.mode === 'story' && state.mode === 'freeroam') return;
       localStorage.setItem(SAVE_KEY, JSON.stringify({
         mode: state.mode === 'freeroam' ? 'freeroam' : 'story',
         chapter: state.chapter,
@@ -6712,6 +6718,21 @@
     const moonGlintNight = (weather.type === 'none' || weather.intensity < 0.25) ? nightFactor : 0;
     glints.update(dt, lastDayLight, sunLow * 0.8, moonGlintNight, dayNight.moon, dayNight.lunarDay);
     tracks.update(dt);
+    // near-camera guard (scan pass): arriving at Grandpa's marker put the chase
+    // camera inside the memorial stone; the stone and its plaque fade out as the
+    // camera closes within ~4.5 m — never from a distance, so the landmark still
+    // reads from the ride in. (Canopy wedges were attempted here and reverted:
+    // see the 2026-12-06 guard note in POLISH_NOTES.)
+    {
+      const dStone = Math.hypot(camera.position.x - marker.x, camera.position.z - marker.z);
+      const fade = THREE.MathUtils.clamp((dStone - 2.2) / 2.2, 0, 1);
+      for (const idx of [0, 3]) {
+        const mat = marker.group.children[idx].material;
+        mat.transparent = true;
+        mat.opacity = fade;
+        marker.group.children[idx].visible = fade > 0.02;
+      }
+    }
     if (!wolfMode && Math.abs(rider.speed) > 2) {
       trackAcc += dt;
       const interval = Math.abs(rider.speed) > 16 ? 0.18 : 0.34;
