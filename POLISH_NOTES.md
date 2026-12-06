@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: the valley remembers the ride — pack prints + hoof dust)
+
+**Fixed — prints only existed while it was snowing.** `SnowTracks` took the falling-snow intensity and nothing else, so a cold clear morning over a settled pack showed no trace of the ride at all. The caller now passes `max(falling intensity, seasonSnowMix)`: deep winter prints whether or not the sky is working. Verified on a fresh session: 51 prints alive after a 4 s clear-winter ride, 71 after an arc; the arc screenshot shows the trail curving across the pack, reading as a track and not as dots.
+
+**Added — dry-ground hoof dust.** Galloping over dry country (no pack, no rain, no blizzard, speed > 7) now kicks a small tan puff behind the hooves every 0.5 s, from the existing particle pool — no new system, no new mesh, nothing to leak on a weak GPU. Deliberately a shimmer at 94 km/h, not a sandstorm; the summer gallop screenshot shows it as a faint trail under the tail.
+
+**Verification:** `node --check` clean; fresh-session probe: winter pack prints counted and judged by eye (arc frame), summer gallop dust judged by eye, 0 console errors in every run.
+
 ## 2026-12-06 (batch: labels that don't overprint, swans with dry beaks, a look-up cue)
 
 **Fixed — world-map label overprint.** The 640 px valley map drew every discovered name straight above its dot, so landmarks 12 m apart (Mara's Cabin / The Wolfwood) overprinted into one blob. Labels now test placed boxes and stack upward with a faint leader line, then below, and skip to dot-only if every band is taken — the minimap's existing skip logic already handled the disc, both surfaces read clean now. Verified on a screenshot: two clean lines where a blob used to be.

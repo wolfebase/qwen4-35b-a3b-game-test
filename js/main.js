@@ -6113,11 +6113,23 @@
     updateWindChimes(windChimes, dt, windStrength);
     leafFall.update(dt, active().pos, windStrength, t);
     reeds.update(dt, windStrength);
+    // fresh snow falls into prints; a settled winter pack takes prints too —
+    // a cold clear morning should still show where the ride has been
     snowTracks.update(dt, rider.pos, rider.heading, rider.speed,
-      weather.type === 'snow' ? weather.intensity : 0);
+      Math.max(weather.type === 'snow' ? weather.intensity : 0, seasonSnowMix));
     const cold = weather.type === 'snow' ? weather.intensity : 0;
     breathAcc += dt;
     if (cold > 0.1 && breathAcc > 1.4) { breathAcc = 0; emitBreath(particles, active().pos, active().heading, cold); }
+    // dry-season gallop kicks a low dust trail off the hooves
+    dustAcc += dt;
+    if (dustAcc > 0.5 && rider.speed > 7 && seasonSnowMix < 0.3 &&
+        weather.type !== 'rain' && blizzard.active <= 0 && state.mode !== 'title') {
+      dustAcc = 0;
+      const dp = active().pos;
+      particles.burst(
+        new THREE.Vector3(dp.x - Math.sin(rider.heading) * 1.3, terrainHeight(dp.x, dp.z) + 0.25, dp.z - Math.cos(rider.heading) * 1.3),
+        DUST_TAN, 5, 0.5, 1.1, 0.35);
+    }
 
     // night crickets + evening birds hand off at dusk; stone circle glow
     const isNight = nightFactor > 0.55;
@@ -8346,7 +8358,8 @@
     checkDiscovery();
   }
   let dustTimer = 0, thunderTimer = 12, nightFactor = 0, input_gallop_flag = false, trackAcc = 0,
-      hoofAcc = 0, hoofBeats = 0, lastSurf = '', lastGallop = false, lastDayLight = 1, starsSeen = 0, breathAcc = 0, birdTimer = 4, wasRaining = false, horseShakeT = 0, snowTrailDist = 0, stonePulseT = 0, splashAcc = 0, lastSnowMix = -1;
+      hoofAcc = 0, hoofBeats = 0, lastSurf = '', lastGallop = false, lastDayLight = 1, starsSeen = 0, breathAcc = 0, birdTimer = 4, wasRaining = false, horseShakeT = 0, snowTrailDist = 0, stonePulseT = 0, splashAcc = 0, lastSnowMix = -1, dustAcc = 0;
+  const DUST_TAN = new THREE.Color(0xc9b391);
   let prevNightFactor = 0, cometNightCooldown = 1, touchPulse = 0, prevDayLight = 0, prevMist = 0;
   let constellationSeen = false;
   try { constellationSeen = localStorage.getItem('longRideHome.constellation') === '1'; } catch (e) {}
