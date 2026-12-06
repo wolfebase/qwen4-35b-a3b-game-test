@@ -8594,3 +8594,75 @@ class Cumulus {
     }
   }
 }
+
+// ---------- Satellite pass: one steady light crossing the night ----------
+// Not a shooting star: a satellite carries no fire streak and does not twinkle —
+// it crawls the dome over ~80 s and is gone. A bright head with six fading
+// echoes behind it, anchored to the camera at sky radius so distance never
+// changes, on a slow cycle (one pass every few clear nights' minutes).
+function makeSatGlow() {
+  const c = document.createElement('canvas');
+  c.width = 32; c.height = 32;
+  const g = c.getContext('2d');
+  const r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  r.addColorStop(0, 'rgba(255,246,224,1)');
+  r.addColorStop(0.35, 'rgba(255,240,210,0.55)');
+  r.addColorStop(1, 'rgba(255,240,210,0)');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+}
+
+class Satellite {
+  constructor(scene) {
+    this.op = 0; this.active = false; this.wait = 260; this.t = 0; this.dur = 82;
+    this.a0 = Math.random() * Math.PI * 2;
+    this.tex = makeSatGlow();
+    this.head = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+    this.head.scale.setScalar(18);
+    this.head.visible = false;
+    scene.add(this.head);
+    this.echoes = [];
+    for (let i = 0; i < 6; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+      s.scale.setScalar(10 - i * 1.2);
+      s.visible = false;
+      scene.add(s);
+      this.echoes.push(s);
+    }
+    this._d = new THREE.Vector3();
+  }
+  _dirAt(p, out) {
+    const az = this.a0 + p * 1.6;
+    // peak ~15 deg, not overhead: the follow camera pitches slightly down and
+    // its top edge sits near +20 deg — a first pass at 50 deg and a second at
+    // 29 deg both spent the middle of the crossing off the top of frame.
+    // A low crawl just above the ridge stays catchable at every heading.
+    const el = 0.05 + Math.sin(Math.PI * Math.min(1, Math.max(0, p))) * 0.26;
+    return out.set(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
+  }
+  update(dt, camPos, nightOK) {
+    if (this.active) {
+      this.t += dt;
+      const p = this.t / this.dur;
+      if (p >= 1) { this.active = false; this.op = 0; this.wait = 300 + Math.random() * 300; }
+      else this.op = Math.min(1, Math.sin(Math.PI * p) * 2.4);
+    } else {
+      this.wait -= dt;
+      if (this.wait <= 0 && nightOK) { this.active = true; this.t = 0; this.a0 = Math.random() * Math.PI * 2; }
+    }
+    const vis = this.op > 0.02;
+    this.head.material.opacity = this.op * 0.95;
+    for (let i = 0; i < this.echoes.length; i++) this.echoes[i].material.opacity = this.op * (0.42 - i * 0.06);
+    this.head.visible = vis;
+    for (const s of this.echoes) s.visible = vis;
+    if (!vis) return;
+    const p = this.t / this.dur;
+    this._dirAt(p, this._d);
+    this.head.position.copy(camPos).addScaledVector(this._d, 1500);
+    for (let i = 0; i < this.echoes.length; i++) {
+      this._dirAt(Math.max(0, p - (i + 1) * 0.014), this._d);
+      this.echoes[i].position.copy(camPos).addScaledVector(this._d, 1500);
+    }
+  }
+}

@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (satellite pass: one steady light crossing the night)
+
+**Added:** satellite passes. `class Satellite` (fx.js): a bright head sprite with six fading echo sprites behind it, anchored to the camera at sky radius 1500 so distance never changes, crawling the dome over ~82 s on a 300-600 s cycle — steady and unhurried, no fire streak and no twinkle, because that is what a satellite actually is. Gate: clear + nightFactor > 0.55 + not title. Witness over 0.5 unlocks achievement 176 "The Slow Star" with the make-a-wish toast. Hooks `sat()` (op, pass fraction, head position for projection) and `forceSat()`. Seven sprites, visible only during a pass — phones pay nothing otherwise.
+
+**Three probe rounds on the arc, all camera-truth:** the first pass peaked at 50° elevation and spent the middle of the crossing off the top of the follow camera's frame (projection debug: `inFront: true` but sy -684); a second at 29° still cropped (sy -66) because the follow camera pitches slightly down and its top edge sits near +20°. The arc now peaks ~15° — a low crawl just above the ridge line, catchable at every heading, and prettier for it: the light skims the peaks under the aurora. Echo opacity and head size got one boost after the first crop showed the trail too faint to read as motion — motion is the cue that separates a satellite from a star.
+
+**Verification:** `node --check` on every touched file; fresh-session probe: day gate refuses `forceSat()` (op 0), night pass reaches op 1 with the witness and card, head projected into frame and crop screenshots judged by eye across the arc iterations; 0 console errors.
+
+**Open (non-critical):** the pass is witness-by-accident — nothing points the player at the sky when a pass is live, so a first pass can be missed entirely; a faint "look up" nudge toast on pass start would fix it but adds a toast to an already busy night, so it waits for a player report.
+
 ## 2026-12-06 (cumulus pass: cotton towers on a still summer afternoon)
 
 **Added:** fair-weather cumulus. `class Cumulus` (fx.js): five masses of faceted Lambert puffs on a ring at r 620-880, y 150-202 — just above the mid ridge line, ~13° elevation, so they tower over the ridge instead of cropping at the top of frame. Each mass runs its own life cycle (build over the first third, hold, dissolve over the last quarter, ~210-370 s) with staggered phases, grows as it builds, and drifts slow with the wind; an anchor puff under each base is what makes it read as towering rather than fluffy. Gate: summer + clear + time 0.36-0.66 + not title, eased over ~4 s (`master`). Witness over 0.6 unlocks achievement 175 "The Fair-Weather Sailors". Hook `cumulus()`. The whole group goes `visible=false` outside the gate, so phones pay nothing in the other seasons.

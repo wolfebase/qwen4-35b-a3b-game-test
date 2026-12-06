@@ -347,7 +347,8 @@ const ACHIEVEMENTS = [
   { id: 'nacreous', name: 'Mother-of-Pearl', desc: 'Ride a clear winter twilight and watch nacreous clouds — stratospheric ice combing the last light into pastel ribbons.' },
   { id: 'alpenglow', name: 'Alpenglow', desc: 'Watch the snowlines catch the last rose light of a clear morning or evening while the valley waits below in shadow.' },
   { id: 'crepuscular', name: 'Shafts of the Gap', desc: 'Stand in a golden-hour window and watch crepuscular rays cut the air into golden shafts, converging on the sun.' },
-  { id: 'cumulus', name: 'The Fair-Weather Sailors', desc: 'Ride a still summer afternoon and watch cumulus towers build over the ridge, hold, and dissolve.' }
+  { id: 'cumulus', name: 'The Fair-Weather Sailors', desc: 'Ride a still summer afternoon and watch cumulus towers build over the ridge, hold, and dissolve.' },
+  { id: 'satellite', name: 'The Slow Star', desc: 'Catch a satellite crossing the night sky — steady and unhurried, no fire and no twinkle.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
