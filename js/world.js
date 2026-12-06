@@ -3461,3 +3461,85 @@ function buildSeasonDressing(scene) {
   scene.add(autumn, spring, summer, winter);
   return { autumn, spring, summer, winter };
 }
+
+// ---------- Wayfinding signposts ----------
+// A post with arrow planks that genuinely point at their landmark, text and
+// distance burned into a canvas texture. Two planes per plank, the back one
+// from a pre-mirrored canvas, so the board reads correctly from either side.
+function drawSignPlank(ctx, W, H, label, mirror) {
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  if (mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+  // arrow silhouette: body + tip
+  const tip = 84;
+  ctx.beginPath();
+  ctx.moveTo(0, 6);
+  ctx.lineTo(W - tip, 6);
+  ctx.lineTo(W - 6, H / 2);
+  ctx.lineTo(W - tip, H - 6);
+  ctx.lineTo(0, H - 6);
+  ctx.closePath();
+  ctx.fillStyle = '#8a6a4a';
+  ctx.fill();
+  ctx.strokeStyle = '#5f4630';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  // wood grain
+  ctx.strokeStyle = 'rgba(95,70,48,0.35)';
+  ctx.lineWidth = 2;
+  for (let i = 1; i <= 3; i++) {
+    const y = (H / 4) * i;
+    ctx.beginPath(); ctx.moveTo(10, y); ctx.lineTo(W - tip - 6, y); ctx.stroke();
+  }
+  // label, shrinking until it fits the board
+  let size = 58;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f0e6d2';
+  while (size > 26) {
+    ctx.font = 'bold ' + size + 'px Georgia, serif';
+    if (ctx.measureText(label).width <= W - tip - 40) break;
+    size -= 4;
+  }
+  ctx.fillText(label, 26, H / 2 + 2);
+  ctx.restore();
+}
+function buildWaySignpost(scene, x, z, rows) {
+  const g = new THREE.Group();
+  const gy = terrainHeight(x, z);
+  const postMat = new THREE.MeshLambertMaterial({ color: 0x6a4a30 });
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 2.5, 6), postMat);
+  post.position.set(x, gy + 1.25, z);
+  g.add(post);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.22, 6), postMat);
+  cap.position.set(x, gy + 2.6, z);
+  g.add(cap);
+  const n = rows.length;
+  rows.forEach((r, i) => {
+    const dx = r.x - x, dz = r.z - z;
+    const d = Math.hypot(dx, dz);
+    const dist = d < 950 ? (Math.round(d / 10) * 10) + ' m' : (d / 1000).toFixed(1) + ' km';
+    const label = r.name.toUpperCase() + ' · ' + dist;
+    const yaw = Math.atan2(-dz, dx);
+    const W = 512, H = 116;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    drawSignPlank(cv.getContext('2d'), W, H, label, false);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.anisotropy = 4;
+    const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5 });
+    const holder = new THREE.Group();
+    holder.position.set(x, gy + 2.05 - i * 0.42, z);
+    holder.rotation.y = yaw;
+    // two faces, back-to-back: the second plane is turned around, which is
+    // all the mirroring a double-sided board needs
+    const faceA = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.34), mat);
+    faceA.position.z = 0.012;
+    const faceB = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.34), mat);
+    faceB.rotation.y = Math.PI;
+    faceB.position.z = -0.012;
+    holder.add(faceA, faceB);
+    g.add(holder);
+  });
+  scene.add(g);
+  return { x, z, rows };
+}
