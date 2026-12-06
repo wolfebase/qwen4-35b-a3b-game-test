@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: calm skies, and a settings sheet that scrolls)
+
+**Added — "Calm skies" (settings), a photosensitivity toggle.** The storm's flash is a double-strike flicker — `sin(t*60)`, a ~9 Hz full-scene strobe. Real lightning; not for every eye. A new settings row swaps it for one soft decaying glow (`pow(t/0.35, 1.6)`) while the storm stays whole: rain, thunder, the mill's corona all keep working. Persisted in localStorage like the quality pin; default off so the drama stays for anyone who wants it. Hooks `flashI()` and `calm()`.
+
+**Fixed — the settings sheet clipped on short screens.** `#settings` is absolutely positioned with no height cap: on a 390 px landscape phone six rows already ran to the bottom edge, and a seventh would have pushed the Close button off-screen. The panel now caps at `calc(100vh - 80px)` and scrolls — measured at 844x390: panel rows 60-370 inside a 308 px client box with 320 px of content, Close reachable.
+
+**Removed — a duplicate winter-breath system, caught before commit.** This batch started as "winter breath: the horse's weather in cold air" and was fully written — pooled sprites, muzzle anchor, achievement 191 — when the inventory-grep's second pass found the valley already had it: `BreathPuffs` + `emitBreath` (fx.js:2028), a muzzle anchor on the neck pivot (main.js:240), a cold-gated emitter in the loop and the achievement `frostbreath`, "White Ghosts". The first grep piped through `head -4` and cut the hit list off before main.js — the rule worked, the pipe didn't. All of it (system, call, hook, achievement) deleted pre-commit; nothing shipped twice.
+
+**Verification:** `node --check` clean on main/fx/story; fresh session: calm row present with both options; flash captured at 60 Hz through `flashI()` — default stroke **6 direction reversals** in a 20-sample flash, calm skies **0 reversals** (monotone decay, peak 2.22), storm still active in both; toggle wired through the real select and persisted; landscape-overflow numbers above; phone portrait frame judged by eye (seven rows, sheet reads clean); console 0 errors.
+
 ## 2026-12-06 (batch: St. Elmo keeps the mill)
 
 **Added — St. Elmo's fire on the weathervane (achievement 190, "The Saint on the Mill").** The optics shelf — green flash, fogbow, sundogs, glory, moonhalo, moonbow, noctilucent — had one storm-time entry missing: the corona discharge that burns on sharp points in a thunderstorm's field, a blue-violet flame that does not burn. The Old Windmill's vane is the valley's highest point, so the storm got a saint of its own up there: an additive corona sprite plus a faint blue point light at the vane tip, lit only while `storm.active` and scaled by rain intensity. It breathes under a fast flicker and **spikes on every lightning strike** — the sky testing the mill — and fades out with the rain so the last drop leaves the vane dark. First sighting within 45 m unlocks the achievement with its toast. Hook `elmo()`.

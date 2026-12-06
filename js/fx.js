@@ -1690,6 +1690,7 @@ class Storm {
     this.timer = 4 + Math.random() * 8;
     this.flashT = 0;
     this.active = false;
+    this.calm = false;   // calm skies: soft decay instead of the strobe flicker
   }
 
   // intensity 0..1 driven by weather (rain) — storms roll in and out
@@ -1711,9 +1712,13 @@ class Storm {
 
     if (this.flashT > 0) {
       this.flashT -= dt;
-      // double-strike flicker
+      // the double-strike flicker is a ~9 Hz full-scene strobe — real lightning,
+      // but not for every eye. Calm skies trades the flicker for one soft
+      // decaying glow: the strike still reads, the scene stops stuttering.
       const t = this.flashT;
-      this.light.intensity = (Math.sin(t * 60) > 0 ? 1 : 0.3) * (t / 0.35) * 2.4;
+      this.light.intensity = this.calm
+        ? Math.pow(t / 0.35, 1.6) * 2.4
+        : (Math.sin(t * 60) > 0 ? 1 : 0.3) * (t / 0.35) * 2.4;
     } else {
       this.light.intensity = 0;
     }

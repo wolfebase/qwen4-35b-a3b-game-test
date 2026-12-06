@@ -259,6 +259,8 @@
     position: absolute; top: 60px; left: 18px; pointer-events: auto; z-index: 6;
     background: rgba(12, 16, 24, 0.92); border: 1px solid rgba(240, 232, 216, 0.3);
     border-radius: 6px; padding: 18px 22px; color: #f0e8d8; width: 280px; font-size: 14px;
+    /* short screens (landscape phones) get a scroll, never a clipped Close button */
+    max-height: calc(100vh - 80px); overflow-y: auto;
   }
   #settings h3 { font-size: 15px; letter-spacing: 2px; margin-bottom: 12px; color: #e8b04a; font-weight: normal; text-transform: uppercase; }
   #settings .row { display: flex; justify-content: space-between; align-items: center; margin: 9px 0; }
@@ -720,6 +722,8 @@
       <select id="set-minimap"><option value="on">On</option><option value="off">Off</option></select></div>
     <div class="row"><span>Quality</span>
       <select id="set-quality"><option value="auto">Auto — drops when slow</option><option value="low">Low — thin pixels</option><option value="high">High — full pixels</option></select></div>
+    <div class="row"><span>Calm skies</span>
+      <select id="set-calm"><option value="off">Off — full storm light</option><option value="on">On — soft flashes</option></select></div>
     <div class="close"><button id="set-close">Close</button></div>
   </div>
   <div id="stamina-wrap"><div class="label">Stamina</div><div id="stamina-bar"><div id="stamina-fill"></div></div></div>
