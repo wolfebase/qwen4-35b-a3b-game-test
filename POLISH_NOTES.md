@@ -2,6 +2,18 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (crepuscular pass: golden shafts through a cloud gap)
+
+**Added:** crepuscular rays. `class Crepuscular` (fx.js): six additive quads on a slow "gap cycle" (open ~45 s, closed 260-500 s), gated to clear weather and a golden-hour sun elevation (0.1-0.52, i.e. morning/afternoon low sun, never title). Each quad is a cylindrical billboard aligned to the sun vector — long axis toward the sun, face turned to the camera around that axis — so the fan reads as one bundle from wherever the rider stands; a canvas shaft texture fades both ends to nothing, so no hard cut where a shaft meets terrain or sky. Witness over 0.5 unlocks achievement 174 "Shafts of the Gap". Hooks `crepuscular()` / `forceRays()`. Six transparent quads, four matrix builds per frame — phone-safe.
+
+**Three probe rounds to get the read right, and the middle one was a real bug:** the fan centre was based on `terrainHeight` 190 m ahead, which climbs the ridge — the whole fan projected at screen y≈15, over the top of frame, leaving only its faded tail as faint smudges over the mountains (projected the six centres through the camera to see it: y 13-16). Anchoring the fan to the *rider's* ground (+55) put the bodies in frame; opacity 0.34→0.6 and a warmer gold (0xffc478) gave the shafts presence against the hazy sky. Final frame judged by eye: shafts converge from above the frame and fan down across the peak line — the iconic read.
+
+**Gates verified both directions:** rain at the golden hour decays op 0.83→0.17; at noon `forceRays()` is refused by the elevation gate (op stays ≤0.04); the cycle closes on its own after the hold.
+
+**Verification:** `node --check` on every touched file; fresh-session probes at golden hour (screenshot judged), rain gate, noon gate, plus an in-page projection debug of the six shaft centres; 0 console errors in every run.
+
+**Open (non-critical):** against the brightest part of a hazy sky the shafts read pale rather than gold — true to morning haze, and the convergence plus the toast carry the discovery; if they ever need more punch the move is a slightly warmer sky at golden hour, not brighter quads.
+
 ## 2026-12-06 (alpenglow pass: the snowlines catch the last light)
 
 **Added:** alpenglow. The peak ring already got a generic dusk haze (everything lerped toward orange near the horizon), but real alpenglow is the opposite shape: a narrow window when the sun is just below the valley's horizon, snow caps only, rose not orange, glowing while the valley floor sits in shadow. Now in the per-frame peak-tint block (main.js): a sine-bell window at 0.18-0.26 and 0.74-0.82, gated on clear weather, eased in/out (`alpOp`, ~1 s time constant); the snow materials lerp toward rose (0.72/0.82 strength, rock untouched so it stays cold) and carry a faint emissive rose glow (`ag = alpOp * 0.42`, set every frame so it dies to black with the window). Witness over 0.45 fires achievement 173 "Alpenglow" + a priority toast, gated off the title screen. New hook `alpenglow()`. No new geometry, no new draw calls — four colour writes per frame.

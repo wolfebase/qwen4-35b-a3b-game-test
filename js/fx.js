@@ -8427,3 +8427,105 @@ class Nacreous {
     }
   }
 }
+
+// ---------- Crepuscular rays: golden shafts through a cloud gap ----------
+// Golden-hour windows on a clear sky, on a slow gap cycle: shafts converge on
+// the sun over the middle-distance valley, then the "cloud" passes and they
+// close. Each quad is a cylindrical billboard aligned to the sun vector: long
+// axis toward the sun, face turned to the camera, so the fan reads as one
+// bundle from wherever the rider stands. Both texture ends fade to nothing,
+// so the shafts never show a hard cut where they meet terrain or sky.
+function makeShaftTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 256;
+  const g = c.getContext('2d');
+  const edge = g.createLinearGradient(0, 0, 64, 0);
+  edge.addColorStop(0, 'rgba(255,255,255,0)');
+  edge.addColorStop(0.5, 'rgba(255,255,255,1)');
+  edge.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = edge;
+  g.fillRect(0, 0, 64, 256);
+  g.globalCompositeOperation = 'destination-in';
+  const vert = g.createLinearGradient(0, 0, 0, 256);
+  vert.addColorStop(0, 'rgba(0,0,0,0)');
+  vert.addColorStop(0.3, 'rgba(0,0,0,0.8)');
+  vert.addColorStop(0.62, 'rgba(0,0,0,0.62)');
+  vert.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = vert;
+  g.fillRect(0, 0, 64, 256);
+  return new THREE.CanvasTexture(c);
+}
+
+class Crepuscular {
+  constructor(scene) {
+    this.op = 0; this.on = false; this.wait = 150; this.hold = 0;
+    this.tex = makeShaftTexture();
+    this.group = new THREE.Group();
+    this.group.visible = false;
+    scene.add(this.group);
+    this.rays = [];
+    for (let i = 0; i < 6; i++) {
+      const w = 10 + (i % 3) * 7;
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, 210),
+        new THREE.MeshBasicMaterial({
+          map: this.tex, color: 0xffc478, transparent: true, opacity: 0,
+          fog: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+        })
+      );
+      this.group.add(m);
+      this.rays.push(m);
+    }
+    this._dir = new THREE.Vector3();
+    this._sun = new THREE.Vector3();
+    this._side = new THREE.Vector3();
+    this._vp = new THREE.Vector3();
+    this._z = new THREE.Vector3();
+    this._x = new THREE.Vector3();
+    this._m = new THREE.Matrix4();
+  }
+  update(dt, riderPos, camPos, sunPos, gateOK) {
+    // gap cycle: open ~45 s, then the cloud passes for a few minutes
+    if (this.on) {
+      this.hold += dt;
+      if (this.hold > 45 || !gateOK) { this.on = false; this.hold = 0; this.wait = 260 + Math.random() * 240; }
+    } else {
+      this.wait -= dt;
+      if (this.wait <= 0 && gateOK) { this.on = true; this.hold = 0; }
+    }
+    this.op += ((this.on ? 1 : 0) - this.op) * Math.min(1, dt * 0.35);
+    this.group.visible = this.op > 0.02;
+    if (!this.group.visible) return;
+    // fan centre: middle distance toward the sun's azimuth, standing on terrain
+    this._dir.set(sunPos.x - riderPos.x, 0, sunPos.z - riderPos.z);
+    if (this._dir.lengthSq() < 1) this._dir.set(0, 0, 1);
+    this._dir.normalize();
+    const cx = riderPos.x + this._dir.x * 190, cz = riderPos.z + this._dir.z * 190;
+    // anchor the fan to the RIDER's ground: the terrain 190 m ahead climbs the
+    // ridge, and basing the centre there lifted the whole fan over the top of frame
+    const cy = terrainHeight(riderPos.x, riderPos.z) + 55;
+    // long axis toward the sun; face turned to the camera around that axis
+    this._sun.set(sunPos.x - cx, sunPos.y - cy, sunPos.z - cz).normalize();
+    this._vp.set(camPos.x - cx, 0, camPos.z - cz);
+    this._side.crossVectors(this._sun, this._vp);
+    if (this._side.lengthSq() < 0.01) this._side.set(1, 0, 0);
+    this._side.normalize();
+    const t = performance.now() * 0.001;
+    for (let i = 0; i < this.rays.length; i++) {
+      const m = this.rays[i];
+      const off = (i - 2.5) * 26;
+      const rx = cx + this._side.x * off + this._sun.x * (i % 2 ? 10 : -6);
+      const ry = cy + this._sun.y * (i % 2 ? 10 : -6);
+      const rz = cz + this._side.z * off + this._sun.z * (i % 2 ? 10 : -6);
+      m.position.set(rx, ry, rz);
+      this._vp.set(camPos.x - rx, camPos.y - ry, camPos.z - rz);
+      this._vp.addScaledVector(this._sun, -this._vp.dot(this._sun));
+      if (this._vp.lengthSq() < 0.01) this._vp.set(0, 0, 1);
+      this._vp.normalize();
+      this._x.crossVectors(this._sun, this._vp).normalize();
+      this._m.makeBasis(this._x, this._sun, this._vp);
+      m.quaternion.setFromRotationMatrix(this._m);
+      m.material.opacity = this.op * (0.6 - i * 0.04) * (0.85 + 0.15 * Math.sin(t * 0.7 + i * 1.7));
+    }
+  }
+}
