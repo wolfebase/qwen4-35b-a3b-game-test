@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: the lake that wasn't there)
+
+**Added — a midday mirage over the south basin (achievement 199, "The Lake That Wasn't There").** Three nested discs (radii 34/22/12) lie on the basin floor at (100, 150), soft radial alphaMap (the fireflies' `makeShadowTexture`, reused), pale sky-blue in normal blend with a double-sine shimmer on opacity. The window is summer, real daylight (`lastDayLight > 0.55`), and 25–320 m from the basin centre; the level lerps at 1.5/s and the lake **vanishes as you ride inside 25 m** — it only exists at distance, which is the whole point. Witness line and achievement on the first look inside 90 m. Hook `mirage()` reports level and live distance.
+
+**Placement, judged by eye across four screenshots.** v1: additive discs at 80 m read as a thin sliver hidden behind the mid-ground rise. Fixed by moving the centre north to (100, 150) — 40 m off the kite ridge, in the sightline. v2: the sheet was there but its elliptical edge was a hard decal line. Fixed with the soft alphaMap and a sky-blue normal blend instead of additive (additive over green grass turned mint; normal blend reads as water). v3: feathered but too faint. v4: radii widened and opacity lifted one notch — the feathered silver sheet lies in the far field and reads as water from the ridge. Approach fade (d 15 → op 0) and the winter gate probed; console 0 errors.
+
+**Honest note.** A mirage is inherently subtle and a still frame undersells it: the shimmer is a 7.3 Hz double-sine riding the opacity, visible in motion, not in a screenshot. The screenshot proves placement and reading; the shimmer is a promise.
+
 ## 2026-12-06 (batch: the meadow keeps one clock)
 
 **Added — firefly synchrony (achievement 198, "The Meadow Flashes As One").** The fireflies blink on a pulse wave that rolls across the valley, and the class comment used to brag that the meadows "breathe in light instead of blinking in unison like one big lamp." This batch grants the one exception: once a night, with luck, in insect season (arm rate 0.0012/s while dark, then a 25–115 s delay), a 16–28 s window in which the rolling wave eases out and a single global pulse eases in — `syncK` 0→1 over 2.5 s and back over 3.5 s, with the per-bug secondary flicker damped to 30% so the whole meadow breathes together. Witness line and achievement on the first window seen; hooks `ffsync()` (live k) and `forcesync()` (open a window now). Nothing schedules while the bugs are hidden: the opacity early-return runs before the sync block, so winter never pays for it.

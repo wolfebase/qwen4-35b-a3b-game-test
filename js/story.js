@@ -370,7 +370,8 @@ const ACHIEVEMENTS = [
   { id: 'owlanswer', name: 'The Wood Answers Back', desc: 'Howl at night within earshot of the Wolfwood owls, and wait — hoot for hoot.' },
   { id: 'calfleaves', name: 'The Herd Carries On', desc: 'Let the calf you watched grow run with the bulls — the herd goes on without a calf behind it.' },
   { id: 'frostsmoke', name: 'The River Breathes', desc: 'Watch frost smoke rise off the open river on a deep-winter night.' },
-  { id: 'firesync', name: 'The Meadow Flashes As One', desc: 'Be there when the fireflies keep one clock for a few seconds — no bug leading, no bug following.' }
+  { id: 'firesync', name: 'The Meadow Flashes As One', desc: 'Be there when the fireflies keep one clock for a few seconds — no bug leading, no bug following.' },
+  { id: 'mirage', name: "The Lake That Wasn't There", desc: 'At midday, see the mirage lake lie on the south basin, and ride close enough to learn it is only light and heat.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
