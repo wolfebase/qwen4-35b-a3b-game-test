@@ -3958,6 +3958,64 @@ class DiamondDust {
   }
 }
 
+// ---------- SunPillar: the low sun standing up in a column of light ----------
+// With the sun just above the horizon in clear cold air, plate crystals
+// mirror it into a vertical pillar. Two additive gradient planes (soft on
+// every edge, virga's lesson) rise from the horizon at the sun's azimuth,
+// yawed toward the rider so the column stays plumb. Dawn and dusk only —
+// the gate band (dayLight 0.04-0.2) never overlaps the sundogs' (0.22-0.55).
+class SunPillar {
+  constructor(scene) {
+    this.op = 0;
+    const cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 256;
+    const c = cv.getContext('2d');
+    const v = c.createLinearGradient(0, 256, 0, 0);
+    v.addColorStop(0, 'rgba(255,186,110,0)');
+    v.addColorStop(0.1, 'rgba(255,198,130,0.85)');
+    v.addColorStop(0.42, 'rgba(255,216,168,0.5)');
+    v.addColorStop(0.9, 'rgba(255,230,190,0)');
+    c.fillStyle = v; c.fillRect(0, 0, 64, 256);
+    c.globalCompositeOperation = 'destination-in';
+    const h = c.createLinearGradient(0, 0, 64, 0);
+    h.addColorStop(0, 'rgba(0,0,0,0)');
+    h.addColorStop(0.5, 'rgba(0,0,0,1)');
+    h.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = h; c.fillRect(0, 0, 64, 256);
+    const tex = new THREE.CanvasTexture(cv);
+    this.mat = new THREE.MeshBasicMaterial({
+      map: tex, color: 0xffc890, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide
+    });
+    this.coreMat = new THREE.MeshBasicMaterial({
+      map: tex, color: 0xffe6c0, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide
+    });
+    const outer = new THREE.Mesh(new THREE.PlaneGeometry(32, 320), this.mat);
+    outer.geometry.translate(0, 140, 0);
+    const core = new THREE.Mesh(new THREE.PlaneGeometry(10, 240), this.coreMat);
+    core.geometry.translate(0, 100, 0);
+    this.group = new THREE.Group();
+    this.group.add(outer, core);
+    this.group.visible = false;
+    scene.add(this.group);
+  }
+  update(dt, t, dayLight, ok, sunPos, riderPos) {
+    const target = (dayLight > 0.04 && dayLight < 0.2 && ok) ? 0.7 : 0;
+    this.op += (target - this.op) * Math.min(1, dt * 0.5);
+    this.group.visible = this.op > 0.02;
+    if (!this.group.visible) { this.mat.opacity = 0; this.coreMat.opacity = 0; return; }
+    const dx = sunPos.x - riderPos.x, dz = sunPos.z - riderPos.z;
+    const L = Math.hypot(dx, dz) || 1;
+    this.group.position.set(riderPos.x + dx / L * 550, riderPos.y - 50, riderPos.z + dz / L * 550);
+    this.group.rotation.y = Math.atan2(dx, dz);
+    const shimmer = 0.82 + 0.18 * Math.sin(t * 1.6) + 0.06 * Math.sin(t * 3.7 + 1.2);
+    this.mat.opacity = this.op * 0.85 * shimmer;
+    this.coreMat.opacity = this.op * shimmer;
+    this.group.scale.x = 1 + 0.07 * Math.sin(t * 0.8 + 0.5);
+  }
+}
+
 // ---------- DustDevil: a walking column of dust on high-summer afternoons ----------
 class DustDevil {
   constructor(scene, cx, cz) {
