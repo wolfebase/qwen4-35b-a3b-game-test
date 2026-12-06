@@ -17,6 +17,15 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 - Narrow windows (<700 px) still have the logged HUD collisions (objective/toast top overlap, hint bar/minimap bottom overlap). Keyboard-first desktop game; unchanged to avoid regressions without a real responsive pass.
 - Resume replays the chapter intro dialogue (deliberate recap, carried from the 2026-12-05 audit).
 
+## 2026-12-06 (willow tick) — pond fix found while placing the vignette
+
+**Fixed:**
+- ~~The Blue Spring's water disc leaked through the slope~~ — the disc was radius 12 but the terrain bowl only holds water above roughly radius 2; on the south-west slope the flat disc poked through the bank as hard-edged blue patches. The disc is now radius 2.0 (the hollow the terrain actually holds), the moon-path glow shrank to match (1.3 × 3.6), and the lily pads — placed at radius 3–9.5, i.e. buried on dry land — moved inside the pool (0.5–1.7). The willow vignette and its canoe were repointed to the true water's edge (willow at 217.9/177.9, canoe moored at 219/178.9). Verified: pool water sits inside the bank from several angles, no leak patches, fish/ripples/stars all still land on water.
+- Investigated and cleared: the floating grey "slab" seen at the spring is a **lore-note pickup** (cream page at y+1.6 with its point-light glow), working as designed.
+
+**Open (non-critical):**
+- The spring pool is intimate (~4 m across) because the terrain bowl is gentle; a true lake would need a terrainHeight carve and a pass over every shore-keyed system (frogs, lilies, fish, ripples, sapling gate). Logged, not attempted, to avoid touching audit-verified systems at night.
+
 ## 2026-12-05 audit (post fog bank / motes & pill fixes)
 
 **Fixed this pass:**

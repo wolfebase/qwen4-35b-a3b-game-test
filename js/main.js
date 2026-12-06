@@ -370,7 +370,7 @@
       map: new THREE.CanvasTexture(cv), color: 0xdfe8f6, transparent: true,
       opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false
     }));
-    m.scale.set(1.5, 1, 4.6);
+    m.scale.set(1.3, 1, 3.6);
     m.position.set(POND.x, POND.y + 0.05, POND.z);
     m.renderOrder = 2;
     scene.add(m);
@@ -1453,6 +1453,76 @@
     b.mesh = g;
   }
   benches.forEach(buildBench);
+
+  // ----- the weeping willow and the moored skiff, south-west shore of the pool -----
+  const WILL = { x: 217.9, z: 177.9 };
+  let willSeen = false, willShadeDone = false;
+  const willow = (() => {
+    const g = new THREE.Group();
+    g.position.set(WILL.x, terrainHeight(WILL.x, WILL.z), WILL.z);
+    const bark = new THREE.MeshLambertMaterial({ color: 0x5a4632 });
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.85, 4.6, 7), bark);
+    trunk.position.y = 2.3; trunk.rotation.z = 0.08;
+    g.add(trunk);
+    const leafMat = new THREE.MeshLambertMaterial({ color: 0x7d9b57 });
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8), leafMat);
+    crown.scale.set(1.15, 0.62, 1.15); crown.position.y = 4.9;
+    g.add(crown);
+    const strands = [];
+    const leafMat2 = new THREE.MeshLambertMaterial({ color: 0x93b061 });
+    // clumps at the strand roots break the balloon silhouette of the crown
+    const clumpGeo = new THREE.SphereGeometry(0.55, 7, 6);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      const clump = new THREE.Mesh(clumpGeo, leafMat2);
+      clump.scale.set(1.3, 0.7, 1.3);
+      clump.position.set(Math.cos(a) * 1.7, 4.35 - (i % 3) * 0.25, Math.sin(a) * 1.7);
+      g.add(clump);
+    }
+    for (let i = 0; i < 60; i++) {
+      const a = (i / 60) * Math.PI * 2 + Math.random() * 0.1;
+      const rr = 1.5 + Math.random() * 1.6;
+      const len = 2.4 + Math.random() * 1.6;
+      const piv = new THREE.Group();
+      piv.position.set(Math.cos(a) * rr, 4.5 - Math.random() * 0.5, Math.sin(a) * rr);
+      // flare the curtain outward so the strands read as a weeping veil;
+      // per-strand variance keeps it from reading as a uniform mop
+      const m = 0.15 + Math.random() * 0.35;
+      piv.rotation.x = Math.sin(a) * m;
+      piv.rotation.z = -Math.cos(a) * m;
+      const strand = new THREE.Mesh(
+        new THREE.ConeGeometry(0.035 + Math.random() * 0.025, len, 4),
+        i % 2 ? leafMat2 : leafMat);
+      strand.rotation.x = Math.PI; // the tip hangs down
+      strand.position.y = -len / 2;
+      piv.add(strand);
+      g.add(piv);
+      strands.push({ piv, ph: Math.random() * 6.28, bx: piv.rotation.x, bz: piv.rotation.z });
+    }
+    scene.add(g);
+    return { group: g, strands };
+  })();
+  // the skiff: moored a stroke off the shore, under the willow's eye
+  const skiff = (() => {
+    const g = new THREE.Group();
+    g.position.set(219.0, POND.y + 0.12, 178.9);
+    g.rotation.y = -0.8;
+    g.scale.setScalar(0.55); // a moored canoe, sized for the spring pool
+    const hullMat = new THREE.MeshLambertMaterial({ color: 0x6b4a30 });
+    const hull = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), hullMat);
+    hull.scale.set(0.75, 0.34, 1.9);
+    g.add(hull);
+    const inner = new THREE.Mesh(new THREE.SphereGeometry(0.92, 10, 6), new THREE.MeshLambertMaterial({ color: 0x3c2a1c }));
+    inner.scale.set(0.62, 0.26, 1.72); inner.position.y = 0.09;
+    g.add(inner);
+    for (const zz of [-0.7, 0.5]) {
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.07, 0.3), hullMat);
+      seat.position.set(0, 0.22, zz);
+      g.add(seat);
+    }
+    scene.add(g);
+    return g;
+  })();
 
   // ----- the pool keeps its own sky: star reflections on still water -----
   const STARREF_N = 42;
@@ -5069,6 +5139,28 @@
       if (nightFactor > 0.6 && weather.type !== 'rain' && Math.random() < dt * 0.12) audio.cricket();
       frogChorus.update(dt, nightFactor, season, rider.pos, rider.speed, weather.type);
       updateSaplings(dt, nightFactor);
+      // ----- the willow breathes with the wind; the skiff keeps station -----
+      {
+        const w = 0.5 + windStrength;
+        const now = performance.now();
+        for (const s of willow.strands) {
+          s.piv.rotation.x = s.bx + Math.sin(now * 0.0009 + s.ph) * 0.055 * w;
+          s.piv.rotation.z = s.bz + Math.cos(now * 0.0007 + s.ph * 1.3) * 0.055 * w;
+        }
+        const t = now * 0.001;
+        skiff.position.y = POND.y + 0.12 + Math.sin(t * 1.1) * 0.035;
+        skiff.rotation.z = Math.sin(t * 0.9) * 0.045;
+        skiff.rotation.x = Math.cos(t * 0.7) * 0.03;
+        const dw = Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z);
+        if (!willSeen && dw < 14) {
+          willSeen = true;
+          showToast('A willow leans over the water, shading a skiff that has waited all year.', 4600);
+        }
+        if (!willShadeDone && dw < 7 && season !== 'winter' && lastDayLight > 0.12 && lastDayLight < 0.65) {
+          willShadeDone = true;
+          unlockAch('willowshade');
+        }
+      }
       // ----- migration: a V of geese crosses once per season, at first or last light -----
       {
         const migr = (season === 'spring' || season === 'autumn') && !migActive && !migDone[season] &&
@@ -5928,7 +6020,7 @@
     buried: () => (buried ? buried.def.id : null),
     dig: () => { digT = 2.4; return true; },
     stone: () => (skipStone ? skipStone.skips : -1),
-    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();

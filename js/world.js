@@ -139,7 +139,9 @@ function buildWater(scene) {
   const springMat = new THREE.MeshLambertMaterial({
     color: 0x3fa8c8, emissive: 0x1a5f78, transparent: true, opacity: 0.9
   });
-  const sg = new THREE.CircleGeometry(12, 24);
+  // the pool disc is clipped to the hollow the terrain actually holds water in;
+  // a wider disc leaked through the slope as hard-edged patches on the bank
+  const sg = new THREE.CircleGeometry(2.0, 24);
   sg.rotateX(-Math.PI / 2);
   const spring = new THREE.Mesh(sg, springMat);
   spring.position.set(220, terrainHeight(220, 180) + 0.6, 180);

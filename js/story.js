@@ -289,7 +289,8 @@ const ACHIEVEMENTS = [
   { id: 'stillwater', name: 'Still Water', desc: 'Stand quiet at the Blue Spring on a clear night and count the stars the pool keeps.' },
   { id: 'benchkeeper', name: 'The Bench That Keeps the View', desc: 'Build a bench at a vista so the view keeps its visitors, and they keep theirs.' },
   { id: 'snowballer', name: 'Snowball Season', desc: 'Scoop a snowball in winter and land it on Biscuit. He will forgive you before you can throw again.' },
-  { id: 'migration', name: 'The Long Formation', desc: 'Stand still while the geese cross the valley in V — they are going somewhere better.' }
+  { id: 'migration', name: 'The Long Formation', desc: 'Stand still while the geese cross the valley in V — they are going somewhere better.' },
+  { id: 'willowshade', name: 'Shade of the Willow', desc: 'Stand in the willow shade at golden hour — the skiff has been waiting all year.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

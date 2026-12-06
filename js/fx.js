@@ -4861,7 +4861,7 @@ class SpringLilies {
     this.blooms = [];
     for (let i = 0; i < 9; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = 3 + Math.random() * 6.5;
+      const r = 0.5 + Math.random() * 1.2;
       const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
       const pad = new THREE.Mesh(
         new THREE.CircleGeometry(0.7 + Math.random() * 0.6, 14, 0, 5.5).rotateX(-Math.PI / 2),
