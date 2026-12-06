@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: the title becomes a window)
+
+**Added — a living title.** The first thing a player saw was a near-opaque scrim over a dark frozen frame: the sim is gated off in title mode, so the sky's light was never initialised and the valley behind the menu was black. The title is now a window. `updateTitleCamera` (main.js) runs ahead of the title guard — the first attempt put the branch inside `updateCamera`, which the loop never calls up there, so the drift and the light both stayed dead until the probe said sunY 0; it is now its own function the loop calls on the title path. A slow orbit over the river bend (r 80, a turn in ~3.5 min, terrain clearance so the rim never eats the frame) while `dayNight.update` eases the morning light in — with the clock held at the first title frame (`titleT0`), so the day waits on the menu and a new ride still starts at the intended morning. Weather and animals stay frozen; the drift is the only motion. On start the chase rig lerps back to the rider from wherever the orbit happened to be — a one-second glide, not a cut. Verified: sunY 0.426 on the title (was 0), clock held at 0.32 across a 10 s dwell then resuming on start, mode + camera handoff clean, desktop and phone frames judged by eye.
+
+**Fixed — phone title typography and legend.** At 390 px the 54 px headline wrapped to three lines above a wall of small keyboard keys — for players with no keyboard. A ≤480 px media block scales the whole column (32 px headline, tighter tagline and buttons, 11 px legend), and the keyboard legend swaps for a touch legend on `body.touch` (buttons, ☾ stargaze, photo, map, sheet swipe). The scrim also lightened a step (0.48/0.75) so the valley sings without putting type contrast at the mercy of the scene.
+
+**Verification:** `node --check` clean; fresh sessions at 1280x800 and 390x844 `?touch=1`; story start from the new title hands off to the rider camera cleanly; console 0 errors.
+
 ## 2026-12-06 (batch: regression scan after a day of code changes + the feeding truce)
 
 **Scanned:** today's four changes (rain-streak sprite, duck startle, dialogue lift, dedup) got a headless scan pass. Touch portrait 390x844 `?touch=1`: thirteen thumb buttons, zero pairwise overlaps, zero offscreen, every one ≥44 px; the 48 px ☰ chip opens the menu sheet, a 90 px drag closes it, a backdrop tap closes it. Desktop story run: chapter dialogue clicks through to the end, W moves the rider 47 m, K engages stargaze (the trail ghosts sit behind the bright stars), Escape releases it. Console 0 errors at both viewports.

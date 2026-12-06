@@ -3481,6 +3481,24 @@
     rider.pos.y + 5.5,
     rider.pos.z - Math.cos(rider.heading) * 11
   );
+  let titleT0 = null;   // the clock the title window holds still
+  // the title is a window, not a wall: a slow orbit over the river bend while
+  // the menu waits, so the first thing a player sees is the valley itself.
+  // Day/night eases in so the sky actually lights the window (the clock itself
+  // holds still); weather and animals stay frozen and the drift is the motion.
+  // Called from the loop ahead of the title guard — updateCamera never runs up here.
+  function updateTitleCamera(dt) {
+    if (titleT0 === null) titleT0 = dayNight.time;   // captured on the first title frame
+    dayNight.update(dt);
+    dayNight.time = titleT0;   // the day waits on the menu: lights ease, the clock does not
+    const a = performance.now() * 0.001 * 0.03;
+    const cx = 18, cz = 140;
+    const px = cx + Math.cos(a) * 80, pz = cz + Math.sin(a) * 80;
+    camera.position.set(px, Math.max(terrainHeight(px, pz) + 8, 26), pz);
+    camTarget.copy(camera.position);
+    camera.lookAt(cx, terrainHeight(cx, cz) + 4, cz);
+  }
+
   function updateCamera(dt) {
     const mode = CAM_MODES[camMode];
     const pl = active();   // camera follows whichever mount is active
@@ -8730,6 +8748,7 @@
     requestAnimationFrame(loop);
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
+    if (state.mode === 'title') updateTitleCamera(dt);
     if (state.mode !== 'title') {
       const fps = dt > 0 ? 1 / dt : 60;
       qEma += (fps - qEma) * Math.min(1, dt * 0.6);

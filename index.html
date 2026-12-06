@@ -187,7 +187,9 @@
   #title {
     position: absolute; inset: 0; display: flex; flex-direction: column;
     align-items: center; justify-content: center; pointer-events: auto;
-    background: radial-gradient(ellipse at 50% 40%, rgba(30, 42, 60, 0.88), rgba(6, 9, 14, 0.97));
+    /* translucent enough to be a window on the valley the orbit shows; the
+       scrim still carries the type, so readability never rides on the scene */
+    background: radial-gradient(ellipse at 50% 40%, rgba(30, 42, 60, 0.48), rgba(6, 9, 14, 0.75));
     color: #f0e8d8; text-align: center; z-index: 10;
   }
   #title h1 { font-size: 54px; letter-spacing: 6px; font-weight: normal; margin-bottom: 8px; text-shadow: 0 2px 12px rgba(232, 176, 74, 0.3); }
@@ -200,6 +202,19 @@
   }
   #title button:hover { background: rgba(232, 176, 74, 0.15); border-color: #e8b04a; color: #f5d998; }
   #title .keys { margin-top: 40px; font-size: 14px; opacity: 0.55; line-height: 1.9; }
+  /* the keyboard legend is noise on a phone with no keyboard — swap in the
+     touch legend on touch layouts */
+  .touch-keys { display: none; }
+  body.touch .touch-keys { display: block; }
+  body.touch .keyboard-keys { display: none; }
+  /* phone title: the 54 px headline wraps to three lines and the key legend
+     becomes a wall of small type — scale the whole column down on narrow screens */
+  @media (max-width: 480px) {
+    #title h1 { font-size: 32px; letter-spacing: 3px; }
+    #title .tagline { font-size: 14px; margin-bottom: 28px; }
+    #title button { font-size: 16px; letter-spacing: 1px; padding: 11px 30px; margin: 5px; }
+    #title .keys { font-size: 11px; line-height: 1.7; margin-top: 26px; }
+  }
 
   /* ---------- Toast (ambient lines, pickups) ---------- */
   #toast {
@@ -860,11 +875,16 @@
   <button id="btn-continue" class="hidden">Continue Ride</button>
   <div id="continue-note" class="hidden"></div>
   <button id="btn-freeroam">Free Roam Only</button>
-  <div class="keys">
+  <div class="keys keyboard-keys">
     W / S — ride, slow &amp; reverse · A / D — steer · SHIFT — gallop · G — lantern<br>
     E — talk &amp; interact · C — change camera · B — whinny · N — bend time · Mouse drag — look around<br>
     V — become the wolf · H — howl · SPACE — leap (horse) / pounce (as the wolf)<br>
     J — journal · M — map · T — stats · P — photo mode (F to capture, Y for gallery) · L — music · R — back to the road · K — stargaze
+  </div>
+  <div class="keys touch-keys">
+    Tap the on-screen buttons — ◀ ▶ steer · ▲ ride · ✦ gallop · ▼ slow<br>
+    E — talk &amp; interact · ☾ — stargaze · P — photo · M — map · Y — gallery<br>
+    The menu sheet swipes away downward · drag the scene to look around
   </div>
 </div>
 
