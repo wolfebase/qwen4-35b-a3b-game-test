@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (mammatus pass: the storm's underbelly)
+
+**Added:** mammatus. The storm family had virga for dry air ahead of it and the shelf for the front, but nothing under the cloud base: `class Mammatus` (fx.js) hangs fourteen instanced squashed spheres in one connected west row under their own dark cap cylinder (BackSide, theta span matched to the pouch row), sagging slow on per-pouch sine phases and breathing a little, but never travelling — mammatus hang in the wave. Ramps in only while a storm is armed and rain is at intensity, on its own slower lerp (dt*0.18) so the pouches develop after the front arrives; fades out in clear air. Op over 0.3 unlocks achievement 160, "The Storm's Underbelly"; new hook `__game.mammatus()`. Fourteen spheres and one cylinder: no measurable frame cost, touch play untouched.
+
+**Mid-batch catches:** first cut scattered the pouches over 1.9 rad with Lambert lighting — they read as pale eggs in the haze because the sun caught their crowns; narrowed to one 1.1 rad row, gave them their own dark cap (the shelf band washes out in rain haze, so the pouches needed something to hang from that does not wash out), and moved them to unlit MeshBasicMaterial so a pouch stays a shadowed underside. A stray `this.group.add(this.base)` placed before the group existed threw at `new Mammatus` and took the whole boot down with it — caught only by the browser console, not by `node --check`; worth remembering that syntax-clean is not boot-clean. Verified: storm ramp 0 -> 0.39 with the shelf at 0.48/0.23 beside it, clear air decays to ~0.1 and on; achievement fires; fresh-session console 0 errors.
+
+**Open (non-critical):** in heavy rain haze the middle of the pouch row can read fainter than the flanks where pouches sit behind their own cap wall; the row is atmospheric rather than dramatic, and if it ever needs more presence the move is a second, lower cap tier, not brighter pouches.
+
 ## 2026-12-06 (depth pass: four thin systems thickened)
 
 **No new systems this tick — depth instead.** Four open items from earlier passes closed:

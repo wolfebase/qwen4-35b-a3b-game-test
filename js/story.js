@@ -331,7 +331,8 @@ const ACHIEVEMENTS = [
   { id: 'hotspring', name: "The Hill's Warm Breath", desc: 'Find the steaming pool at the foot of the Windward Cliffs and watch its steam rise straight up.' },
   { id: 'shelf', name: 'The Shelf Rolls In', desc: 'Ride while a shelf cloud stacks itself on the western horizon ahead of a storm.' },
   { id: 'virga', name: 'The Rain That Never Lands', desc: 'Watch virga streak out of a distant cloud base and evaporate into dry air before it reaches the ground.' },
-  { id: 'halo', name: 'The Winter Halo', desc: 'Watch a ring of light and two mock suns form around the winter sun on a clear, cold day.' }
+  { id: 'halo', name: 'The Winter Halo', desc: 'Watch a ring of light and two mock suns form around the winter sun on a clear, cold day.' },
+  { id: 'mammatus', name: "The Storm's Underbelly", desc: 'Ride while pouches hang beneath the storm cloud base on the west, sagging slow as honey in the wave.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

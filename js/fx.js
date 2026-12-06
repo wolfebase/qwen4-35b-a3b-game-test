@@ -3893,6 +3893,70 @@ class SunHalo {
   }
 }
 
+// ---------- Mammatus: pouches sagging under the storm's cloud base ----------
+class Mammatus {
+  constructor(scene) {
+    this.op = 0;
+    const N = this.n = 14;
+    // unlit, like the cap: a pouch is a shadowed underside, and Lambert would
+    // catch the sun on its crown and turn the whole row pale
+    this.mat = new THREE.MeshBasicMaterial({
+      color: 0x46505c, transparent: true, opacity: 0, depthWrite: false, fog: false
+    });
+    this.m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 10), this.mat, N);
+    this.m.frustumCulled = false;
+    this.seed = [];
+    const d = new THREE.Object3D();
+    for (let i = 0; i < N; i++) {
+      // a connected row, not scattered eggs: pouches overlap into one underbelly
+      const a = -0.55 + (i / (N - 1)) * 1.1;
+      this.seed.push({
+        a, r: 380 + Math.random() * 50,
+        y: 78 + Math.random() * 9,
+        s: 14 + Math.random() * 10,
+        sy: 0.55 + Math.random() * 0.2,
+        ph: Math.random() * 6.28
+      });
+    }
+    // its own dark cap: the pouches must hang from something even when the
+    // storm's shelf band is washed out by rain haze
+    this.baseMat = new THREE.MeshBasicMaterial({
+      color: 0x2f3844, transparent: true, opacity: 0,
+      side: THREE.BackSide, depthWrite: false, fog: false
+    });
+    this.base = new THREE.Mesh(
+      new THREE.CylinderGeometry(400, 400, 26, 24, 1, true, -Math.PI / 2 - 0.62, 1.24),
+      this.baseMat);
+    this.base.position.y = 100;
+    this.group = new THREE.Group();
+    this.group.add(this.m);
+    this.group.add(this.base);
+    this.group.visible = false;
+    scene.add(this.group);
+    this.d = d;
+  }
+  update(dt, t, stormActive, rainIntensity, riderPos) {
+    const target = stormActive ? Math.min(0.6, rainIntensity * 0.66) : 0;
+    this.op += (target - this.op) * Math.min(1, dt * 0.18);
+    this.group.visible = this.op > 0.02;
+    if (!this.group.visible) { this.mat.opacity = 0; this.baseMat.opacity = 0; return; }
+    this.mat.opacity = this.op;
+    this.baseMat.opacity = this.op * 0.92;
+    if (riderPos) { this.group.position.x = riderPos.x; this.group.position.z = riderPos.z; }
+    // pouches sag slow as honey and breathe a little, but never travel:
+    // mammatus hang in the wave under the base
+    for (let i = 0; i < this.n; i++) {
+      const s = this.seed[i];
+      const sag = Math.sin(t * 0.25 + s.ph) * 1.6;
+      this.d.position.set(-Math.cos(s.a) * s.r, s.y + sag, Math.sin(s.a) * s.r);
+      this.d.scale.set(s.s, s.s * s.sy, s.s);
+      this.d.updateMatrix();
+      this.m.setMatrixAt(i, this.d.matrix);
+    }
+    this.m.instanceMatrix.needsUpdate = true;
+  }
+}
+
 // ---------- DustDevil: a walking column of dust on high-summer afternoons ----------
 class DustDevil {
   constructor(scene, cx, cz) {
