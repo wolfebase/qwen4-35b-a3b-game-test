@@ -1267,6 +1267,9 @@
     if (isTouch) {
       document.getElementById('touch').classList.toggle('hidden', on);
       document.getElementById('photo-touch').classList.toggle('hidden', !on);
+      // the ☰ chip lives outside #hud, so #hud's fade cannot hide it — hide it here
+      document.getElementById('menu-btn').classList.toggle('hidden', on);
+      document.getElementById('menu-sheet').classList.remove('open');
     }
     // photo mode frames the world — a world map left open over it ruins the shot
     if (on) { camYawOffset = 0; updatePhotoHint(); closeWorldMap(); }
@@ -3022,6 +3025,25 @@
       window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyU' }));
     });
     tap('pt-exit', 'KeyP');
+    // phone menu sheet: the four corner chips measured 30-33 px tall on phones,
+    // under the 44 px tap ideal; on touch they collapse into one 48 px chip
+    // that opens a sheet of 56 px rows (logged mobile gap, POLISH_NOTES)
+    const menuBtnEl = document.getElementById('menu-btn');
+    const menuSheetEl = document.getElementById('menu-sheet');
+    const setMenuSheet = (on) => {
+      menuSheetEl.classList.toggle('open', on);
+      if (on) document.getElementById('ms-ach').textContent =
+        document.getElementById('ach-btn').textContent.replace('🏆 ', '');
+    };
+    menuBtnEl.addEventListener('pointerdown', e => { e.preventDefault(); setMenuSheet(true); });
+    menuSheetEl.querySelector('.backdrop').addEventListener('pointerdown', () => setMenuSheet(false));
+    for (const row of menuSheetEl.querySelectorAll('.row')) {
+      row.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        setMenuSheet(false);
+        document.getElementById(row.dataset.for).click();
+      });
+    }
   }
   window.addEventListener('keydown', e => {
     keys[e.code] = true;

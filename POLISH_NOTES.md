@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (mobile menu sheet: the chips that were under the tap ideal)
+
+**Fixed — a logged mobile gap:** the four corner menu chips (Settings / Journal / 🏆 / 🐎 The Ride) measured 30-33 px tall on phones — tappable, but under the 44 px ideal, and the old note said a proper sheet was "the real fix". On touch they now collapse into a single 48 px ☰ chip (top-left in portrait, first slot of the landscape strip with the objective sliding left into the freed space) that opens a bottom sheet: four 56 px rows, icon + label + a right-hand sub-line (the Achievements row carries the live count), amber hairline over dark glass, safe-area padding. Row tap closes the sheet and fires the chip's own click handler — one source of truth per action; backdrop tap closes; photo mode hides the chip (it lives top-level, outside the `#hud` fade, so the hide is explicit) and closes the sheet. Desktop is untouched: the chips stay exactly where they were and ☰ is `display:none` without `body.touch`.
+
+**Placement facts from the probe:** the chip sits inside `#hud`'s markup slot, so it stays hidden on the title screen like the chips it replaces — same reveal timing, no new state. Landscape objective shift is scoped `body.touch` so a short desktop window keeps the chip row. Verified at 390x844 and 844x390: 48x48 chip at (10,72)/(10,8), rows 56 px, zero rect overlaps with minimap/compass/objective, sheet open → row → settings panel opens with the sheet closed, backdrop closes, photo mode hides and restores the chip, desktop page shows chips and hides ☰; screenshot of the open sheet judged by eye.
+
+**Open (non-critical):** the sheet has no swipe-to-dismiss and no Esc-equivalent beyond the backdrop (phones have no Esc; the backdrop is the gesture) — if it ever feels trapped, a downward drag on the rows is the move. Map and gallery deliberately stay out of the sheet: they already have their own thumb buttons (`#t-map`, `#t-gallery`) and duplicating them would add rows nobody needs.
+
 ## 2026-12-06 (hen-yard pass: scatter and gather — and a killed feature)
 
 **Added:** scattering grain in the hen yard. Stop within 3.4 m of the yard (126, 186) and the prompt offers a handful of grain; E tosses three feed points a stride ahead-and-right of the horse (15 instanced specks, 0.085 r, wheat 0xe6c268), and for 26 s the hens abandon peck/walk entirely: each picks a feed point, walks at 1.2 m/s (faster than their idle stroll), faces it, and pecks at a hungrier 1.05 rad amplitude. The specks fade over the last 3 s; a 55 s cooldown keeps it from becoming a spam button. Achievement 178 "Scatter and Gather". Hooks `grain()` (timer, cooldown, point count) alongside the existing `hens()`.

@@ -69,6 +69,36 @@
      so it swaps for a shutter cluster — thumb-reach shutter, pose/filter/exit
      in a right-hand column. Same .tbtn look, same z, same dim-with-dialog. */
   #photo-touch { position: absolute; inset: 0; pointer-events: none; z-index: 9; }
+  /* phone menu sheet: on touch the four corner chips (measured 30-33 px tall,
+     under the 44 px tap ideal) collapse into one 48 px chip that opens a sheet
+     of 56 px rows. Top-level, not inside #hud: photo mode fades #hud to 0. */
+  #menu-btn {
+    display: none; position: absolute; top: 72px; left: 10px; z-index: 9;
+    width: 48px; height: 48px; padding: 0; font-size: 20px; line-height: 46px;
+  }
+  body.touch #menu-btn { display: block; }
+  body.touch #settings-btn, body.touch #journal-btn,
+  body.touch #ach-btn, body.touch #stats-btn { display: none; }
+  #menu-sheet { position: fixed; inset: 0; z-index: 30; display: none; }
+  #menu-sheet.open { display: block; }
+  #menu-sheet .backdrop { position: absolute; inset: 0; background: rgba(6, 8, 12, 0.55); }
+  #menu-sheet .rows {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    background: rgba(14, 17, 23, 0.97);
+    border-top: 1px solid rgba(232, 176, 74, 0.4);
+    border-radius: 14px 14px 0 0;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+  }
+  #menu-sheet .row {
+    display: flex; align-items: center; gap: 12px; width: 100%;
+    min-height: 56px; padding: 8px 12px; margin: 5px 0;
+    font-size: 15px; color: #e9e3d5; text-align: left;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 10px;
+  }
+  #menu-sheet .row:active { background: rgba(232, 176, 74, 0.18); }
+  #menu-sheet .row .ic { font-size: 20px; width: 26px; text-align: center; flex: none; }
+  #menu-sheet .row .sub { margin-left: auto; font-size: 11px; opacity: 0.65; padding-left: 8px; }
   #touch .tbtn, #photo-touch .tbtn {
     position: absolute; width: 64px; height: 64px; border-radius: 50%;
     background: rgba(240, 232, 216, 0.14); border: 1px solid rgba(240, 232, 216, 0.35);
@@ -488,6 +518,10 @@
      52 px buttons (still over the 44 px tap ideal), three rows a side, HUD in one top strip. */
   @media (max-height: 480px) and (orientation: landscape) {
     body.touch #controls-hint { display: none; }
+    /* the chip row is gone on touch: the ☰ chip takes its first slot and the
+       objective strip slides left into the space the chips used to fill */
+    body.touch #menu-btn { top: 8px; left: 10px; }
+    body.touch #objective { left: 66px; max-width: 46vw; }
     /* one top strip: menu chips, objective, minimap + compass to the right */
     #settings-btn, #journal-btn, #ach-btn, #stats-btn { font-size: 10px; padding: 8px 9px; top: 8px; }
     #settings-btn { left: 10px; }
@@ -585,6 +619,16 @@
     <div class="tbtn" id="pt-pose">♞</div>
     <div class="tbtn" id="pt-filter">❖</div>
     <div class="tbtn" id="pt-exit">✕</div>
+  </div>
+  <button id="menu-btn">☰</button>
+  <div id="menu-sheet">
+    <div class="backdrop"></div>
+    <div class="rows">
+      <button class="row" data-for="settings-btn"><span class="ic">⚙</span>Settings<span class="sub">view &amp; controls</span></button>
+      <button class="row" data-for="journal-btn"><span class="ic">📖</span>Journal<span class="sub">lore &amp; discoveries</span></button>
+      <button class="row" data-for="ach-btn"><span class="ic">🏆</span>Achievements<span class="sub" id="ms-ach"></span></button>
+      <button class="row" data-for="stats-btn"><span class="ic">🐎</span>The Ride<span class="sub">stats &amp; milestones</span></button>
+    </div>
   </div>
   <div id="prompt" class="hidden"></div>
   <div id="toast"></div>
