@@ -5245,7 +5245,7 @@ class MeteorShower {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.mat = new THREE.PointsMaterial({
-      color: 0xfff4d8, size: 1.6, transparent: true, opacity: 0,
+      color: 0xfff4d8, size: 3.0, transparent: true, opacity: 0,
       depthWrite: false, blending: THREE.AdditiveBlending, fog: false, alphaMap: makeShadowTexture()
     });
     this.points = new THREE.Points(geo, this.mat);
@@ -5261,6 +5261,13 @@ class MeteorShower {
   start(duration = 45) {
     this.active = true;
     this.duration = duration;
+    this._told = false;
+    // the radiant: one patch of sky every streak in this shower diverges from.
+    // A real shower is near-parallel light from a single direction, not sparks
+    // thrown in every bearing — the radiant is what makes it read as a shower.
+    const az = Math.random() * Math.PI * 2;
+    const el = 0.95 + Math.random() * 0.3;          // 54–72° above the horizon
+    this.rad = new THREE.Vector3(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el));
   }
 
   // returns true on the first frame a shower begins (for toasts/achievements)
@@ -5279,8 +5286,10 @@ class MeteorShower {
 
     this.duration -= dt;
     let started = false;
-    if (this.duration > 40) started = true;   // first second of the shower
-    if (this.duration <= 0) this.active = false;
+    // latch: the first frame only — without this main.js re-fired the toast
+    // every frame for the first five seconds of every shower
+    if (this.duration > 40 && !this._told) { this._told = true; started = true; }
+    if (this.duration <= 0) { this.active = false; this._told = false; }
 
     // fade in/out with the shower envelope
     const env = Math.min(1, Math.max(0, Math.min(this.duration, 45 - this.duration) / 4));
@@ -5295,14 +5304,16 @@ class MeteorShower {
       const m = this.meteors.find(mm => mm.life <= 0);
       if (m) {
         m.life = 1.6 + Math.random() * 1.4;
-        m.x = riderPos.x + (Math.random() - 0.5) * 260;
-        m.y = 180 + Math.random() * 120;
-        m.z = riderPos.z + (Math.random() - 0.5) * 260;
-        const ang = Math.random() * Math.PI * 2;
-        const spd = 60 + Math.random() * 50;
-        m.vx = Math.cos(ang) * spd * 0.4;
-        m.vy = -spd;
-        m.vz = Math.sin(ang) * spd * 0.4;
+        const R = this.rad;
+        const jx = Math.random() - 0.5, jy = Math.random() - 0.5, jz = Math.random() - 0.5;
+        // birthed around the radiant patch, flying away from it with a narrow cone
+        m.x = riderPos.x + R.x * 340 + jx * 90;
+        m.y = riderPos.y + R.y * 340 + jy * 50;
+        m.z = riderPos.z + R.z * 340 + jz * 90;
+        const spd = 70 + Math.random() * 60;
+        m.vx = -R.x * spd + jx * spd * 0.12;
+        m.vy = -R.y * spd + jy * spd * 0.12;
+        m.vz = -R.z * spd + jz * spd * 0.12;
       }
     }
     for (let i = 0; i < this.count; i++) {

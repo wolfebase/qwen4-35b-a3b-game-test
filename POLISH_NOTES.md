@@ -3,6 +3,16 @@
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
 
+## 2026-12-06 (batch: the shower gets a radiant)
+
+**Fixed — the shower was sparks, not light.** MeteorShower threw every streak in a random horizontal bearing, so the sky opened like a sprinkler. A real shower is near-parallel light diverging from one patch of sky: each shower now picks a radiant (random azimuth, 54–72° up) and births its meteors around that patch in a narrow 12% cone flying away from it. Verified headless: 29 live meteors with velocity-vs-radiant dot 0.997–1.0, and an NDC probe putting them mid-frame before a single screenshot was trusted.
+
+**Fixed — the first radiant was literally invisible.** Birthed at 520 m with `size: 1.6` and size-attenuation, each meteor was a sub-pixel additive dot: the NDC probe said on-screen at opacity 0.95 while the screenshot showed clean sky. The radiant came in to 340 m and the point size went to 3.0; the near-far size gradient now reads as depth, and the convergence carries the spectacle. Honest note: Points cannot draw trails, so a shower is parallel glowing dots on the move, not streaks — the radiant is what makes it read.
+
+**Fixed — the shower toast fired ~300 times.** `update` returned "started" on every frame for the first five seconds of every shower, and main.js toasts (plus re-checks the camera pitch) on each true. Latched to the first frame.
+
+**Trap, recorded — the duplicate-key trap, again.** The new `forceShower` hook was shadowed two lines below by a pre-existing `forceShower` (the rain showerCell's) in the same `window.__game` literal — last key wins, no warning. This is the same trap logged for the calm-ride `calm` key; it recurred because the key was added without grepping its exact name first. Renamed `forceMeteors`. The rule now stands: grep the hook name before adding it, every time.
+
 ## 2026-12-06 (batch: the valley gets a sentinel)
 
 **Added — two hawks ride the thermals.** The kestrel works the meadow at five metres; nothing worked the sky at sixty. Two hawks circle slow, wandering thermals over the west meadow and the east valley — flap in bursts, hold a long glide with a slight dihedral sway, bank into the turn, one left-hand circuit and one right — and every half-minute or so fold their wings and stoop: radius tightens, nose follows the dive, pull out and climb back. They are day birds and storm-shy: gone at night and in rain or blizzard, when the owls take the watch.
