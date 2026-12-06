@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: summer storms get hail — beads skipping off hard ground)
+
+**Added — hail.** The storm had rain, bolts and thunder, but a summer storm also does what rain alone never does: `class Hail` (fx.js) drops 90 beads that fall fast (−8 to −12 m/s under gravity), skip off the terrain twice at a 32 % rebound, and pack into the puddles they make. One Points draw, beads parked below the world when idle so a calm sky pays nothing. Gate: summer only, rain intensity above 0.55, ramping with the storm's own intensity. First 2.5 s inside the hail unlocks achievement 184 "Hail on the Hard Road" with the witness toast. Hook `hail()`.
+
+**Fixed — the beads drew as squares.** Bare `PointsMaterial` draws square gl-points; the first screenshot's hail read as scattered pixel artifacts. The rain and snow in the same file already use `makeShadowTexture()` for round points, and hail now does too — the frame reads as beads, not bugs. (Second fix from the same read: at size 0.11 the beads were too faint on a phone; 0.15 with opacity 0.9 sits between the snow's 0.3 and the rain's 0.2 so the seasons stay tellable apart.)
+
+**Verified:** `node --check` clean; fresh-session probe: summer storm → op 0.94 with 89-90 beads alive and the achievement unlocked; winter under the same rain falls as snow and the hail decays to op 0 / 0 beads, so the gate holds both ways; three screenshots judged by eye across the two bead fixes; console at 0 errors.
+
+**Note corrected:** the mobile-sheet section below still listed swipe-to-dismiss as an open item — it landed and was verified with real taps in the mobile-readability pass (a 90 px downward drag closes the sheet without firing a row); struck through there.
+
 ## 2026-12-06 (batch: a quality you can pin + hounds at the moon)
 
 **Added — graphics quality setting.** The auto-dropper thinned pixels when the frame EMA sank, but nothing let a weak GPU stay thin by choice or a strong one demand full pixels. Settings gain a Quality row — Auto (the EMA dance, unchanged), Low (pixelRatio 1 pinned), High (full device pixels pinned, auto-restore off). The choice persists (`longRideHome.quality`) and applies at load; while pinned, the EMA stands down so the player and the monitor never tug-of-war. The row reuses the settings' existing row/select styling, so phone touch layout is untouched. Verified on a fresh session: `qmode`/`quality` track auto → low → high → auto and `qstate().dropped` follows the pin in low.
@@ -162,7 +172,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Placement facts from the probe:** the chip sits inside `#hud`'s markup slot, so it stays hidden on the title screen like the chips it replaces — same reveal timing, no new state. Landscape objective shift is scoped `body.touch` so a short desktop window keeps the chip row. Verified at 390x844 and 844x390: 48x48 chip at (10,72)/(10,8), rows 56 px, zero rect overlaps with minimap/compass/objective, sheet open → row → settings panel opens with the sheet closed, backdrop closes, photo mode hides and restores the chip, desktop page shows chips and hides ☰; screenshot of the open sheet judged by eye.
 
-**Open (non-critical):** the sheet has no swipe-to-dismiss and no Esc-equivalent beyond the backdrop (phones have no Esc; the backdrop is the gesture) — if it ever feels trapped, a downward drag on the rows is the move. Map and gallery deliberately stay out of the sheet: they already have their own thumb buttons (`#t-map`, `#t-gallery`) and duplicating them would add rows nobody needs.
+~~**Open (non-critical):** the sheet has no swipe-to-dismiss and no Esc-equivalent beyond the backdrop (phones have no Esc; the backdrop is the gesture) — if it ever feels trapped, a downward drag on the rows is the move.~~ **Resolved:** swipe-to-dismiss landed after this note was written (a >60 px downward drag on the sheet closes it, and the rows' 12 px movement guard means a swipe never fires a row) — verified with real taps in the mobile-readability pass above. Map and gallery deliberately stay out of the sheet: they already have their own thumb buttons (`#t-map`, `#t-gallery`) and duplicating them would add rows nobody needs.
 
 ## 2026-12-06 (hen-yard pass: scatter and gather — and a killed feature)
 

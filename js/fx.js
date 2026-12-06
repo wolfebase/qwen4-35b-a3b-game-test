@@ -4203,6 +4203,65 @@ class MoonDogs {
   }
 }
 
+// ---------- Hail: ice beads skipping off hard ground in summer storms ----------
+// Rain already owns the storm's sound and its look; hail is what a summer storm
+// does to it — beads that fall fast, skip twice off the road and pack, then
+// melt into the puddles they make. One Points draw, beads parked below the
+// world when idle so a calm sky pays nothing.
+class Hail {
+  constructor(scene, n = 90) {
+    this.n = n;
+    this.op = 0;
+    this.alive = 0;
+    this.p = [];
+    const pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      this.p.push({ x: 0, y: -999, z: 0, vy: 0, b: 0, on: false });
+      pos[i * 3 + 1] = -999;
+    }
+    this.geo = new THREE.BufferGeometry();
+    this.geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    // round soft bead: bare points draw as squares, which reads as a pixel bug
+    this.mat = new THREE.PointsMaterial({ color: 0xeaf2ff, size: 0.15, transparent: true, opacity: 0, depthWrite: false, alphaMap: makeShadowTexture() });
+    this.points = new THREE.Points(this.geo, this.mat);
+    this.points.frustumCulled = false;
+    scene.add(this.points);
+  }
+  update(dt, center, gate) {
+    this.op += (gate - this.op) * Math.min(1, dt * 0.8);
+    this.mat.opacity = this.op * 0.9;
+    this.points.visible = this.op > 0.02;
+    if (!this.points.visible) { this.alive = 0; return; }
+    const arr = this.geo.attributes.position.array;
+    let alive = 0;
+    for (let i = 0; i < this.n; i++) {
+      const b = this.p[i];
+      if (!b.on) {
+        if (this.op > 0.25 && Math.random() < dt * 22) {
+          const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 22;
+          b.x = center.x + Math.cos(a) * r; b.z = center.z + Math.sin(a) * r;
+          b.y = terrainHeight(b.x, b.z) + 7 + Math.random() * 4;
+          b.vy = -8 - Math.random() * 4; b.b = 0; b.on = true;
+        } else { arr[i * 3 + 1] = -999; continue; }
+      }
+      b.vy -= 14 * dt;
+      b.y += b.vy * dt;
+      const th = terrainHeight(b.x, b.z) + 0.04;
+      if (b.y <= th) {
+        b.y = th;
+        b.b++;
+        b.vy = -b.vy * 0.32;
+        // two skips and it packs into the puddle it made
+        if (b.b > 2 || b.vy < 1.1) { b.on = false; b.vy = 0; arr[i * 3 + 1] = -999; continue; }
+      }
+      arr[i * 3] = b.x; arr[i * 3 + 1] = b.y; arr[i * 3 + 2] = b.z;
+      alive++;
+    }
+    this.alive = alive;
+    this.geo.attributes.position.needsUpdate = true;
+  }
+}
+
 // ---------- GreenFlash: the emerald point the horizon keeps after sunset ----------
 // The real thing lasts one to two seconds: as the sun's disc slips behind the
 // horizon the atmosphere has already bent the green out of the beam, and for a
