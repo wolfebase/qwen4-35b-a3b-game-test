@@ -2371,14 +2371,16 @@ class GameAudio {
   nicker() {
     if (!this.enabled) return;
     const t = this.ctx.currentTime;
-    for (const [f0, f1, delay] of [[340, 210, 0], [300, 180, 0.16]]) {
+    // nasal, not whistly: a sawtooth through the nose with a faster pitch
+    // drop reads as a horse; the triangle read as a bird at arm's length
+    for (const [f0, f1, delay] of [[300, 170, 0], [270, 150, 0.14]]) {
       const o = this.ctx.createOscillator();
-      o.type = 'triangle';
+      o.type = 'sawtooth';
       o.frequency.setValueAtTime(f0, t + delay);
-      o.frequency.exponentialRampToValueAtTime(f1, t + delay + 0.14);
+      o.frequency.exponentialRampToValueAtTime(f1, t + delay + 0.09);
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.0001, t + delay);
-      g.gain.exponentialRampToValueAtTime(0.12, t + delay + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.07, t + delay + 0.03);
       g.gain.exponentialRampToValueAtTime(0.0001, t + delay + 0.2);
       o.connect(g).connect(this.master);
       o.start(t + delay); o.stop(t + delay + 0.25);
@@ -7105,7 +7107,11 @@ class Waterfall {
       [this.x + 2.5, -0.6, this.z + 1.5, 6, 4.5, 5, 0.5, rockB],
       [this.x + 0.5, 0.0, this.z - 2, 5, 5.5, 4.5, -0.3, rockA],
       [this.x - 4.5, -6.4, this.z + 2, 2.5, 2, 2.5, 0.8, rockB],
-      [this.x - 5, -6.6, this.z - 2.5, 2, 1.8, 2, -0.5, rockA]
+      [this.x - 5, -6.6, this.z - 2.5, 2, 1.8, 2, -0.5, rockA],
+      // a pair tucked behind the big slab: from across the ice the lone box
+      // read as a floating crate until something sat behind it
+      [this.x + 0.5, -4.6, this.z + 3.5, 5, 3.5, 4, 0.5, rockB],
+      [this.x + 4, -4.4, this.z - 1.5, 4.5, 3.2, 4, -0.4, rockA]
     ];
     for (const [rx, ry, rz, w, h, d, ry2, mat] of rocks) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -8592,7 +8598,8 @@ class Cumulus {
       // sit just above the mid ridge (~13 deg elevation): tower over the ridge
       // line, not over the top of frame — the first pass parked them at 205-273
       // and the follow camera cropped them at the screen edge
-      const r = 620 + (i % 3) * 130;
+      // out among the far ring's summits, not sitting on this valley's peaks
+      const r = 900 + (i % 3) * 140;
       g.position.set(Math.cos(a) * r, 150 + (i % 3) * 26, Math.sin(a) * r);
       this.group.add(g);
       this.masses.push({ g, mat, off: i * 0.37, cycle: 210 + i * 40, drift: 1.6 + (i % 3) * 0.5 });
@@ -8608,7 +8615,7 @@ class Cumulus {
       b.mat.opacity = this.master * 0.85 * life;
       b.g.scale.setScalar(0.85 + 0.3 * Math.min(1, p / 0.5));
       b.g.position.x += b.drift * dt;
-      if (b.g.position.x > 900) b.g.position.x = -900;
+      if (b.g.position.x > 1400) b.g.position.x = -1400;
     }
   }
 }

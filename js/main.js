@@ -2424,6 +2424,10 @@
     geo.rotateZ(Math.PI / 2);
     const mat = new THREE.MeshLambertMaterial({ color: 0xf2f7fc });
     let spawnT = 5;
+    // one wind heading per day: a field of drums each picking its own lane
+    // read as coincidence, the same heading reads as weather
+    let windHeading = Math.random() * Math.PI * 2;
+    let windDay = -1;
     function slope(x, z) {
       const h = terrainHeight(x, z);
       return Math.hypot(terrainHeight(x + 2, z) - h, terrainHeight(x, z + 2) - h) / 2;
@@ -2437,12 +2441,13 @@
         if (slope(x, z) > 0.16) continue;
         const h = terrainHeight(x, z);
         if (h < WORLD.WATER_LEVEL + 0.8) continue;
+        if (windDay !== rideDays) { windDay = rideDays; windHeading = Math.random() * Math.PI * 2; }
         const m = new THREE.Mesh(geo, mat);
         scene.add(m);
         list.push({
           m,
           r: 0.1 + Math.random() * 0.06,
-          x, z, dir: Math.random() * Math.PI * 2,
+          x, z, dir: windHeading + (Math.random() - 0.5) * 0.5,
           v: 1.6 + Math.random() * 1.4,
           max: 0.55 + Math.random() * 0.3,
           life: 26 + Math.random() * 14,

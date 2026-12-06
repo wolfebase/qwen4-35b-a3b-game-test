@@ -2,6 +2,18 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: four logged wants — company for the falls, a nasal nicker, one shared wind, far cumulus)
+
+**Fixed — the falls' floating slab.** The big rock beside the Singing Falls read as a lone crate where the ice plane met it at distance. Two slabs are tucked behind and beside it now (same materials, half-buried), so the silhouette reads as a rock mass. Screenshot judged: the cluster sits in the bank, no floating box.
+
+**Fixed — the nicker's timbre.** Two soft triangle blips read as a warm grunt at arm's length but a bird close up. It's a sawtooth with a faster pitch drop (0.14 → 0.09 s) and a tamer peak (0.12 → 0.07) — nasal, not whistly. The logged fix, exactly as specified.
+
+**Fixed — roller heading coincidence.** Each snow-roller picked a fully random lane, so a field of drums read as coincidence. They now share one wind heading per ride-day (re-rolled when `rideDays` changes) with ±0.25 rad of jitter — the field reads as weather, not as dice.
+
+**Fixed — cumulus sitting on the peaks.** The fair-weather towers parked at r 620-880 landed on this valley's summits from some headings. They moved out to r 900-1180 (wrap widened 900 → 1400 to match), among the far ring's summits instead. Screenshot: the cotton sits hazy at the horizon line, towering over the ridge as the toast promises.
+
+**Verification:** `node --check` on both touched files; fresh-session probe: cumulus master 0.78 under a clear noon gate and judged by eye at the horizon; falls frame judged by eye; 0 console errors.
+
 ## 2026-12-06 (batch: the valley remembers the ride — pack prints + hoof dust)
 
 **Fixed — prints only existed while it was snowing.** `SnowTracks` took the falling-snow intensity and nothing else, so a cold clear morning over a settled pack showed no trace of the ride at all. The caller now passes `max(falling intensity, seasonSnowMix)`: deep winter prints whether or not the sky is working. Verified on a fresh session: 51 prints alive after a 4 s clear-winter ride, 71 after an arc; the arc screenshot shows the trail curving across the pack, reading as a track and not as dots.
@@ -22,7 +34,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Verification:** `node --check` clean; probe discovered the 12 m-apart pair and the map screenshot shows staggered labels; winter swan sample dip=0 with positions advancing; a captured photo's figcaption reads "… · morning · shot at 6:52:39 AM"; 0 console errors.
 
-**Open (sighted, not fixed):** a grey rock slab beside the Singing Falls (world ≈ (14,−3,41), raycast-confirmed grounded, not stray) reads as a floating box at distance where the ice plane meets it; if it ever reads as a bug the fix is one more slab tucked behind it, not a move.
+~~**Open (sighted, not fixed):** a grey rock slab beside the Singing Falls reads as a floating box at distance.~~ Fixed 2026-12-06: two slabs tucked behind and beside it; the cluster reads as a rock mass.
 
 ## 2026-12-06 (play-and-scan pass: chapter I played start to finish)
 
@@ -72,7 +84,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Verification:** `node --check` clean; probe: idle flick seen inside a 5 s sample, `pat()` hook fires and unlocks oldfriends (chip reads n/182), real click raycast pats after the dialogue closes, rain sets both ears to -0.7 (pinned) with the screenshot judged by eye; 0 console errors.
 
-**Open (non-critical):** the nicker is two soft blips — it reads as a warm grunt at arm's length, but if it ever sounds like a bird the fix is a nasal sawtooth with a faster pitch drop, not a new instrument.
+~~**Open (non-critical):** the nicker is two soft blips — it reads as a warm grunt at arm's length, but if it ever sounds like a bird the fix is a nasal sawtooth with a faster pitch drop.~~ Fixed 2026-12-06: sawtooth, 0.09 s pitch drop, peak 0.07.
 
 ## 2026-12-06 (skater pass: a glider on the frozen river)
 
@@ -132,7 +144,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Verification:** `node --check` on every touched file; fresh-session probe: winter+snow gate grows three rollers at ~0.05/s from 0.1 to 0.55, witness fires at d 36-41 and again on approach, summer regression melts the field to empty, screenshot judged by eye (drums sitting heavy on the snow under falling snow, not floating); 0 console errors.
 
-**Open (non-critical):** a roller's heading is random rather than aligned to a wind vector — the game has no global wind direction, so each drum picks its own lane and the "seam" of them across a field reads as coincidence rather than pattern; if it ever looks scattered, a shared per-day wind heading is the fix, not more rollers.
+~~**Open (non-critical):** a roller's heading is random rather than aligned to a wind vector.~~ Fixed 2026-12-06: one wind heading per ride-day with ±0.25 rad jitter — the field reads as weather.
 
 ## 2026-12-06 (mobile menu sheet: the chips that were under the tap ideal)
 
@@ -186,7 +198,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Verification:** `node --check` on every touched file; fresh-session probe: summer afternoon master 0.83 with witness and card, winter gate decayed 0.83→0.24 and falling, screenshots judged by eye across three iterations; 0 console errors.
 
-**Open (non-critical):** the masses hug the peak line closely — from some headings a tower sits *on* a summit rather than behind it, which reads fine as peak-cap cloud but would be wrong for anyone expecting pure sky separation; moving them out to r 900+ would put them among the far ring's summits instead.
+~~**Open (non-critical):** the masses hug the peak line closely — from some headings a tower sits *on* a summit rather than behind it.~~ Fixed 2026-12-06: masses moved to r 900-1180 (wrap 1400), among the far ring's summits; horizon frame judged by eye.
 
 ## 2026-12-06 (mobile photo pass: the shutter the phone never had)
 
