@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: the year's first snow, and the green glow finally named)
+
+**Added — the year's first snow (achievement 186, "The Year's First Snow").** Once per profile, when the season's snow mix crosses half, the valley gets one line: "the valley goes quiet the way a room does when news arrives." The persist flag is what keeps it honest — a second crossing would be a season toggle's echo, not a first snow. Verified on a fresh session: winter switch → achievement + toast + flag set.
+
+**Explained — the unexplained green glow in a Chapter I outro frame (the old open item).** It was the green flash, caught on film: the class arms once per day on the sun's downward crossing and only shows inside a narrow sunY band (-0.06..0.035), which at this sky's speed is a one-to-two second real-time window at the exact sunset — which is why nobody ever reproduced it by waiting. Reproduced on purpose this tick: clock parked just before the crossing, facing the sun's azimuth, the flash reached op 0.66 at sunY -0.004 and the point is in the frame. It reads pale-white against a bright pink dusk (additive over a light sky) and green against a darker one — the outro frame's sky was the darker kind. No bug; the phenomenon is already witnessed by achievement 'greenflash' with its own deferred toast so it never covers the moment.
+
+**Note corrected:** the photo-mode open item below still described the ♞ ❖ ▦ dingbats as live; they were replaced with words (POSE / FILTER / THIRDS) in the mobile-readability pass — struck through.
+
+**Verification:** `node --check` clean; fresh-session probe: first-snow achievement + toast + persisted flag; green flash caught at op 0.66 / sunY -0.004 with the frame judged by eye; a second catch attempt armed and fired (op tail 0.14 after the envelope) confirming the once-per-day arm; console at 0 errors.
+
 ## 2026-12-06 (batch: windfall apples, and the satellite learns to say look up)
 
 **Added — windfall (achievement 185, "Windfall").** Shaking the orchard has always rained apples into the grass, and the grass kept them ten seconds and then melted them — nothing ever picked one up. Now a landed apple within a stride (3.2 m) offers "Press E to pick up a windfall apple", and standing on the fruit outranks shaking for more, so the E key does what the eyes are asking. Carrying the apple outranks everything else in range, any season: "Press E to hold out the windfall apple to Bramble" — he dips his muzzle from the saddle (the pat's dip), nickers, and the phone ticks 20 ms; the first feeding unlocks achievement 185. Phones get the same beats: the prompt already reads "Tap E" on touch.
@@ -238,7 +248,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Verification:** `node --check` on every touched file; fresh-session probes at 390×844 (?touch=1) and 1280×720 (no touch) with the photo-mode screenshot judged by eye and button rects measured; 0 console errors in every run.
 
-**Open (non-critical):** the ♞ glyph renders as a solid silhouette in some phone fonts — readable as a chess knight, but if it ever reads as a blob the fix is a label like the E/W buttons carry, not a new icon; and photo-mode drag-to-look on touch was already there and is untouched by this pass.
+~~**Open (non-critical):** the ♞ glyph renders as a solid silhouette in some phone fonts — readable as a chess knight, but if it ever reads as a blob the fix is a label like the E/W buttons carry, not a new icon~~ **Resolved:** the fix landed the same way the note proposed — the pose/filter/thirds buttons carry the words POSE / FILTER / THIRDS now (mobile-readability pass); the glyph survives only in a CSS comment. Photo-mode drag-to-look on touch was already there and is untouched.
 
 ## 2026-12-06 (crepuscular pass: golden shafts through a cloud gap)
 
@@ -320,7 +330,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Verified good, not just assumed:** Continue Ride restores mode and position from the 5 s freeroam autosave; landmark discovery fires banner + chime and persists (`longRideHome.discovered` survives reload — which is also why re-visiting a discovered landmark correctly shows *no* banner); the map's fast-travel hint is truthful (click a discovered landmark → teleport + chime + map closes); all four time-of-day options plus auto apply and `dayNight.sunY` follows; rain and snow apply; the fog option behaves as its comment claims (an event, not a type — it clears standing weather and resets the select to `none`); seasons change the world (winter and summer frames differ everywhere); mobile: all 13 touch buttons tapped with zero HUD rect overlaps and zero clipped text at 390×844.
 
-**Open (non-critical):** (a) from the rope-footbridge road a cluster of tilted dark slabs and two grey posts reads as floating — resolved the pass after: from the south ridge the cluster is the Standing Stones' ring seen base-first over the ridge line, and the on-site visit had shown every stone grounded at its own terrain height; it is occlusion, not floating geometry, so no mesh was moved; (b) one unreproduced green glow in a Chapter I outro frame, still unexplained; (c) the daytime white soft orbs are pollen motes by design — confirmed there is no duplicate firefly system to remove; (d) a season probe that samples `terrain.material.color` is blind (the tint lives in vertex colors) — use screenshots for season checks.
+**Open (non-critical):** (a) from the rope-footbridge road a cluster of tilted dark slabs and two grey posts reads as floating — resolved the pass after: from the south ridge the cluster is the Standing Stones' ring seen base-first over the ridge line, and the on-site visit had shown every stone grounded at its own terrain height; it is occlusion, not floating geometry, so no mesh was moved; (b) ~~one unreproduced green glow in a Chapter I outro frame, still unexplained~~ explained 2026-12-06: the green flash at its once-per-day sunset crossing — a one-to-two second window nobody reproduced by waiting; caught on purpose at op 0.66 / sunY -0.004 (see the 2026-12-06 first-snow section); (c) the daytime white soft orbs are pollen motes by design — confirmed there is no duplicate firefly system to remove; (d) a season probe that samples `terrain.material.color` is blind (the tint lives in vertex colors) — use screenshots for season checks.
 
 ## 2026-12-06 (hoofbeat pass: the ride was silent)
 

@@ -357,7 +357,8 @@ const ACHIEVEMENTS = [
   { id: 'oldfriends', name: 'Old Friends', desc: 'Pat Bramble mid-ride — a tap on his neck, no words needed.' },
   { id: 'moondogs', name: 'Hounds at the Moon', desc: 'See the pair of faint lights flanking a full moon on a halo night.' },
   { id: 'hail', name: 'Hail on the Hard Road', desc: 'Ride through a summer storm’s hail — beads of ice skipping off the road and the horse’s coat.' },
-  { id: 'windfall', name: 'Windfall', desc: 'Pick an apple out of the orchard grass and hold it out to Bramble from the saddle.' }
+  { id: 'windfall', name: 'Windfall', desc: 'Pick an apple out of the orchard grass and hold it out to Bramble from the saddle.' },
+  { id: 'firstsnow', name: "The Year's First Snow", desc: 'Watch the season’s first snow settle over the valley — once per ride, it still counts.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

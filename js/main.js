@@ -5653,6 +5653,11 @@
   let seasonAnchorDay = 1;
   try { seasonAnchorDay = Math.max(1, parseInt(localStorage.getItem('longRideHome.seasonAnchor'), 10) || 1); } catch (e) {}
   let seasonSnowMix = 0;      // eases toward 1 in winter; feeds the existing snow pipeline
+  // the year's first snow, once per profile: the valley's quietest moment
+  // deserves a word, and a second one would be a season toggle's echo
+  let firstSnowSeen = false;
+  try { firstSnowSeen = localStorage.getItem('longRideHome.firstSnow') === '1'; } catch (e) {}
+  let snowMixPrev = 0;
   let meadowAmt = 0;          // 0 = base flower palette, eases toward the season tint
   let lastMeadowAmt = -1;
   const _seasonCol = new THREE.Color();
@@ -8025,6 +8030,13 @@
     }
     seasonSnowMix += ((season === 'winter' ? 1 : 0) - seasonSnowMix) * Math.min(1, dt * 0.35);
     if (season !== 'winter' && seasonSnowMix < 0.005) seasonSnowMix = 0;
+    if (!firstSnowSeen && seasonSnowMix > 0.5 && snowMixPrev <= 0.5 && state.mode !== 'title') {
+      firstSnowSeen = true;
+      try { localStorage.setItem('longRideHome.firstSnow', '1'); } catch (e) {}
+      unlockAch('firstsnow');
+      showToast('The year’s first snow — the valley goes quiet the way a room does when news arrives.', 5600, true);
+    }
+    snowMixPrev = seasonSnowMix;
     // snow rollers need deep winter and a wind: falling snow or a blizzard's gust
     const rollersGated = season === 'winter' && seasonSnowMix > 0.5 &&
       (weather.type === 'snow' || blizzard.active > 0);
