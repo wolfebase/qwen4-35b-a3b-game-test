@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (dust devil pass)
+
+**Added:** a dust devil walks the south meadow on high-summer afternoons — a 130-point soft-sprite column (alpha-mapped like the rest of the particle systems) that spins tighter and quicker toward the ground, wanders at a walking pace leashed to 55 m of home ground, lives 38-52 s, then waits 90-170 s. Gated to summer, full daylight and clear-or-fog weather; standing within 26 m unlocks achievement 155, "The Meadow's Little Storm". New hooks `__game.devil()` and `__game.forceDevil()`.
+
+**Caught mid-batch:** this pass started as dust devil plus alpenglow on the distant peaks — then the inventory grep showed the peaks already carry a per-frame horizon haze that lerps toward a warm `PEAK_DUSK` (0xe8935a) by dusk factor, i.e. alpenglow already exists in another guise. The duplicate was dropped; the tick shipped the devil alone. Third near-miss of the session after the Bees class and the firefly pulse wave; the grep keeps earning its place in the loop.
+
+**Verified headless:** syntax clean; gates probe clean (forced spawns refused in winter and at night, both stay `wait`), forced summer-noon spawn ramps opacity 0.16 to 0.55 beside the rider and fires the achievement; three screenshots judged by eye — first showed square point sprites reading as blobs (added the soft alpha map), second was too faint and half-hidden behind the horse (opacity 0.55 to 0.75, size 0.55 to 0.7, re-shot from an offset where the column clears the rider); the column reads as a leaning tan vortex against the village and meadow. Console clean across four sessions (0 errors; known three.js deprecation warning only).
+
+**Open (non-critical):** the column is particles only — no debris fleeds or grass-bend wake at its base; a few orbiting grit specks would sell the ground contact. It never walks toward the rider's road, only leashed to its meadow home, so chasing one is a short ride, not a hunt.
+
 ## 2026-12-06 (pollinator pass)
 
 **Added:** the sunflower heads now follow the sun — each head yaws to the sun's azimuth (Euler YXZ, computed from `dayNight.sun.position` at the 15 Hz sway write) so the patch visibly turns through the day. Three of the existing eight meadow bees were reborn as field workers: instead of circling a meadow patch at chest height they hover a lazy figure-eight over an actual sunflower head, hopping plant to plant every 5-10 s, and fall back to their meadow circuit when the field is bare (spring) or the sky turns. Bison hide lightened one notch (0x4a3423 to 0x5f452e) so the herd reads brown at distance instead of near-black, keeping the darker mantle and legs.

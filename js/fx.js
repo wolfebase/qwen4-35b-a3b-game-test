@@ -3620,6 +3620,75 @@ class SunflowerField {
   }
 }
 
+// ---------- DustDevil: a walking column of dust on high-summer afternoons ----------
+class DustDevil {
+  constructor(scene, cx, cz) {
+    this.cx = cx; this.cz = cz;
+    this.state = 'wait'; this.wait = 25;
+    this.x = 0; this.z = 0; this.dir = 0; this.t = 0; this.life = 0;
+    const N = this.n = 130;
+    this.seed = [];
+    for (let i = 0; i < N; i++) {
+      this.seed.push({ h: Math.random() * 4.6, a: Math.random() * Math.PI * 2, r: 0.6 + Math.random() * 0.7, s: 0.8 + Math.random() * 0.6 });
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+    this.mat = new THREE.PointsMaterial({ color: 0xcbb797, size: 0.7, transparent: true, opacity: 0, depthWrite: false, alphaMap: makeShadowTexture() });
+    this.points = new THREE.Points(geo, this.mat);
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+    scene.add(this.points);
+    this.pos = geo.attributes.position.array;
+  }
+  // returns false when idle, else the rider's distance to the column
+  update(dt, t, season, lastDayLight, weatherType, riderPos) {
+    if (this.state === 'wait') {
+      this.wait -= dt;
+      if (this.wait <= 0 && season === 'summer' && lastDayLight > 0.55
+          && (weatherType === 'none' || weatherType === 'fog')) {
+        this.state = 'out';
+        this.life = 38 + Math.random() * 14;
+        this.t = 0;
+        const a = Math.random() * Math.PI * 2, r = Math.random() * 45;
+        this.x = this.cx + Math.cos(a) * r;
+        this.z = this.cz + Math.sin(a) * r;
+        this.dir = Math.random() * Math.PI * 2;
+        this.points.visible = true;
+      }
+      return false;
+    }
+    this.t += dt; this.life -= dt;
+    // wander: a slow heading drift at a walking pace, leashed to home ground
+    this.dir += Math.sin(this.t * 0.23 + this.seed[0].a) * dt * 0.35;
+    this.x += Math.sin(this.dir) * 0.9 * dt;
+    this.z += Math.cos(this.dir) * 0.9 * dt;
+    const hx = this.x - this.cx, hz = this.z - this.cz;
+    if (Math.hypot(hx, hz) > 55) this.dir = Math.atan2(-hx, -hz);
+    const y0 = terrainHeight(this.x, this.z);
+    // spin tightens and quickens toward the ground, like the real thing
+    for (let i = 0; i < this.n; i++) {
+      const s = this.seed[i];
+      const y = (s.h + this.t * 1.1 * s.s) % 4.6;
+      const rad = (0.25 + y * 0.22) * s.r;
+      const ang = s.a + this.t * (3.4 - y * 0.55);
+      this.pos[i * 3] = this.x + Math.cos(ang) * rad;
+      this.pos[i * 3 + 1] = y0 + y;
+      this.pos[i * 3 + 2] = this.z + Math.sin(ang) * rad;
+    }
+    this.points.geometry.attributes.position.needsUpdate = true;
+    this.mat.opacity = 0.75 * Math.max(0, Math.min(1, this.t / 3) * Math.min(1, this.life / 4));
+    const d = riderPos ? Math.hypot(riderPos.x - this.x, riderPos.z - this.z) : 1e9;
+    if (this.life <= 0) {
+      this.state = 'wait';
+      this.wait = 90 + Math.random() * 80;
+      this.points.visible = false;
+      this.mat.opacity = 0;
+      return false;
+    }
+    return d;
+  }
+}
+
 // ---------- Bison: the old herd on the south meadow ----------
 class BisonHerd {
   constructor(scene, cx, cz) {
