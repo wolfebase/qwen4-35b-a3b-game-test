@@ -7934,15 +7934,21 @@ class DuckFamily {
 class PrayerFlags {
   constructor(scene) {
     const postXZ = [[-54, -318], [-42, -311], [-30, -304]];
+    // Each post gets its own material clone so the near-camera fade only
+    // touches the pole actually crossing the frame, not the whole run.
     const woodMat = new THREE.MeshLambertMaterial({ color: 0x5a4230 });
     const stringMat = new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.85 });
     const tops = [];
+    this.posts = [];
+    this.strings = [];
     for (const [px, pz] of postXZ) {
       const ph = terrainHeight(px, pz);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 3.2, 5), woodMat);
+      const pm = woodMat.clone();
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 3.2, 5), pm);
       post.position.set(px, ph + 1.6, pz);
       scene.add(post);
       tops.push(new THREE.Vector3(px, ph + 3.1, pz));
+      this.posts.push({ mesh: post, mat: pm, x: px, z: pz, fade: 1 });
     }
     const palette = [0x2f6e9e, 0xe8e4d8, 0xc04838, 0x4a8a44, 0xe0b040];
     this.flags = [];
@@ -7959,27 +7965,78 @@ class PrayerFlags {
           a.z + (b.z - a.z) * t
         ));
       }
-      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), stringMat));
+      // Per-vertex alpha (RGBA color attribute) so a string near the camera
+      // fades out while the rest of the span stays visible — flat opacity
+      // would blink the whole 30 m run whenever you pass one post.
+      const sm = stringMat.clone();
+      sm.vertexColors = true;
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      const colAttr = new THREE.BufferAttribute(new Float32Array((segs + 1) * 4), 4);
+      for (let i = 0; i < colAttr.count; i++) colAttr.setXYZW(i, 1, 1, 1, 1);
+      geo.setAttribute('color', colAttr);
+      const line = new THREE.Line(geo, sm);
+      scene.add(line);
+      this.strings.push({ mat: sm, attr: colAttr, pts });
       for (let i = 1; i < segs; i++) {
         const t = i / segs;
         const g = new THREE.Group();
         g.position.copy(pts[i]);
-        const cloth = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.52, 0.36),
-          new THREE.MeshLambertMaterial({ color: palette[fi % palette.length], side: THREE.DoubleSide })
-        );
+        const clothMat = new THREE.MeshLambertMaterial({ color: palette[fi % palette.length], side: THREE.DoubleSide, transparent: true });
+        const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.36), clothMat);
         cloth.position.y = -0.22;
         g.add(cloth);
         // face the cloth's width along the string so the flags hang in a row
         const d = new THREE.Vector3().subVectors(pts[Math.min(i + 1, segs)], pts[Math.max(i - 1, 0)]);
         g.rotation.y = Math.atan2(d.z, d.x);
         scene.add(g);
-        this.flags.push({ g, ph: fi * 0.7 });
+        this.flags.push({ g, ph: fi * 0.7, mat: clothMat, x: pts[i].x, z: pts[i].z, fade: 1 });
         fi++;
       }
     }
     this.mid = new THREE.Vector3(-42, terrainHeight(-42, -311), -311);
     this.met = false;
+    this.faded = false; // true while fadeNear has thinned anything (restore bookkeeping)
+  }
+  // Near-camera guard: the Windward Cliffs bench spot has a prayer-flag pole
+  // standing exactly between chase camera and rider (logged 2026-12-06). Fade
+  // posts, strings and cloths by camera distance — a window similar to the
+  // memorial-stone guard's — so nothing slices through the frame up close while
+  // the run still reads from the ride in.
+  fadeNear(cx, cz) {
+    const NEAR = 1.8, FAR = 5.5;
+    if (Math.hypot(cx - this.mid.x, cz - this.mid.z) > 34) {
+      if (this.faded) { this.restore(); this.faded = false; }
+      return;
+    }
+    this.faded = true;
+    for (const p of this.posts) {
+      const f = THREE.MathUtils.clamp((Math.hypot(cx - p.x, cz - p.z) - NEAR) / (FAR - NEAR), 0, 1);
+      p.fade = f;
+      p.mat.opacity = f;
+      p.mesh.visible = f > 0.02;
+    }
+    for (const s of this.strings) {
+      for (let i = 0; i < s.attr.count; i++) {
+        const pt = s.pts[i];
+        const f = THREE.MathUtils.clamp((Math.hypot(cx - pt.x, cz - pt.z) - NEAR) / (FAR - NEAR), 0, 1);
+        s.attr.setXYZW(i, 1, 1, 1, f);
+      }
+      s.attr.needsUpdate = true;
+    }
+    for (const fl of this.flags) {
+      const f = THREE.MathUtils.clamp((Math.hypot(cx - fl.x, cz - fl.z) - NEAR) / (FAR - NEAR), 0, 1);
+      fl.fade = f;
+      fl.mat.opacity = f;
+      fl.g.visible = f > 0.02;
+    }
+  }
+  restore() {
+    for (const p of this.posts) { p.fade = 1; p.mat.opacity = 1; p.mesh.visible = true; }
+    for (const s of this.strings) {
+      for (let i = 0; i < s.attr.count; i++) s.attr.setXYZW(i, 1, 1, 1, 1);
+      s.attr.needsUpdate = true;
+    }
+    for (const fl of this.flags) { fl.fade = 1; fl.mat.opacity = 1; fl.g.visible = true; }
   }
   update(dt, t, wind) {
     for (const f of this.flags) {
