@@ -1744,6 +1744,117 @@
   })();
   let windDone = false;
 
+  // ----- swans glide the quiet bend where the herons hunt -----
+  const SWAN_Z = 40;
+  const swanList = (() => {
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0xf4f0e8 });
+    const beakMat = new THREE.MeshLambertMaterial({ color: 0xd86018 });
+    const list = [];
+    for (let i = 0; i < 2; i++) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 8), bodyMat);
+      body.scale.set(1.5, 0.85, 0.85);
+      g.add(body);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.6, 6), bodyMat);
+      neck.position.set(0.42, 0.3, 0);
+      neck.rotation.z = -0.35;
+      g.add(neck);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), bodyMat);
+      head.position.set(0.55, 0.58, 0);
+      g.add(head);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 6), beakMat);
+      beak.rotation.z = -Math.PI / 2;
+      beak.position.set(0.7, 0.56, 0);
+      g.add(beak);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.34, 6), bodyMat);
+      tail.rotation.z = Math.PI / 2;
+      tail.position.set(-0.62, 0.14, 0);
+      g.add(tail);
+      g.visible = true;
+      scene.add(g);
+      list.push({ g, neck, head, beak, ph: i * 2.4, lat: i === 0 ? -2.2 : 2.6, dip: 0, dipT: 4 + Math.random() * 7 });
+    }
+    return list;
+  })();
+  let swanSeen = false;
+
+  // ----- a dead snag at the wood's edge, and the drummer that works it -----
+  const SNAG = { x: -140, z: -40 };
+  const snag = (() => {
+    const deadMat = new THREE.MeshLambertMaterial({ color: 0x6a5a48 });
+    const g = new THREE.Group();
+    const gy = terrainHeight(SNAG.x, SNAG.z);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.44, 5.2, 7), deadMat);
+    trunk.position.set(SNAG.x, gy + 2.6, SNAG.z);
+    g.add(trunk);
+    for (let i = 0; i < 3; i++) {
+      const br = new THREE.Mesh(new THREE.ConeGeometry(0.09, 1.5, 5), deadMat);
+      const a = i * 2.1;
+      br.position.set(SNAG.x + Math.cos(a) * 0.5, gy + 3 + i * 0.7, SNAG.z + Math.sin(a) * 0.5);
+      br.rotation.z = Math.cos(a) * 0.9;
+      br.rotation.x = -Math.sin(a) * 0.9;
+      g.add(br);
+    }
+    const top = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 6), deadMat);
+    top.position.set(SNAG.x, gy + 5.4, SNAG.z);
+    g.add(top);
+    scene.add(g);
+    return { g, x: SNAG.x, z: SNAG.z, y: gy };
+  })();
+  const pecker = (() => {
+    const blackMat = new THREE.MeshLambertMaterial({ color: 0x2a2a2e });
+    const whiteMat = new THREE.MeshLambertMaterial({ color: 0xe8e0d0 });
+    const redMat = new THREE.MeshLambertMaterial({ color: 0xc02020 });
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), blackMat);
+    body.scale.set(0.8, 1.35, 0.8);
+    g.add(body);
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.06, 7, 6), whiteMat);
+    belly.position.set(0.06, -0.02, 0);
+    belly.scale.set(0.8, 1.4, 0.9);
+    g.add(belly);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), blackMat);
+    head.position.set(0, 0.16, 0);
+    g.add(head);
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), redMat);
+    crown.position.set(0.01, 0.21, 0);
+    g.add(crown);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.1, 5), whiteMat);
+    beak.rotation.z = -Math.PI / 2;
+    beak.position.set(0.09, 0.15, 0);
+    g.add(beak);
+    g.position.set(snag.x + 0.34, snag.y + 2.4, snag.z);
+    scene.add(g);
+    return { g, head, burst: 0, t: 3, side: 1, tapAcc: 0, pt: 0 };
+  })();
+  let drumSeen = false;
+
+  // ----- a kestrel hangs over the meadow, then drops like a dropped stone -----
+  const kestrel = (() => {
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0xb07040 });
+    const headMat = new THREE.MeshLambertMaterial({ color: 0x8a8a92 });
+    const wingMat = new THREE.MeshLambertMaterial({ color: 0x6a5a4a, side: THREE.DoubleSide });
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), bodyMat);
+    body.scale.set(1.5, 0.85, 0.85);
+    g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), headMat);
+    head.position.set(0.16, 0.1, 0);
+    g.add(head);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.12), bodyMat);
+    tail.position.set(-0.28, 0.02, 0);
+    g.add(tail);
+    const wl = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.16), wingMat);
+    wl.position.set(0, 0.04, 0.28);
+    g.add(wl);
+    const wr = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.16), wingMat);
+    wr.position.set(0, 0.04, -0.28);
+    g.add(wr);
+    scene.add(g);
+    return { g, wl, wr, t: 0, state: 'hover', dropT: 6 + Math.random() * 6, dropY: 0, t0: 0 };
+  })();
+  let hoverSeen = false;
+
   // ----- hens work the farmstead yard: peck, wander, resent nothing -----
   const HEN_YARD = { x: 126, z: 186 };
   const hens = (() => {
@@ -5657,6 +5768,94 @@
           showToast('Under the Old Windmill in full storm, the weathervane spins like a held breath let go.', 4800, true);
         }
       }
+      // ----- swans glide the bend; the woodpecker drums the snag; the kestrel hunts -----
+      {
+        const bNow = performance.now();
+        for (let i = 0; i < swanList.length; i++) {
+          const s = swanList[i];
+          s.ph += dt * 0.018;
+          const zz = SWAN_Z + Math.sin(s.ph) * 18;
+          const zz2 = SWAN_Z + Math.sin(s.ph + 0.05) * 18;
+          const x = riverCenterX(zz) + s.lat;
+          s.g.position.set(x, WORLD.WATER_LEVEL - 0.04 + Math.sin(bNow * 0.001 + i * 2) * 0.02, zz);
+          const dx = riverCenterX(zz2) - riverCenterX(zz);
+          const dz = zz2 - zz;
+          s.g.rotation.y = Math.atan2(-dz, dx);
+          s.dipT -= dt;
+          if (s.dipT <= 0) { s.dip = Math.min(1, s.dip + dt * 1.4); if (s.dip >= 1) s.dipT = 5 + Math.random() * 8; }
+          else s.dip = Math.max(0, s.dip - dt * 1.4);
+          const d = s.dip * s.dip;
+          s.neck.rotation.z = -0.35 - d * 0.8;
+          s.head.position.set(0.55 - d * 0.3, 0.58 - d * 0.5, 0);
+          s.beak.position.set(0.7 - d * 0.3, 0.56 - d * 0.55, 0);
+          if (!swanSeen && Math.hypot(s.g.position.x - rider.pos.x, s.g.position.z - rider.pos.z) < 12) {
+            swanSeen = true;
+            unlockAch('riverqueens');
+            showToast('Two swans on the quiet bend — the river’s queens, gliding like slow letters.', 4800, true);
+          }
+        }
+        const pDay = lastDayLight > 0.25;
+        pecker.g.visible = pDay;
+        if (pDay) {
+          if (pecker.burst > 0) {
+            pecker.burst -= dt;
+            pecker.pt += dt * 26;
+            pecker.head.position.y = 0.16 - Math.abs(Math.sin(pecker.pt)) * 0.06;
+            pecker.g.position.y = snag.y + 2.4 - Math.abs(Math.sin(pecker.pt)) * 0.03;
+            pecker.tapAcc -= dt;
+            if (pecker.tapAcc <= 0) { pecker.tapAcc = 0.09; audio.woodTap(); }
+            if (!drumSeen && Math.hypot(rider.pos.x - pecker.g.position.x, rider.pos.z - pecker.g.position.z) < 8) {
+              drumSeen = true;
+              unlockAch('woodsdrummer');
+              showToast('A woodpecker works the dead trunk — the woods’ own drum, keeping time no one wrote.', 4800, true);
+            }
+          } else {
+            pecker.head.position.y = 0.16;
+            pecker.g.position.y = snag.y + 2.4;
+            pecker.t -= dt;
+            if (pecker.t <= 0) {
+              if (Math.random() < 0.6) { pecker.burst = 0.9 + Math.random() * 0.7; pecker.tapAcc = 0; }
+              else {
+                pecker.g.position.y = snag.y + 1.6 + Math.random() * 2.4;
+                pecker.side *= -1;
+                pecker.g.position.x = snag.x + 0.34 * pecker.side;
+                pecker.g.rotation.y = pecker.side > 0 ? 0 : Math.PI;
+                pecker.t = 2.5 + Math.random() * 3;
+              }
+            }
+          }
+        }
+        const hunt = season !== 'winter' && lastDayLight > 0.3;
+        kestrel.g.visible = hunt;
+        if (hunt) {
+          kestrel.t += dt;
+          if (kestrel.state === 'hover') {
+            const kx = 60 + Math.sin(kestrel.t * 0.11) * 22;
+            const kz = 220 + Math.cos(kestrel.t * 0.07) * 18;
+            const kz2 = 220 + Math.cos((kestrel.t + 0.05) * 0.07) * 18;
+            const kx2 = 60 + Math.sin((kestrel.t + 0.05) * 0.11) * 22;
+            kestrel.g.position.set(kx, terrainHeight(kx, kz) + 5.5 + Math.sin(kestrel.t * 2.2) * 0.15, kz);
+            kestrel.g.rotation.y = Math.atan2(-(kz2 - kz), kx2 - kx);
+            const flap = Math.sin(kestrel.t * 9) * 0.08;
+            kestrel.wl.rotation.x = Math.PI / 2 - 0.15 + flap;
+            kestrel.wr.rotation.x = Math.PI / 2 + 0.15 - flap;
+            kestrel.dropT -= dt;
+            if (kestrel.dropT <= 0) { kestrel.state = 'drop'; kestrel.dropY = kestrel.g.position.y; kestrel.t0 = 0; }
+            if (!hoverSeen && Math.hypot(kx - rider.pos.x, kz - rider.pos.z) < 15) {
+              hoverSeen = true;
+              unlockAch('windhover');
+              showToast('A kestrel hangs in the meadow air, wings beating the wind aside.', 4800, true);
+            }
+          } else {
+            kestrel.t0 += dt;
+            const k = Math.min(1, kestrel.t0 / 1.1);
+            kestrel.g.position.y = kestrel.dropY - Math.sin(k * Math.PI) * 3.8;
+            kestrel.wl.rotation.x = Math.PI / 2;
+            kestrel.wr.rotation.x = Math.PI / 2;
+            if (k >= 1) { kestrel.state = 'hover'; kestrel.dropT = 6 + Math.random() * 8; }
+          }
+        }
+      }
       // ----- migration: a V of geese crosses once per season, at first or last light -----
       {
         const migr = (season === 'spring' || season === 'autumn') && !migActive && !migDone[season] &&
@@ -6516,7 +6715,7 @@
     buried: () => (buried ? buried.def.id : null),
     dig: () => { digT = 2.4; return true; },
     stone: () => (skipStone ? skipStone.skips : -1),
-    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), squir: () => squirrels.map(s => ({ p: s.state, v: s.g.visible })), snails: () => snails.map(s => (s.alive ? 1 : 0)), vane: () => ({ y: Math.round(vane.head.rotation.y * 100) / 100 }), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), squir: () => squirrels.map(s => ({ p: s.state, v: s.g.visible })), snails: () => snails.map(s => (s.alive ? 1 : 0)), vane: () => ({ y: Math.round(vane.head.rotation.y * 100) / 100 }), swans: () => swanList.map(s => [Math.round(s.g.position.x), Math.round(s.g.position.z), +s.dip.toFixed(2)]), pecker: () => ({ b: +pecker.burst.toFixed(2), v: pecker.g.visible }), kestrel: () => ({ s: kestrel.state, v: kestrel.g.visible, y: +kestrel.g.position.y.toFixed(1) }), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();

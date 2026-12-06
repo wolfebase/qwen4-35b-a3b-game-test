@@ -2550,6 +2550,31 @@ class GameAudio {
     }
   }
 
+  // a woodpecker knock: a dry click plus the trunk's low body resonance
+  woodTap() {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'square';
+    o.frequency.setValueAtTime(1400, t);
+    o.frequency.exponentialRampToValueAtTime(500, t + 0.04);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.05, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + 0.08);
+    const b = this.ctx.createOscillator();
+    b.type = 'triangle';
+    b.frequency.setValueAtTime(240, t);
+    const g2 = this.ctx.createGain();
+    g2.gain.setValueAtTime(0.0001, t);
+    g2.gain.exponentialRampToValueAtTime(0.03, t + 0.008);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    b.connect(g2); g2.connect(this.master);
+    b.start(t); b.stop(t + 0.14);
+  }
+
   // a duck quack: sawtooth glide down through a nasal bandpass, doubled
   quack() {
     if (!this.enabled) return;

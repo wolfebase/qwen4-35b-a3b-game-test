@@ -295,7 +295,10 @@ const ACHIEVEMENTS = [
   { id: 'orchardgift', name: "The Orchard's Gift", desc: 'Shake the branches in autumn and let the apples drum down into the grass.' },
   { id: 'squirrelneighbor', name: "The Orchard's Neighbor", desc: 'Shake an apple tree while a squirrel lives in its crown.' },
   { id: 'snailmail', name: 'Snail Mail', desc: 'Spot a snail crossing the wet grass in the rain.' },
-  { id: 'windreader', name: 'Wind Reader', desc: 'Stand under the Old Windmill while a storm spins its weathervane.' }
+  { id: 'windreader', name: 'Wind Reader', desc: 'Stand under the Old Windmill while a storm spins its weathervane.' },
+  { id: 'riverqueens', name: "The River's Queens", desc: 'Share the quiet bend with a pair of swans gliding where the herons hunt.' },
+  { id: 'woodsdrummer', name: "The Woods' Drummer", desc: 'Stop and listen while the woodpecker works the dead trunk.' },
+  { id: 'windhover', name: 'Wind Hover', desc: 'Watch the kestrel hang in the meadow air, then drop like a dropped stone.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
