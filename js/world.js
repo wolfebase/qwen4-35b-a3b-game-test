@@ -1034,6 +1034,8 @@ function buildRoads(scene) {
     group.add(mesh);
   }
   scene.add(group);
+  group.userData.roadMat = roadMat;
+  roadMat.userData.baseCol = roadMat.color.clone();
   return group;
 }
 
@@ -2374,6 +2376,7 @@ function buildBats(scene) {
 // ---------- Fences near the village ----------
 function buildFences(scene) {
   const mat = new THREE.MeshLambertMaterial({ color: 0x6a5138 });
+  mat.userData.baseCol = mat.color.clone();
   const group = new THREE.Group();
   // a fence line along z=250 from x=-40..40
   for (let x = -40; x <= 40; x += 4) {
@@ -2389,6 +2392,7 @@ function buildFences(scene) {
     }
   }
   scene.add(group);
+  group.userData.fenceMat = mat;
   return group;
 }
 // ---------- Rainbow: a seven-band arc that rises after rain and fades as it dries ----------

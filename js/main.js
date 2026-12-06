@@ -104,7 +104,7 @@
   const festoon = new FestoonLights(scene, [[36, 290], [50, 290], [54, 302], [38, 302]]);
   const leafFall = new LeafFall(scene, -180, 60, 110, 70);
   const shafts = new LightShafts(scene, -180, 60, 6);
-  buildFences(scene);
+  const fenceMat = buildFences(scene).userData.fenceMat;
 
   // ---------- horse ----------
   const horse = buildHorse(scene);
@@ -3345,7 +3345,7 @@
     for (const s of wishStones) if (found.includes(s.def.id)) { s.found = true; s.rune.material.color.set(0xffe066); }
   } catch (e) {}
   const fireworks = new Fireworks(scene, particles);
-  buildRoads(scene);
+  const roadMat = buildRoads(scene).userData.roadMat;
   const watchtower = buildWatchtower(scene);
   const hideout = buildHideout(scene);
   // ----- the trapper's cache: paw-prints in fresh snow lead to a waxed bundle -----
@@ -8957,6 +8957,10 @@
       for (const m of snowRoofMats) m.color.copy(m.userData.baseCol).lerp(SNOW_WHITE, snowMix * 0.85);
       reeds.setFrost(snowMix);
       tuftMat.color.copy(tuftMat.userData.baseCol).lerp(C_TUFT_WINTER, snowMix * 0.85);
+      // trodden surfaces take a dusting, not a burial: roads and fence wood stay
+      // legible as road and fence, but read as winter under full snow cover
+      roadMat.color.copy(roadMat.userData.baseCol).lerp(SNOW_WHITE, snowMix * 0.55);
+      fenceMat.color.copy(fenceMat.userData.baseCol).lerp(SNOW_WHITE, snowMix * 0.5);
     }
     const snowTarget = Math.max(weather.type === 'snow' ? weather.intensity * 0.95 : 0, seasonSnowMix * 0.75);
     snowMat.opacity += (snowTarget - snowMat.opacity) * Math.min(1, dt * 0.6);
