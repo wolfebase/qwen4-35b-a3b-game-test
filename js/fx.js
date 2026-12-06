@@ -2249,7 +2249,7 @@ class GameAudio {
   }
 
   // hoofbeat: filtered noise burst + low thump
-  hoof(gallop) {
+  hoof(gallop, surf) {
     if (!this.enabled) return;
     const t = this.ctx.currentTime;
     const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.08, this.ctx.sampleRate);
@@ -2257,10 +2257,13 @@ class GameAudio {
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
+    // the ground answers: a hard click off the road, a muffled hush off snow
     const f = this.ctx.createBiquadFilter();
-    f.type = 'lowpass'; f.frequency.value = gallop ? 500 : 350;
+    f.type = 'lowpass';
+    f.frequency.value = surf === 'road' ? 620 : surf === 'snow' ? 240 : gallop ? 500 : 350;
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(gallop ? 0.28 : 0.16, t);
+    const vol = surf === 'snow' ? 0.7 : 1;
+    g.gain.setValueAtTime((gallop ? 0.28 : 0.16) * vol, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
     src.connect(f).connect(g).connect(this.master);
     src.start(t);
