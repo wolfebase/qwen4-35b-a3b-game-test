@@ -88,7 +88,10 @@
   // ---------- horse ----------
   const horse = buildHorse(scene);
   const rider = new HorseController(horse);
-  rider.pos.set(0, terrainHeight(0, 320), 320);
+  // Open on the old south road, facing down it — the village wall used to
+  // fill the first frame from the old spawn at (0, 320).
+  rider.pos.set(12, terrainHeight(12, 272), 272);
+  rider.heading = Math.atan2(8, -22);   // down the road toward (20, 250)
 
   // ---------- wolf: the second mount. V becomes the beast. ----------
   const wolf = buildWolf(scene);
@@ -1012,6 +1015,54 @@
   const mine = buildMine(scene, -70, -335);
   const bats = buildBats(scene);
   let batOp = 0, mineSeen = false, batSeen = false;
+  // ----- sky optics: the Brocken glory, lenticulars, and the morning roll -----
+  const optics = (() => {
+    // the glory: your own shadow on the fog, ringed in pale fire
+    const cv = document.createElement('canvas');
+    cv.width = 256; cv.height = 256;
+    const c = cv.getContext('2d');
+    const rings = [[118, 'rgba(120,160,255,0.5)'], [96, 'rgba(255,255,255,0.6)'], [76, 'rgba(255,150,140,0.45)']];
+    for (const [r, col] of rings) {
+      c.strokeStyle = col; c.lineWidth = 10;
+      c.beginPath(); c.arc(128, 128, r, 0, Math.PI * 2); c.stroke();
+    }
+    c.fillStyle = 'rgba(70,80,100,0.75)';
+    c.fillRect(96, 118, 52, 26);                                  // horse body
+    c.fillRect(100, 140, 6, 26); c.fillRect(114, 140, 6, 26);     // legs
+    c.fillRect(132, 140, 6, 26); c.fillRect(144, 140, 6, 26);
+    c.fillRect(146, 100, 12, 22);                                 // neck and head
+    c.fillRect(112, 92, 16, 28);                                  // rider body
+    c.beginPath(); c.arc(120, 86, 9, 0, Math.PI * 2); c.fill();   // head
+    c.fillRect(108, 78, 24, 4);                                   // hat
+    const mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.DoubleSide });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), mat);
+    m.scale.set(1.9, 1.9, 1.9);   // read as a glory on a far fog bank
+    m.visible = false;
+    scene.add(m);
+    // lenticulars: stacked saucers over the peak ring in a hard wind
+    const lentMat = new THREE.MeshLambertMaterial({ color: 0xf2f5f8, transparent: true, opacity: 0, fog: false, depthWrite: false });
+    const lent = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), lentMat);
+      s.scale.set(70 - i * 14, 7 - i * 1.2, 26 - i * 5);
+      s.position.set(i * 12 - 10, 62 + i * 11, 0);
+      lent.add(s);
+    }
+    lent.position.set(120, 0, -400);
+    lent.visible = false;
+    scene.add(lent);
+    // the morning glory: one smooth roll across the valley at dawn
+    const rollMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc, transparent: true, opacity: 0 });
+    const roll = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), rollMat);
+    roll.scale.set(95, 8, 22);
+    roll.position.set(-320, 46, -180);
+    roll.visible = false;
+    scene.add(roll);
+    return { mat, m, lentMat, lent, rollMat, roll };
+  })();
+  let spectreOp = 0, lentOp = 0, rollActive = false, rollT = 0, rollCd = 8;
+  const rollFrom = new THREE.Vector3(), rollTo = new THREE.Vector3();
+  let spectreSeen = false, lentSeen = false, rollSeen = false;
 
   // stable UI
   const coatListEl = document.getElementById('coat-list');
@@ -5355,7 +5406,7 @@
     hazeMat.density += (hazeTarget - hazeMat.density) * Math.min(1, dt * 0.5);
 
     // wind chimes sway with the wind; horse breathes visible puffs in the cold
-    const windStrength = 0.3 + Math.min(1, Math.abs(active().speed) / 26) * 0.4 + (weather.type === 'rain' || weather.type === 'snow' ? 0.3 : 0);
+    const windStrength = 0.3 + Math.min(1, Math.abs(active().speed) / 26) * 0.4 + (weather.type === 'rain' || weather.type === 'snow' ? 0.3 : 0) + 0.12 * (0.5 + 0.5 * Math.sin(t * 0.1));
     // wind through the canopy: every treetop leans on its own rhythm
     const swayW = 0.35 + windStrength * 0.9;
     for (const tr of trees.swayList) {
@@ -6616,6 +6667,84 @@
           showToast('Bats stitch the dusk above the adit — quick, dark, and unhurried.', 5000, true);
         }
       }
+      // ----- sky optics: the glory on the fog, lenticulars in the wind, the dawn roll -----
+      {
+        const dCliff = Math.hypot(rider.pos.x + 40, rider.pos.z + 300);
+        // the glory only reads when the fog sea below is actually in view:
+        // sample the sight-line from the eye to the fog bank opposite the sun
+        let fogInView = true;
+        {
+          const sv0 = dayNight.sun.position.clone().sub(rider.pos);
+          sv0.y = 0;
+          if (sv0.lengthSq() > 0.001) sv0.normalize();
+          for (let d = 24; d <= 180; d += 24) {
+            const lx = rider.pos.x - sv0.x * d, lz = rider.pos.z - sv0.z * d;
+            const ly = rider.pos.y + (12 - rider.pos.y) * (d / 180);
+            if (terrainHeight(lx, lz) > ly + 1.5) { fogInView = false; break; }
+          }
+        }
+        const spOn = fogbank.phase >= 1 && fogbank.phase <= 2 && fogbank.mix > 0.3 && dCliff < 70 && lastDayLight > 0.12 && lastDayLight < 0.5 && fogInView;
+        spectreOp += ((spOn ? 0.85 : 0) - spectreOp) * Math.min(1, dt * 0.5);
+        optics.mat.opacity = spectreOp;
+        optics.m.visible = spectreOp > 0.02;
+        if (spectreOp > 0.02) {
+          const sv = dayNight.sun.position.clone().sub(rider.pos);
+          sv.y = 0;
+          if (sv.lengthSq() > 0.001) sv.normalize();
+          // on the fog sea opposite the sun, seen from above — the true Brocken view
+          optics.m.position.set(rider.pos.x - sv.x * 180, 12, rider.pos.z - sv.z * 180);
+          optics.m.lookAt(rider.pos.x, rider.pos.y, rider.pos.z);
+        }
+        if (!spectreSeen && spectreOp > 0.5) {
+          spectreSeen = true;
+          unlockAch('brocken');
+          showToast('Across the mist, a giant with your shape — and a ring of pale fire around its head.', 5200, true);
+        }
+        const lentOn = weather.type === 'none' && windStrength > 0.62 && lastDayLight > 0.3;
+        lentOp += ((lentOn ? 0.8 : 0) - lentOp) * Math.min(1, dt * 0.3);
+        optics.lentMat.opacity = lentOp;
+        optics.lent.visible = lentOp > 0.02;
+        if (lentOp > 0.02) {
+          optics.lent.rotation.y += dt * 0.01;
+          // drift out ahead of the rider, over the peak ring, so the saucers
+          // are always where the wind made them — in view, not off-map
+          const lx = rider.pos.x + Math.sin(rider.heading) * 700;
+          const lz = rider.pos.z + Math.cos(rider.heading) * 700;
+          optics.lent.position.x += (lx - optics.lent.position.x) * Math.min(1, dt * 0.6);
+          optics.lent.position.z += (lz - optics.lent.position.z) * Math.min(1, dt * 0.6);
+          optics.lent.position.y += (190 - optics.lent.position.y) * Math.min(1, dt * 0.6);
+        }
+        if (!lentSeen && lentOp > 0.5) {
+          lentSeen = true;
+          unlockAch('lenticular');
+          showToast('Over the peaks the clouds sit still as poured glass — the wind runs through them and leaves.', 5000, true);
+        }
+        rollCd -= dt;
+        if (!rollActive && rollCd <= 0 && lastDayLight > 0.1 && lastDayLight < 0.4 && weather.type === 'none' && windStrength > 0.45) {
+          rollActive = true; rollT = 0;
+          // cross in front of whoever is watching: perpendicular to facing
+          rollFrom.set(rider.pos.x + Math.cos(rider.heading) * 340, 0, rider.pos.z - Math.sin(rider.heading) * 340);
+          rollTo.set(rider.pos.x - Math.cos(rider.heading) * 340, 0, rider.pos.z + Math.sin(rider.heading) * 340);
+        }
+        if (rollActive) {
+          rollT += dt / 70;
+          optics.roll.rotation.y = rider.heading;   // long axis along the travel line
+          optics.roll.position.set(
+            rollFrom.x + (rollTo.x - rollFrom.x) * rollT,
+            46 + Math.sin(rollT * Math.PI) * 6,
+            rollFrom.z + (rollTo.z - rollFrom.z) * rollT);
+          if (rollT >= 1) { rollActive = false; rollCd = 300; }
+        }
+        optics.rollMat.opacity += ((rollActive ? 0.85 : 0) - optics.rollMat.opacity) * Math.min(1, dt * 0.6);
+        optics.roll.visible = optics.rollMat.opacity > 0.02;
+        if (rollActive && optics.rollMat.opacity > 0.4) {
+          if (!rollSeen) {
+            rollSeen = true;
+            unlockAch('gloryroll');
+            showToast('A smooth white roll of cloud crosses the valley at dawn — the sky turning over in its sleep.', 5200, true);
+          }
+        }
+      }
       // ----- migration: a V of geese crosses once per season, at first or last light -----
       {
         const migr = (season === 'spring' || season === 'autumn') && !migActive && !migDone[season] &&
@@ -7475,7 +7604,7 @@
     buried: () => (buried ? buried.def.id : null),
     dig: () => { digT = 2.4; return true; },
     stone: () => (skipStone ? skipStone.skips : -1),
-    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), squir: () => squirrels.map(s => ({ p: s.state, v: s.g.visible })), snails: () => snails.map(s => (s.alive ? 1 : 0)), vane: () => ({ y: Math.round(vane.head.rotation.y * 100) / 100 }), swans: () => swanList.map(s => [Math.round(s.g.position.x), Math.round(s.g.position.z), +s.dip.toFixed(2)]), pecker: () => ({ b: +pecker.burst.toFixed(2), v: pecker.g.visible }), kestrel: () => ({ s: kestrel.state, v: kestrel.g.visible, y: +kestrel.g.position.y.toFixed(1) }), gulls: () => gullList.filter(g => g.g.visible).length, hedgehog: () => ({ v: hedgehog.g.visible, s: hedgehog.state, c: +hedgehog.curl.toFixed(2) }), lambs: () => lambs.map(l => ({ v: l.g.visible, x: Math.round(l.g.position.x), z: Math.round(l.g.position.z) })), fawns: () => fawns.map(f => ({ s: f.state, v: f.g.visible })), berries: () => berryBushes.map(b => (b.ripe ? 1 : 0)), rare: () => ({ nc: +nocticul.op.toFixed(2), fb: +fogbow.op.toFixed(2), sd: +sundogs.op.toFixed(2), fbpos: [Math.round(fogbow.m.position.x), Math.round(fogbow.m.position.z)], light: +lastDayLight.toFixed(2) }), ibex: () => ibexHerd.list.map(b => ({ s: b.state, x: Math.round(b.g.position.x), z: Math.round(b.g.position.z), y: +b.g.position.y.toFixed(1) })), bear: () => ({ s: bearVisit.state, x: Math.round(bear.mom.g.position.x), z: Math.round(bear.mom.g.position.z), cd: Math.round(bearVisit.cd) }), mine: () => ({ s: mine.cart.state, x: Math.round(mine.cart.g.position.x), z: Math.round(mine.cart.g.position.z), bats: +batOp.toFixed(2), adit: [Math.round(mine.ax), Math.round(mine.az)] }), th: (x, z) => +terrainHeight(x, z).toFixed(1), meadow: () => ({ pop: meadowFlowers[0].stems.visible ? meadowFlowers[0].inst.length : 0, th: meadowFlowers[1].stems.visible ? meadowFlowers[1].inst.length : 0, down: +downDrift.mat.opacity.toFixed(2) }), swifts: () => ({ op: +swiftOp.toFixed(2), n: swiftList.length, alt: Math.round(swiftList[0].m.position.y) }), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), squir: () => squirrels.map(s => ({ p: s.state, v: s.g.visible })), snails: () => snails.map(s => (s.alive ? 1 : 0)), vane: () => ({ y: Math.round(vane.head.rotation.y * 100) / 100 }), swans: () => swanList.map(s => [Math.round(s.g.position.x), Math.round(s.g.position.z), +s.dip.toFixed(2)]), pecker: () => ({ b: +pecker.burst.toFixed(2), v: pecker.g.visible }), kestrel: () => ({ s: kestrel.state, v: kestrel.g.visible, y: +kestrel.g.position.y.toFixed(1) }), gulls: () => gullList.filter(g => g.g.visible).length, hedgehog: () => ({ v: hedgehog.g.visible, s: hedgehog.state, c: +hedgehog.curl.toFixed(2) }), lambs: () => lambs.map(l => ({ v: l.g.visible, x: Math.round(l.g.position.x), z: Math.round(l.g.position.z) })), fawns: () => fawns.map(f => ({ s: f.state, v: f.g.visible })), berries: () => berryBushes.map(b => (b.ripe ? 1 : 0)), rare: () => ({ nc: +nocticul.op.toFixed(2), fb: +fogbow.op.toFixed(2), sd: +sundogs.op.toFixed(2), fbpos: [Math.round(fogbow.m.position.x), Math.round(fogbow.m.position.z)], light: +lastDayLight.toFixed(2) }), ibex: () => ibexHerd.list.map(b => ({ s: b.state, x: Math.round(b.g.position.x), z: Math.round(b.g.position.z), y: +b.g.position.y.toFixed(1) })), bear: () => ({ s: bearVisit.state, x: Math.round(bear.mom.g.position.x), z: Math.round(bear.mom.g.position.z), cd: Math.round(bearVisit.cd) }), mine: () => ({ s: mine.cart.state, x: Math.round(mine.cart.g.position.x), z: Math.round(mine.cart.g.position.z), bats: +batOp.toFixed(2), adit: [Math.round(mine.ax), Math.round(mine.az)] }), th: (x, z) => +terrainHeight(x, z).toFixed(1), meadow: () => ({ pop: meadowFlowers[0].stems.visible ? meadowFlowers[0].inst.length : 0, th: meadowFlowers[1].stems.visible ? meadowFlowers[1].inst.length : 0, down: +downDrift.mat.opacity.toFixed(2) }), optics: () => ({ sp: +spectreOp.toFixed(2), lent: +lentOp.toFixed(2), roll: rollActive ? Math.round(rollT * 100) : -1 }), swifts: () => ({ op: +swiftOp.toFixed(2), n: swiftList.length, alt: Math.round(swiftList[0].m.position.y) }), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();

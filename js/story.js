@@ -315,7 +315,10 @@ const ACHIEVEMENTS = [
   { id: 'cartpush', name: 'The Cart Answers', desc: 'Give the old handcart a push along the rails.' },
   { id: 'batdusk', name: 'Dusk Wings over the Adit', desc: 'Watch the bats stitch the dusk above the Old Mine.' },
   { id: 'poppyfield', name: 'The Meadow in Red', desc: 'Ride through the poppy band burning red in the long grass.' },
-  { id: 'downdrift', name: 'The Meadow Lets Go', desc: 'Watch the thistle-down take the west wind in autumn.' }
+  { id: 'downdrift', name: 'The Meadow Lets Go', desc: 'Watch the thistle-down take the west wind in autumn.' },
+  { id: 'brocken', name: 'The Giant in the Fog', desc: 'See your own shadow’s halo on the fog from the Windward Cliffs.' },
+  { id: 'lenticular', name: 'The Sky’s Still Water', desc: 'Watch lenticular clouds stack over the peaks in a hard wind.' },
+  { id: 'gloryroll', name: 'The Valley’s Morning Roll', desc: 'See the morning glory cloud roll the valley at dawn.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
