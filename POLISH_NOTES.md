@@ -3,6 +3,14 @@
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
 
+## 2026-12-06 (batch: the coat takes the weather; the hawk clears the rise)
+
+**Added — snow dusts the coat.** The wet-darkening sheen on the horse already existed (rain darkens the bay, emissive gloss follows); snowfall had no answer. A `dustLevel` now builds while it snows (slow, ~16 s to full) and melts out at twice that once it stops, lerping the coat 0.35 toward winter white on top of the wet darkening — inside the existing coat-weathering block, not beside it. Verified: 20 s of snowfall puts the coat at hex 938580 against a base of 6b4226, twelve seconds after the sky clears it is mid-melt at 765849, and a full-winter screenshot shows the pale coat reading against the snow.
+
+**Fixed — the hawk's circuit could put a wing in a rise.** Circuit altitude sampled only the thermal's centre terrain; a thermal drifting onto a slope could hang a banking wing in the hillside. The circuit now respects the highest ground on the circle (four radius samples), and the curious descent clears the edge too. Inert on flat country, as measured: clear-day AGL 66, visible, circling.
+
+**Trap, recorded — my own second copy, caught by verification.** This batch first shipped a parallel wet/dust coat line in the ambient update; the colour never moved. The game already owned the coat colour — a later block in the same frame rewrote it every frame — and the batch-start inventory grep *had* looked for `coat` in main.js but was piped through `head -8`, and all eight hits came from horse.js. The main.js answers were truncated out of my own sight. The rule now stands: an inventory grep asking "does X exist" never gets a `head`, and when a new visual refuses to appear while its driver provably runs, suspect a second writer later in the frame — the trace that settled it: set the value by hand, read it back one frame later, see what overwrites it.
+
 ## 2026-12-06 (batch: bank the ride before the browser does)
 
 **Fixed — a hidden tab lost the ride.** `visibilitychange` suspended the audio and nothing else. Free roam autosaves every five seconds, but story beats, the last position and anything since the last beat lived only in memory — and phones kill background tabs without warning, mid-ride, with no unload chance. `visibilitychange` (hidden) and `pagehide` (what iOS leans on for close/switch) now both call `save()`, which carries its own story-over-freeroam clobber guard, and both skip the title screen. Verified end to end: teleport to (140,−30), fire pagehide, reload, Continue — the rider stands at (140,−30).

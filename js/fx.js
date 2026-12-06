@@ -1539,9 +1539,16 @@ class Hawk {
 
       // altitude: the breathing circuit, or the slow descent to look, or the stoop's dive
       const gy = terrainHeight(h.cx, h.cz);
-      let targetY = h.baseY + Math.sin(t * 0.5 + h.phase) * 0.8;
-      if (curious) targetY = gy + 24;
-      if (dive > 0) targetY = h.baseY - (h.baseY - (gy + 9)) * dive;
+      // clearance: a thermal wandering onto a rise must not put a wing in it —
+      // the circuit altitude respects the highest ground on the circle, not just
+      // the centre
+      let edge = gy;
+      edge = Math.max(edge, terrainHeight(h.cx + h.r, h.cz), terrainHeight(h.cx - h.r, h.cz),
+                      terrainHeight(h.cx, h.cz + h.r), terrainHeight(h.cx, h.cz - h.r));
+      const cruise = Math.max(h.baseY, edge + 28);
+      let targetY = cruise + Math.sin(t * 0.5 + h.phase) * 0.8;
+      if (curious) targetY = Math.max(gy + 24, edge + 16);
+      if (dive > 0) targetY = cruise - (cruise - (gy + 9)) * dive;
       h.y += (targetY - h.y) * Math.min(1, dt * (dive > 0 ? 2.2 : curious ? 0.4 : 0.6));
 
       // the circuit: radius and speed tighten through the dive; the circle slows when curious
