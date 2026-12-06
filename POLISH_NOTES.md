@@ -2,6 +2,15 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (mobile HUD pass)
+
+**Fixed this pass:**
+- ~~Narrow windows (<700 px) HUD collisions (objective/toast top overlap, hint bar/minimap bottom overlap)~~ — the HUD now has a second layout below 700 px wide: the objective tucks in beside the compass, the four menu buttons become a 2x2 grid of thumb-sized chips, toast / free-roam banner / interaction prompt stack left-aligned under them, the minimap shrinks and sits under the compass, the wanted stars clear the thumb row, the hint bar keeps clear of the speedo, and the thumb cluster moves to a roomy two-column four-row grid (every button clear of its neighbours, 64 px targets kept). Verified by pairwise rect-overlap measurement of every HUD element plus every touch button at 390x844 with ?touch=1 and at 640x800 desktop: zero overlaps at both; screenshots judged by eye at both sizes; desktop 1280x720 layout measured unchanged (objective still centred, minimap bottom-centre).
+
+**Open (non-critical, carried):**
+- Landscape phones (~844x390) still get the desktop corner layout, where the hint bar and minimap crowd the thumb buttons; a (max-height: 480px) pass is owed.
+- The phone menu chips are ~33 px tall — tappable, but under the 44 px ideal; a proper phone menu sheet would be the real fix.
+
 ## 2026-12-06 audit (post hens/moths/ringlets + squirrels/snails/vane)
 
 **Fixed this pass:**
@@ -15,7 +24,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 - Panel and key sweep (J/M/T/Y/P) open and close without exception; console clean across the whole session (story run, reload, resume, load perf run).
 
 **Open (non-critical, carried):**
-- Narrow windows (<700 px) still have the logged HUD collisions (objective/toast top overlap, hint bar/minimap bottom overlap).
+- ~~Narrow windows (<700 px) still have the logged HUD collisions (objective/toast top overlap, hint bar/minimap bottom overlap).~~ Fixed 2026-12-06 — see the mobile HUD pass at the top.
 - Resume replays the chapter intro dialogue (deliberate recap).
 
 ## 2026-12-06 audit (post migration / fetch / saplings / benches / snowballs)
@@ -30,7 +39,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 - Migration geese: trigger gate (spring/autumn, first/last light, clear air) fires once per season; formation places, flaps and honks; achievement unlocks when the flock passes within 120 m; `migSet` debug setter used only for test framing.
 
 **Open (non-critical):**
-- Narrow windows (<700 px) still have the logged HUD collisions (objective/toast top overlap, hint bar/minimap bottom overlap). Keyboard-first desktop game; unchanged to avoid regressions without a real responsive pass.
+- ~~Narrow windows (<700 px) still have the logged HUD collisions (objective/toast top overlap, hint bar/minimap bottom overlap). Keyboard-first desktop game; unchanged to avoid regressions without a real responsive pass.~~ Fixed 2026-12-06 — see the mobile HUD pass at the top.
 - Resume replays the chapter intro dialogue (deliberate recap, carried from the 2026-12-05 audit).
 
 ## 2026-12-06 (willow tick) — pond fix found while placing the vignette

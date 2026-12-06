@@ -61,6 +61,7 @@
     background: rgba(10, 14, 20, 0.45); padding: 8px 12px; border-radius: 4px; line-height: 1.5;
   }
 
+
   /* touch controls: phones and tablets get thumbs, not keyboards */
   #touch { position: absolute; inset: 0; pointer-events: none; z-index: 9; }
   #touch .tbtn {
@@ -399,6 +400,60 @@
   #photomode .bar { position: absolute; left: 0; right: 0; height: 9vh; background: #000; }
   #photomode .bar.top { top: 0; } #photomode .bar.bot { bottom: 0; }
   #photomode .hint { position: absolute; bottom: 12vh; left: 50%; transform: translateX(-50%); color: #f0e8d8; font-size: 14px; text-shadow: 0 1px 3px #000; letter-spacing: 1px; }
+  /* ---------- Phones & narrow windows: the HUD gets a second layout ----------
+     Below 700 px the desktop corners all land on each other — objective over
+     the compass, toast over the objective, minimap over the hint bar and the
+     thumb buttons, thumb buttons over each other. Measured at 390x844. So:
+     objective tucks in beside the compass, toast drops under it on the left,
+     the minimap shrinks under the compass, the hint bar keeps clear of the
+     speedo, and the thumb cluster gets a roomy four-row grid. */
+  @media (max-width: 700px) {
+    #objective {
+      left: 10px; right: 86px; top: 10px; transform: none;
+      font-size: 13px; padding: 5px 10px; text-align: left; max-width: none;
+    }
+    #objective .sub { font-size: 11px; }
+    /* menu buttons become a 2x2 grid of thumb-sized chips under the objective */
+    #settings-btn, #journal-btn, #ach-btn, #stats-btn {
+      font-size: 11px; padding: 9px 12px;
+    }
+    #settings-btn { top: 72px; left: 10px; }
+    #journal-btn { top: 72px; left: 102px; }
+    #ach-btn { top: 108px; left: 10px; }
+    #stats-btn { top: 108px; left: 102px; }
+    #toast {
+      top: 147px; left: 10px; right: 104px; transform: none;
+      text-align: left; max-width: none; font-size: 12px;
+    }
+    #freeroam {
+      top: 183px; left: 10px; right: 104px; transform: none;
+      text-align: left; font-size: 11px;
+    }
+    #prompt {
+      top: 219px; bottom: auto; left: 10px; right: 104px;
+      transform: none; text-align: left; font-size: 13px; padding: 6px 10px;
+    }
+    #wanted { bottom: calc(14vh + 74px); right: 12px; font-size: 16px; }
+    #minimap {
+      top: 102px; right: 12px; bottom: auto; left: auto;
+      transform: none; width: 84px; height: 84px;
+    }
+    #controls-hint { font-size: 11px; max-width: 62vw; padding: 6px 9px; }
+    #speedo { bottom: 12px; right: 12px; }
+    /* thumb cluster: two columns, four rows, every button clear of its neighbours */
+    #t-left { left: 4vw; bottom: 14vh; }
+    #t-right { left: 26vw; bottom: 14vh; }
+    #t-slow { right: 26vw; bottom: 14vh; }
+    #t-ride { right: 4vw; bottom: 14vh; }
+    #t-map { left: 4vw; bottom: 26vh; }
+    #t-gallery { left: 26vw; bottom: 26vh; }
+    #t-act { right: 4vw; bottom: 26vh; }
+    #t-photo { left: 4vw; bottom: 40vh; }
+    #t-throw { left: 26vw; bottom: 40vh; }
+    #t-gallop { right: 26vw; bottom: 40vh; }
+    #t-cam { right: 4vw; bottom: 40vh; }
+    #t-snow { left: 4vw; bottom: 52vh; }
+  }
 </style>
 </head>
 <body>
