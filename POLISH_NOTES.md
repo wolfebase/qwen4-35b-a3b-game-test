@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (postcard pass: the valley keeps a diary)
+
+**Added:** one postcard a day, filed by the dusk itself. When the day crosses into golden hour (time 0.68-0.76, the band `timeWord` calls dusk) the view you were riding through is captured quietly — no flash, no chime, no photo mode — and stamped "Day N · <place> · <season> · dusk" into the existing gallery, with achievement 170 "A Postcard a Day" on the first. It reuses `capturePhoto` behind an `auto` flag plus a caption override: there is still exactly one capture path in the engine, and the manual photo-mode flow (flash, chime, "press Y" toast) is untouched. The gallery's eight-card quota and oldest-first eviction carry over unchanged, so the diary runs eight days deep by design.
+
+**Verified:** fresh-session probe (after last pass's lesson about stale probe browsers): day-1 dusk files card one and the achievement; re-entering the window the same day does not duplicate; a day-wrap then dusk files day two; the mobile 390×844 `?touch=1` pass opens the gallery off the t-gallery button and stacks two cards cleanly under "THE VALLEY, REMEMBERED" with legible captions; 0 console errors in every run.
+
+**Fixed mid-batch:** the first window (0.76-0.86) stamped its cards "night" — `timeWord` only calls 0.62-0.78 dusk, and the card fires on the window's first frame. The window moved to 0.68-0.76 so every postcard is stamped dusk, in the warm light rather than the blue hour.
+
+**Open (non-critical):** the card captures whatever light is on screen when the window opens — real play crosses it continuously, so the light is genuine golden hour, but a probe that jumps the clock catches a still-easing sky (the daylight-lit "dusk" cards in this pass's screenshots are that artifact, not a bug); and the diary is eight cards deep because the storage quota is eight — a "keep the newer of auto vs manual" ring is the move if the diary ever wants to run longer.
+
 ## 2026-12-06 (calf-growth pass: the herd ages with the player, and grows a winter coat)
 
 **The world wanted:** two old open items on the same animals — "the bison have no shaggier winter silhouette and the calf never grows up." The south meadow herd was five fixed-scale bodies with one permanent small one.
