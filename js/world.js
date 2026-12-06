@@ -2367,6 +2367,79 @@ class Rainbow {
   }
 }
 
+// ---------- Henge: a ring of weathered standing stones on the high knoll ----------
+function buildHenge(scene, cx, cz) {
+  const ring = 7.5;
+  const runes = [];
+  const stoneMats = [
+    new THREE.MeshLambertMaterial({ color: 0x8a8a88 }),
+    new THREE.MeshLambertMaterial({ color: 0x7e8078 }),
+    new THREE.MeshLambertMaterial({ color: 0x94948e })
+  ];
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const x = cx + Math.sin(a) * ring, z = cz + Math.cos(a) * ring;
+    const h = terrainHeight(x, z);
+    const g = new THREE.Group();
+    const hgt = 3.2 + ((i * 37) % 10) / 10 * 1.3;
+    const w = 0.55 + ((i * 13) % 7) / 7 * 0.25;
+    const mat = stoneMats[i % 3];
+    const stone = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.72, w, hgt, 6), mat);
+    stone.position.y = hgt / 2 - 0.18;
+    stone.rotation.y = a;
+    stone.rotation.z = Math.sin(i * 2.3) * 0.05;
+    g.add(stone);
+    // the carved rune faces the ring centre — it only shows after full dark
+    const rune = new THREE.Mesh(new THREE.CircleGeometry(0.3, 10),
+      new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0 }));
+    rune.position.set(0, hgt * 0.55, -(w + 0.03));
+    rune.rotation.y = Math.PI;
+    g.add(rune);
+    runes.push(rune);
+    // moss ring at the base so the stones look weathered, not poured
+    const moss = new THREE.Mesh(new THREE.TorusGeometry(w + 0.18, 0.13, 6, 12),
+      new THREE.MeshLambertMaterial({ color: 0x4a6a3a }));
+    moss.rotation.x = Math.PI / 2;
+    moss.position.y = 0.1;
+    g.add(moss);
+    g.position.set(x, h, z);
+    g.rotation.y = a;
+    scene.add(g);
+    // pale scatter stones settled around the base
+    for (let k = 0; k < 3; k++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.16 + Math.random() * 0.14, 6, 5), mat);
+      s.scale.y = 0.6;
+      const sa = a + (Math.random() - 0.5) * 0.35;
+      const sr = ring + (Math.random() - 0.5) * 2.4;
+      const sx = cx + Math.sin(sa) * sr, sz = cz + Math.cos(sa) * sr;
+      s.position.set(sx, terrainHeight(sx, sz) + 0.05, sz);
+      scene.add(s);
+    }
+  }
+  // the fallen stone: one monolith lying across the grass inside the ring
+  const fa = 1.1, fx = cx + Math.sin(fa) * 2.6, fz = cz + Math.cos(fa) * 2.6;
+  const fallen = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 3.4, 6), stoneMats[1]);
+  fallen.rotation.z = Math.PI / 2;
+  fallen.rotation.y = 0.7;
+  fallen.position.set(fx, terrainHeight(fx, fz) + 0.42, fz);
+  scene.add(fallen);
+  return { runes, glow: 0, cx, cz };
+}
+
+function updateHenge(henge, dt, nightFactor, riderPos) {
+  const d = Math.hypot(riderPos.x - henge.cx, riderPos.z - henge.cz);
+  const target = nightFactor > 0.45 && d < 14 ? Math.min(1, (nightFactor - 0.45) * 3) : 0;
+  henge.glow += (target - henge.glow) * Math.min(1, dt * 1.5);
+  if (henge.glow > 0.01) {
+    const now = performance.now() * 0.002;
+    for (let i = 0; i < henge.runes.length; i++) {
+      henge.runes[i].material.opacity = henge.glow * (0.45 + Math.sin(now + i * 1.7) * 0.2);
+    }
+  } else {
+    for (const r of henge.runes) r.material.opacity = 0;
+  }
+}
+
 // ---------- Wishing stones: small carved standing stones with a faint shimmer ----------
 function buildWishingStones(scene, defs) {
   const stoneMat = new THREE.MeshLambertMaterial({ color: 0x8a857c });
