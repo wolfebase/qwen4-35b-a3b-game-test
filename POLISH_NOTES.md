@@ -2,7 +2,15 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: dedup — one midnight sky, not two)
+
+**Removed — the duplicate noctilucent (batch 9's mistake, grepped out).** The batch-9 section below added `class Noctilucent` (fx.js), achievement 188 "The Night's Blue Hour" and a `noctil()` hook for a sky the valley already had: night-shining clouds have lived in main.js all along — four additive ripple bands at r 380, canvas-drawn, gated to clear nights past `nightFactor > 0.6`, with their own witness toast and the original 'noctilucent' chip ("Night-Shining Clouds"). Two systems drawing one sky, two witnesses for one moment, and a duplicate id in the achievement array — the chip count and the journal would both lie. Out with all of it: the fx class, the main.js instance + update/witness block + hook, and the duplicate story.js entry. The inventory-grep rule exists for exactly this; it ran one batch late.
+
+**Verified — the original still works, and reads right.** Fresh-session probe at midnight (nightFactor 1, clear): the bands rise to op 0.51 toward their 0.55 target, the witness toast fires, the 'noctilucent' chip unlocks once. The array ends at 187 (duckbread) and the chip count derives from its length. Frame judged by eye: faint electric-blue ripples high in the dark sky, above the cloud line — the phenomenon, not haze; at its own target opacity it needs no tune. `node --check` clean on main/fx/story; console clean.
+
 ## 2026-12-06 (batch: noctilucent — the last empty sky)
+
+**Superseded the same day — the sky was never empty.** The system described below was a second copy of the night-shining clouds that main.js already carried; the class, achievement 188 and the `noctil()` hook were removed the same day and the original verified in their place. See the dedup section above. What follows is kept as the record of the mistake and its two placement fixes.
 
 **Added — noctilucent clouds (achievement 188, "The Night's Blue Hour").** The sky's inventory had exactly one hole left: ice crystals ~80 km up, lit from below by a sun the ground has already lost. `class Noctilucent` (fx.js): three wavy additive bands standing off toward the sun's azimuth, breathing slowly, gated to clear summer twilight (sunY −0.30..−0.06) and ramping over ~10 s because the phenomenon is not sudden. Achievement 188 witnesses only while a band is actually in frame (a projected-NDC check) — an achievement for something unseen is a broken promise. Hook `noctil()`.
 
