@@ -322,7 +322,8 @@ const ACHIEVEMENTS = [
   { id: 'pheasant', name: 'Roadside Burst', desc: 'Startle a pheasant off the marsh ridge — they always go the way you are not.' },
   { id: 'badger', name: 'The Sett’s Tenants', desc: 'Watch a badger family work the sett at first or last light.' },
   { id: 'moose', name: 'Old Ox of the Lake', desc: 'Watch a moose wade the lake’s shallow shore at first light — the valley’s biggest neighbour keeps its own hours.' },
-  { id: 'henge', name: 'The Circle Remembers', desc: 'Ride the ring of standing stones after full dark and let the old runes wake.' }
+  { id: 'henge', name: 'The Circle Remembers', desc: 'Ride the ring of standing stones after full dark and let the old runes wake.' },
+  { id: 'lynx', name: "The Cliffs' Quiet Cats", desc: "Watch a pair of lynx on the Windward Cliffs at first or last light — the valley's shyest cats, deciding whether you are worth the climb." }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

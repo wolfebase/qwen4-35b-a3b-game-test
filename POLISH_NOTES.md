@@ -21,6 +21,19 @@ Headless play-through on a local server plus a live-site smoke: title, Chapter I
 - ~~The journal panel clips its last row at max-height 70vh with no scroll affordance~~ Fixed in the sky pass below: a gold scrollbar thumb and track now show there is more below.
 - Local is ahead of live until the 35-minute deploy cron runs: the live site has no henge/moose/badgers and none of today's three fixes. Expected, not a bug.
 
+## 2026-12-06 (cliff cats pass)
+
+**Added:**
+- A shy pair of lynxes on the Windward Cliffs: crepuscular like the foxes but bigger and rarer. They emerge at first and last light, patrol the cliff tops at a slow trot, stop to sniff the rock, stand and stare the rider down from ten metres, and slip away along the rock when you close inside five. One group, two cats, fourteen meshes total. Achievement 151, "The Cliffs' Quiet Cats". Hook: `__game.lynx()`.
+
+**Fixed:**
+- `DayNight.setTime` now ignores non-finite values. A headless test set the time select to a value that is not one of its options (0.72 against 0.27/0.5/0.73/0.9); the browser sanitised the select to the empty string, `parseFloat` gave NaN, and the NaN poisoned the sky gradient with an exception every frame until reload. Real users cannot pick a missing option, but one `isFinite` guard makes the whole failure mode impossible.
+- The lynxes used to walk in from the world origin when they emerged; they now appear at home on the cliff with their feet on the terrain.
+
+**Open (for the feature loops):**
+- The lynx pair shares one hide point; a second hide on the far side of the cliffs would make the flee direction read better when you approach from the east.
+- Their patrol is a sine drift around home; on a waypoint path along the cliff edge they would read as more purposeful.
+
 ## 2026-12-06 (sky pass)
 
 **Added:**

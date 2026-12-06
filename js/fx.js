@@ -446,7 +446,7 @@ class DayNight {
     this.nightFactor = 0;   // 0 day, 1 night — used by other systems (fireflies, lamps)
   }
 
-  setTime(t) { this.time = ((t % 1) + 1) % 1; }
+  setTime(t) { if (!isFinite(t)) return; this.time = ((t % 1) + 1) % 1; }
 
   update(dt) {
     if (this.auto) this.time = (this.time + this.speed * dt) % 1;
@@ -3235,6 +3235,151 @@ class Moose {
       const d = Math.hypot(riderPos.x - this.list[0].g.position.x, riderPos.z - this.list[0].g.position.z);
       if (d < 32) this.onWitness(d);
     }
+  }
+}
+
+// ---------- Lynxes: a shy pair of cliff cats that watch from the Windward Cliffs ----------
+// Crepuscular like the foxes but bigger and rarer: they come out at first and last
+// light, patrol the cliff tops, stare the rider down from a distance and slip away
+// along the rock when you get too close. One group, two cats, four leg cylinders
+// each — cheap enough for the weak GPUs the game is played on.
+class Lynxes {
+  constructor(scene, cx, cz) {
+    this.cx = cx; this.cz = cz;
+    this.list = [];
+    this.onWitness = null;
+    this.witnessed = false;
+    this.hide = { x: cx - 9, z: cz + 7 };
+    const mk = (hx, hz, s, ph) => {
+      const g = new THREE.Group();
+      const coat = 0xb9a894, pale = 0xd8cfc0, dark = 0x8a7a68, black = 0x14100c;
+      const matC = new THREE.MeshLambertMaterial({ color: coat });
+      const matP = new THREE.MeshLambertMaterial({ color: pale });
+      const matD = new THREE.MeshLambertMaterial({ color: dark });
+      const matB = new THREE.MeshLambertMaterial({ color: black });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), matC);
+      body.scale.set(0.85, 0.8, 1.5);
+      body.position.y = 0.78;
+      g.add(body);
+      const headPivot = new THREE.Group();
+      headPivot.position.set(0, 1.02, 0.7);
+      g.add(headPivot);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), matC);
+      head.scale.set(1, 0.95, 0.95);
+      head.position.z = 0.08;
+      headPivot.add(head);
+      const muz = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), matP);
+      muz.position.set(0, -0.06, 0.3);
+      headPivot.add(muz);
+      for (const sx of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 4), matC);
+        ear.position.set(sx * 0.14, 0.24, 0.02);
+        ear.rotation.x = -0.15;
+        headPivot.add(ear);
+        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.13, 4), matB);
+        tuft.position.set(sx * 0.14, 0.4, 0.02);
+        headPivot.add(tuft);
+        // the cheek ruffs that make a lynx a lynx
+        const ruff = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.34, 4), matP);
+        ruff.position.set(sx * 0.2, -0.02, 0.06);
+        ruff.rotation.z = sx * -1.9;
+        headPivot.add(ruff);
+      }
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.3, 5), matD);
+      tail.position.set(0, 0.88, -0.78);
+      tail.rotation.x = Math.PI / 2 * 0.9;
+      g.add(tail);
+      const legs = [];
+      for (const [lx, lz] of [[-0.22, 0.4], [0.22, 0.4], [-0.22, -0.42], [0.22, -0.42]]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.72, 6), matC);
+        leg.position.set(lx, 0.36, lz);
+        g.add(leg);
+        legs.push(leg);
+      }
+      g.scale.setScalar(s);
+      g.visible = false;
+      scene.add(g);
+      return { g, hx, hz, s, ph, headPivot, legs, state: 'in', cdT: 5 + Math.random() * 9, px: hx, pz: hz, fleeT: 0, yaw: 0 };
+    };
+    this.list.push(mk(cx, cz, 1.0, 0.0));
+    this.list.push(mk(cx + 5.5, cz - 3.5, 0.9, 2.1));
+  }
+  update(dt, t, active, riderPos) {
+    for (const b of this.list) {
+      const g = b.g;
+      if (b.state === 'in') {
+        b.cdT -= dt * (active > 0.3 ? 1 : 0.4);
+        if (b.cdT <= 0) {
+          b.state = 'out'; g.visible = true;
+          // appear at home on the cliff, never walk in from the world origin
+          b.px = b.hx; b.pz = b.hz;
+          g.position.x = b.hx; g.position.z = b.hz;
+          g.position.y = terrainHeight(b.hx, b.hz);
+        }
+        continue;
+      }
+      const dx = riderPos.x - g.position.x, dz = riderPos.z - g.position.z;
+      const d = Math.hypot(dx, dz);
+      if (b.state === 'watch') {
+        // stand still and stare; the rider's business is not welcome up close
+        const want = Math.atan2(dx, dz);
+        let e = want - b.yaw;
+        while (e > Math.PI) e -= Math.PI * 2;
+        while (e < -Math.PI) e += Math.PI * 2;
+        b.yaw += e * Math.min(1, dt * 2.5);
+        g.rotation.y = b.yaw;
+        b.headPivot.rotation.y = 0;
+        if (d < 5.5) { b.state = 'flee'; b.fleeT = 0; }
+      } else if (b.state === 'flee') {
+        b.fleeT += dt;
+        const ax = g.position.x - riderPos.x, az = g.position.z - riderPos.z;
+        const al = Math.hypot(ax, az) || 1;
+        const tx = ax / al, tz = az / al;
+        b.px = g.position.x + tx * dt * 4.2;
+        b.pz = g.position.z + tz * dt * 4.2;
+        b.yaw = Math.atan2(tx, tz);
+        g.rotation.y = b.yaw;
+        this.step(g, b, dt, 4.2);
+        const hd = Math.hypot(b.px - this.hide.x, b.pz - this.hide.z);
+        if (hd < 2.5 || b.fleeT > 25) {
+          b.state = 'in'; g.visible = false;
+          b.cdT = 40 + Math.random() * 30;
+        }
+      } else {
+        // out: slow patrol of the cliff top, stopping to look around
+        b.px = b.hx + Math.sin(t * 0.07 + b.ph) * 5;
+        b.pz = b.hz + Math.cos(t * 0.05 + b.ph * 1.7) * 4;
+        const wx = b.px - g.position.x, wz = b.pz - g.position.z;
+        const wl = Math.hypot(wx, wz);
+        if (wl > 0.3) {
+          b.yaw = Math.atan2(wx, wz);
+          g.rotation.y = b.yaw;
+          g.position.x += (wx / wl) * dt * 0.55;
+          g.position.z += (wz / wl) * dt * 0.55;
+          this.step(g, b, dt, 0.55);
+        } else {
+          b.yaw += Math.sin(t * 0.4 + b.ph) * dt * 0.6;
+          g.rotation.y = b.yaw;
+        }
+        b.headPivot.rotation.x = Math.max(0, Math.sin(t * 0.23 + b.ph)) * 0.5;  // graze-sniff the rock
+        if (d < 10) { b.state = 'watch'; b.fleeT = 0; }
+        else if (d < 4.5) { b.state = 'flee'; b.fleeT = 0; }
+      }
+      g.position.y = terrainHeight(g.position.x, g.position.z);
+    }
+    if (!this.witnessed && active > 0.3) {
+      const both = this.list.every(b => b.state === 'out' || b.state === 'watch');
+      if (both) {
+        let dmin = 1e9;
+        for (const b of this.list) dmin = Math.min(dmin, Math.hypot(riderPos.x - b.g.position.x, riderPos.z - b.g.position.z));
+        if (dmin < 30) { this.witnessed = true; if (this.onWitness) this.onWitness(dmin); }
+      }
+    }
+  }
+  step(g, b, dt, speed) {
+    const sw = Math.sin(performance.now() * 0.001 * (2 + speed) + b.ph * 3) * 0.5 * Math.min(1, speed);
+    b.legs[0].rotation.x = sw; b.legs[3].rotation.x = sw;
+    b.legs[1].rotation.x = -sw; b.legs[2].rotation.x = -sw;
   }
 }
 
