@@ -42,6 +42,7 @@
     border: 1px solid rgba(240, 232, 216, 0.18); font-size: 14px;
   }
   #speedo .big { font-size: 22px; }
+  #horse-name-hud { font-size: 13px; }
 
   /* ---------- Wanted stars (GTA-style, under the speedo) ---------- */
   #wanted {
@@ -509,6 +510,30 @@
     #t-gallop { right: 90px; bottom: 70px; }
     #t-cam { right: 90px; bottom: 130px; }
   }
+  /* small portrait phones (≤380px wide, e.g. 320×568): the ≤700px stack
+     (toast 154, banner 183, prompt 219, stamina 292) runs into the vh
+     button rows once the screen is under ~640px tall — at 568px the four
+     button rows (14/26/40/52vh) leave no free band between them, and the
+     only room is the strip under the steering row. The legend hides (every
+     button carries its own glyph or letter); the prompt parks bottom-left
+     in that strip (bottom 38px: 8px over the steering row, 7px over the
+     stamina bar, and 10px type at 66vw keeps even the longest prompt —
+     the camp string — to two lines); stamina parks bottom-centre, clear
+     of the steering row, the speedo and the prompt. */
+  @media (max-width: 380px) and (orientation: portrait) {
+    #controls-hint { display: none; }
+    #prompt {
+      top: auto; bottom: 38px; left: 8px; right: auto; transform: none;
+      text-align: left; font-size: 10px; line-height: 1.25; padding: 3px 8px;
+      max-width: 66vw;
+    }
+    #stamina-wrap { top: auto; bottom: 6px; left: 50%; right: auto; transform: translateX(-50%); width: 96px; }
+    /* the speedo (75px tall at 14px type) reached up into the 14vh steering
+       row on ~568px-tall screens — shrink it to ~52px so it clears */
+    #speedo { bottom: 10px; right: 10px; padding: 4px 9px; font-size: 10px; }
+    #speedo .big { font-size: 15px; }
+    #horse-name-hud { font-size: 10px; }
+  }
 </style>
 </head>
 <body>
@@ -517,7 +542,7 @@
 <div id="hud" class="hidden">
   <div id="objective" class="hidden"><span id="obj-text"></span><div class="sub" id="obj-sub"></div></div>
   <div id="compass"><div class="n">N</div><div class="needle" id="needle"></div></div>
-  <div id="speedo"><span id="horse-name-hud" style="color:#f5d998;font-size:13px;letter-spacing:1px">Bramble</span><br><span class="big" id="spd">0</span> km/h<br><span id="gait" style="opacity:.7">standing</span></div>
+  <div id="speedo"><span id="horse-name-hud" style="color:#f5d998;letter-spacing:1px">Bramble</span><br><span class="big" id="spd">0</span> km/h<br><span id="gait" style="opacity:.7">standing</span></div>
   <div id="wanted"></div>
   <div id="controls-hint">
     W/S — ride &amp; slow · A/D — steer · SHIFT — gallop · G — lantern<br>
