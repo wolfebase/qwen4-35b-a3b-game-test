@@ -2,6 +2,15 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (henge pass)
+
+**Added:**
+- The henge on the high knoll at (-60, 180): nine weathered monoliths with moss collars, scatter stones and one fallen stone, placed after full dark and verified at noon by screenshot. Runes on the inward faces wake to a cyan shimmer while a rider is within 14 m at night; riding the circle under a night sky unlocks achievement #150.
+
+**Open (non-critical, carried):**
+- The henge runes are plain glowing discs, the same primitive the wishing stones use; carved spiral geometry would read better up close but costs more draw calls per stone.
+- The ring has no minimap or compass marker, so finding it is a rider's discovery; if players keep missing it, a faint landmark dot after first unlock is the fix.
+
 ## 2026-12-06 (moose pass)
 
 **Added:**
