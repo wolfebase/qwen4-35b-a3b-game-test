@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (cumulus pass: cotton towers on a still summer afternoon)
+
+**Added:** fair-weather cumulus. `class Cumulus` (fx.js): five masses of faceted Lambert puffs on a ring at r 620-880, y 150-202 — just above the mid ridge line, ~13° elevation, so they tower over the ridge instead of cropping at the top of frame. Each mass runs its own life cycle (build over the first third, hold, dissolve over the last quarter, ~210-370 s) with staggered phases, grows as it builds, and drifts slow with the wind; an anchor puff under each base is what makes it read as towering rather than fluffy. Gate: summer + clear + time 0.36-0.66 + not title, eased over ~4 s (`master`). Witness over 0.6 unlocks achievement 175 "The Fair-Weather Sailors". Hook `cumulus()`. The whole group goes `visible=false` outside the gate, so phones pay nothing in the other seasons.
+
+**Two probe rounds on the look.** First pass parked the ring at y 205-273 and the follow camera cropped the masses at the screen edge; worse, lit-from-below-only puffs went near-black and read as grey smudges. Fix in one: ring lowered to 150-202, and a dim slate emissive floor so bases stay cotton-grey. Second pass showed the puffs laid in a horizontal ring — flat grey lenses from the side — so the layout became a vertical cauliflower (narrow footprint, tall spread, bigger anchor) and the emissive brightened to keep noon cotton-white. Third frame judged by eye: two bright towers sitting on the peak line with shaded undersides — the read the toast promises.
+
+**Verification:** `node --check` on every touched file; fresh-session probe: summer afternoon master 0.83 with witness and card, winter gate decayed 0.83→0.24 and falling, screenshots judged by eye across three iterations; 0 console errors.
+
+**Open (non-critical):** the masses hug the peak line closely — from some headings a tower sits *on* a summit rather than behind it, which reads fine as peak-cap cloud but would be wrong for anyone expecting pure sky separation; moving them out to r 900+ would put them among the far ring's summits instead.
+
 ## 2026-12-06 (mobile photo pass: the shutter the phone never had)
 
 **Fixed — a real mobile gap:** photo mode was keyboard-only end to end. Touch could enter it (`#t-photo` → P) but nothing on a phone could capture (F), cycle poses (1/2/3), cycle filters (U), or exit (P/Esc) — a phone player could frame a shot and never take it. Now, on touch only, photo mode swaps the steering bar (dead weight over a still scene) for a shutter cluster: a 76 px shutter bottom-centre, and a right-hand column — ♞ pose cycle (heads high → grazing → to the camera → none), ❖ filter cycle, ✕ exit — same `.tbtn` look, same z, same dim-with-dialog rule, 52 px variant in the small-screen media query. The photo hint text branches for touch ("◯ shutter · ♞ pose · ❖ filter · ✕ to exit") and the thumbs-hint line gains the photo row.

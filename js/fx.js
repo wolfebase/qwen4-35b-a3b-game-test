@@ -8529,3 +8529,68 @@ class Crepuscular {
     }
   }
 }
+
+// ---------- Fair-weather cumulus: cotton towers on a still summer afternoon ----------
+// The sky had wisps and storm shelves but no plain summer cloud. Five masses of
+// faceted Lambert puffs on a ring over the ridge, each on its own life cycle —
+// build over the first third, hold, dissolve over the last quarter — drifting
+// slow with the wind. fog:false like the peak ring, or distance haze would eat
+// them at 600-900 m.
+class Cumulus {
+  constructor(scene, count) {
+    this.master = 0;
+    this.group = new THREE.Group();
+    scene.add(this.group);
+    this.puffG = new THREE.SphereGeometry(1, 9, 7);
+    this.masses = [];
+    for (let i = 0; i < count; i++) {
+      // emissive floor: lit from below only by ambient, the puffs went near-black
+      // and read as smudges; a dim slate emissive keeps the base cotton-grey
+      const mat = new THREE.MeshLambertMaterial({
+        color: 0xffffff, emissive: 0x8e99a6, transparent: true, opacity: 0,
+        flatShading: true, depthWrite: false, fog: false
+      });
+      const g = new THREE.Group();
+      const n = 5 + (i % 3);
+      const R = 26 + (i % 4) * 9;
+      for (let p = 0; p < n; p++) {
+        const m = new THREE.Mesh(this.puffG, mat);
+        const a = (p / n) * Math.PI * 2 + i;
+        // a vertical cauliflower, not a horizontal ring: narrow footprint,
+        // tall spread — the first pass laid puffs in a flat disc and the
+        // masses read as grey smears from the follow camera
+        const rr = R * (0.15 + Math.random() * 0.35);
+        m.position.set(Math.cos(a) * rr, (Math.random() - 0.25) * R * 0.5, Math.sin(a) * rr);
+        const s = R * (0.38 + Math.random() * 0.26);
+        m.scale.set(s, s * (0.55 + Math.random() * 0.25), s * 0.9);
+        g.add(m);
+      }
+      // the anchor puff under the base is what makes it read as towering, not fluffy
+      const anchor = new THREE.Mesh(this.puffG, mat);
+      anchor.position.set(0, -R * 0.4, 0);
+      anchor.scale.set(R * 0.42, R * 0.5, R * 0.4);
+      g.add(anchor);
+      const a = (i / count) * Math.PI * 2 + 0.7;
+      // sit just above the mid ridge (~13 deg elevation): tower over the ridge
+      // line, not over the top of frame — the first pass parked them at 205-273
+      // and the follow camera cropped them at the screen edge
+      const r = 620 + (i % 3) * 130;
+      g.position.set(Math.cos(a) * r, 150 + (i % 3) * 26, Math.sin(a) * r);
+      this.group.add(g);
+      this.masses.push({ g, mat, off: i * 0.37, cycle: 210 + i * 40, drift: 1.6 + (i % 3) * 0.5 });
+    }
+  }
+  update(dt, clock, gateOK) {
+    this.master += ((gateOK ? 1 : 0) - this.master) * Math.min(1, dt * 0.25);
+    this.group.visible = this.master > 0.02;
+    if (!this.group.visible) return;
+    for (const b of this.masses) {
+      const p = ((clock / b.cycle) + b.off) % 1;
+      const life = Math.min(1, p / 0.3) * Math.min(1, (1 - p) / 0.25);
+      b.mat.opacity = this.master * 0.85 * life;
+      b.g.scale.setScalar(0.85 + 0.3 * Math.min(1, p / 0.5));
+      b.g.position.x += b.drift * dt;
+      if (b.g.position.x > 900) b.g.position.x = -900;
+    }
+  }
+}

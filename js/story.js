@@ -346,7 +346,8 @@ const ACHIEVEMENTS = [
   { id: 'marketcart', name: 'The Early Cart', desc: 'Meet the market cart climbing the east trail at first light, and wish it a good road.' },
   { id: 'nacreous', name: 'Mother-of-Pearl', desc: 'Ride a clear winter twilight and watch nacreous clouds — stratospheric ice combing the last light into pastel ribbons.' },
   { id: 'alpenglow', name: 'Alpenglow', desc: 'Watch the snowlines catch the last rose light of a clear morning or evening while the valley waits below in shadow.' },
-  { id: 'crepuscular', name: 'Shafts of the Gap', desc: 'Stand in a golden-hour window and watch crepuscular rays cut the air into golden shafts, converging on the sun.' }
+  { id: 'crepuscular', name: 'Shafts of the Gap', desc: 'Stand in a golden-hour window and watch crepuscular rays cut the air into golden shafts, converging on the sun.' },
+  { id: 'cumulus', name: 'The Fair-Weather Sailors', desc: 'Ride a still summer afternoon and watch cumulus towers build over the ridge, hold, and dissolve.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
