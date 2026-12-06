@@ -3559,8 +3559,12 @@ class SunflowerField {
       scene.add(m);
     }
     this.dummy = new THREE.Object3D();
+    this.dummy.rotation.order = 'YXZ';
     this.v = new THREE.Vector3();
     this.w = new THREE.Vector3();
+    this.sunAz = 0;
+    this.headPos = [];
+    for (let i = 0; i < this.n; i++) this.headPos.push(new THREE.Vector3());
     const col = new THREE.Color();
     for (let i = 0; i < this.n; i++) {
       this.petals.setColorAt(i, col.setHSL(0.12 + Math.random() * 0.02, 0.85, 0.5 + Math.random() * 0.08));
@@ -3580,7 +3584,9 @@ class SunflowerField {
       this.stems.setMatrixAt(i, d.matrix);
       d.scale.set(1, 1, 1);
       this.v.set(0, this.hs[i], 0).applyEuler(d.rotation).add(d.position);
-      d.rotation.set(gust2 + 0.4 + this.droop, 0, gust);
+      this.headPos[i].copy(this.v);
+      // heads yaw to the sun's azimuth through the day, then tilt up toward it
+      d.rotation.set(gust2 + 0.4 + this.droop, this.sunAz, gust);
       d.position.copy(this.v);
       d.updateMatrix();
       this.petals.setMatrixAt(i, d.matrix);
@@ -3593,7 +3599,7 @@ class SunflowerField {
     this.petals.instanceMatrix.needsUpdate = true;
     this.cores.instanceMatrix.needsUpdate = true;
   }
-  update(dt, t, season, weatherType) {
+  update(dt, t, season, weatherType, dayNight) {
     const bare = season === 'winter' || season === 'spring';
     this.stems.visible = this.petals.visible = this.cores.visible = !bare;
     if (bare) return;
@@ -3605,6 +3611,9 @@ class SunflowerField {
     this.acc += dt;
     if (this.acc < 1 / 15) return;
     this.acc = 0;
+    if (dayNight && dayNight.sun) {
+      this.sunAz = Math.atan2(dayNight.sun.position.x - this.cx, dayNight.sun.position.z - this.cz);
+    }
     const wind = 0.3 + (weatherType === 'rain' || weatherType === 'snow' ? 0.35 : 0)
       + 0.2 * (0.5 + 0.5 * Math.sin(t * 0.1));
     this.write(t, wind);
@@ -3617,7 +3626,7 @@ class BisonHerd {
     this.cx = cx; this.cz = cz;
     this.staring = false;
     this.list = [];
-    const brown = new THREE.MeshLambertMaterial({ color: 0x4a3423 });
+    const brown = new THREE.MeshLambertMaterial({ color: 0x5f452e });
     const dark = new THREE.MeshLambertMaterial({ color: 0x2e2013 });
     const dark2 = new THREE.MeshLambertMaterial({ color: 0x241a0e });
     const hornM = new THREE.MeshLambertMaterial({ color: 0xcfc3a6 });

@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (pollinator pass)
+
+**Added:** the sunflower heads now follow the sun — each head yaws to the sun's azimuth (Euler YXZ, computed from `dayNight.sun.position` at the 15 Hz sway write) so the patch visibly turns through the day. Three of the existing eight meadow bees were reborn as field workers: instead of circling a meadow patch at chest height they hover a lazy figure-eight over an actual sunflower head, hopping plant to plant every 5-10 s, and fall back to their meadow circuit when the field is bare (spring) or the sky turns. Bison hide lightened one notch (0x4a3423 to 0x5f452e) so the herd reads brown at distance instead of near-black, keeping the darker mantle and legs.
+
+**Caught mid-batch:** the first cut of this pass wrote a whole new `Bees` class in fx.js — then the inventory grep the loop demands showed `const bees` already existed in main.js (apiary + meadow bees, with its own hook). The duplicate class was deleted before committing and the feature rebuilt on top of the existing system instead. Second near-miss of the same kind (fireflies pulse wave, aurora) — the grep is not optional.
+
+**Verified headless:** syntax clean; sun azimuth probes 1.96 (morning) / -2.9 (noon) / -1.9 (evening) confirm the heads track; bee counts 8 at summer noon, 0 at night, 0 in winter with the field bare; screenshots judged by eye — heads yaw together at noon with worker bees over them, and the herd reads mid-brown with dark manes. Console clean across three sessions (0 errors; known three.js deprecation warning only).
+
+**Open (non-critical):** field workers are tiny at riding distance — 7 cm bodies read as specks beyond ~10 m; a slightly larger body or a wing glint would carry closer. Bees still work spring meadows while the sunflower field is bare, which is correct but means the two pollinator behaviors never overlap on screen.
+
 ## 2026-12-06 (sunflower pass)
 
 **Added:** a wild sunflower field on the meadow's south shoulder (36, 268) — 120 instanced plants (stem + petal disc + dark core) 1.5-2.4 m tall, placed by rejection sampling above the water line, with per-plant hue variation and a gust-driven sway rewritten at 15 Hz (three instanced meshes, three draw calls total). Seasonal: bare in spring/winter, bright gold in summer, bowed deep-ochre seed heads in autumn. Riding in unlocks achievement 154, "The Golden Acre". New hook `__game.sunflowers()`.
@@ -10,7 +20,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Verified headless:** syntax clean; 120 plants placed, hidden in winter, droop 0.55 + ochre petals in autumn; achievement fires inside the field; wide, in-field and autumn screenshots judged by eye — the patch reads as a golden band from the road and as head-high yellow faces from inside, feet planted, nothing clipping. Console clean (0 errors; known three.js deprecation warning only).
 
-**Open (non-critical):** sheep graze through the field's west edge and clip stems at close range — pastoral, but a fence line or a sheep-home nudge away from the patch would clean it. Heads tilt uniformly sunward; real sunflowers track the sun across the day, and following dayNight's sun azimuth would be a lovely one-line change. No bees yet — a few lazy hover particles over the patch in summer would sell it further.
+**Open (non-critical):** ~~sheep graze through the field's west edge and clip stems at close range~~ — re-reviewed in fresh close-up frames: 4 cm stems passing wool reads as pastoral coexistence, not a clash; closed as acceptable. ~~Heads tilt uniformly sunward~~ — fixed the next tick: heads yaw to the sun's azimuth. ~~No bees yet~~ — fixed the next tick: three of the existing meadow bees work the heads themselves.
 
 ## 2026-12-06 (bison pass)
 

@@ -2313,9 +2313,13 @@
       const wl = new THREE.Mesh(wingGeo, wingMat); wl.position.set(-0.06, 0.05, 0); g.add(wl);
       const wr = new THREE.Mesh(wingGeo, wingMat); wr.position.set(0.06, 0.05, 0); g.add(wr);
       scene.add(g);
+      // the last three are field workers: they hover the sunflower heads
+      // themselves instead of circling a meadow patch
+      const sunWorker = i >= 5;
       list.push({
-        g, wl, wr, c: centers[i % 2], r: 1.4 + Math.random() * 1.8,
-        a: Math.random() * 6.28, sp: 1.1 + Math.random() * 0.8, ph: Math.random() * 6.28
+        g, wl, wr, c: sunWorker ? [-1, -1] : centers[i % 2], r: 1.4 + Math.random() * 1.8,
+        a: Math.random() * 6.28, sp: 1.1 + Math.random() * 0.8, ph: Math.random() * 6.28,
+        pi: i % 120, hop: 5 + Math.random() * 5
       });
     }
     return list;
@@ -6074,10 +6078,22 @@
           if (!beeOn) continue;
           b.a += dt * b.sp;
           const now = performance.now();
-          b.g.position.set(
-            b.c[0] + Math.cos(b.a) * b.r + Math.sin(now * 0.003 + b.ph) * 0.4,
-            terrainHeight(b.c[0], b.c[1]) + 1.1 + Math.sin(now * 0.0021 + b.ph) * 0.3,
-            b.c[1] + Math.sin(b.a) * b.r + Math.cos(now * 0.0026 + b.ph) * 0.4);
+          let bx, by, bz;
+          if (b.c[0] === -1 && sunflowers.stems.visible) {
+            // field workers: a lazy figure-eight over an actual head, hopping
+            // plant to plant every few seconds
+            b.hop -= dt;
+            if (b.hop <= 0) { b.hop = 5 + Math.random() * 5; b.pi = Math.floor(Math.random() * sunflowers.n); }
+            const hp = sunflowers.headPos[b.pi];
+            bx = hp.x + Math.cos(b.a) * 0.4;
+            bz = hp.z + Math.sin(b.a * 2) * 0.35;
+            by = hp.y + 0.32 + Math.sin(now * 0.0021 + b.ph) * 0.09;
+          } else {
+            bx = b.c[0] + Math.cos(b.a) * b.r + Math.sin(now * 0.003 + b.ph) * 0.4;
+            by = terrainHeight(b.c[0], b.c[1]) + 1.1 + Math.sin(now * 0.0021 + b.ph) * 0.3;
+            bz = b.c[1] + Math.sin(b.a) * b.r + Math.cos(now * 0.0026 + b.ph) * 0.4;
+          }
+          b.g.position.set(bx, by, bz);
           b.g.rotation.y = -b.a;
           const fl = Math.sin(now * 0.09 + b.ph) * 0.9;
           b.wl.rotation.z = 0.5 + fl;
@@ -7385,7 +7401,7 @@
     storks.update(dt, t, lastDayLight > 0.1 ? dawnDusk : 0, active().pos, season);
     bisonHerd.update(dt, t, active().pos);
     if (bisonHerd.staring && !bisonSeen) bisonHerd.onWitness();
-    sunflowers.update(dt, t, season, weather.type);
+    sunflowers.update(dt, t, season, weather.type, dayNight);
     if (!sunSeen && Math.hypot(active().pos.x - 36, active().pos.z - 268) < 17) {
       sunSeen = true;
       unlockAch('sunflowers');
@@ -7680,7 +7696,7 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, npcs, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), mw: () => ({ op: +dayNight.mwMat.opacity.toFixed(3), vis: dayNight.milkyWay.visible }), lynx: () => lynxes.list.map(b => b.state + '@' + Math.round(b.g.position.x) + ',' + Math.round(b.g.position.z)), storks: () => ({ flying: storks.flying ? +storks.flying.p.toFixed(2) : null, chicks: storks.chicks[0].g.visible, adults: storks.adults.map(a => a.state) }), bison: () => bisonHerd.list.map(b => b.state), sunflowers: () => ({ n: sunflowers.n, vis: sunflowers.stems.visible, droop: sunflowers.droop }), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, fogbank: () => ({ phase: fogbank.phase, mix: +fogbank.mix.toFixed(2), wait: Math.round(fogbank.wait) }), forceFog: () => { fogbank.wait = 0.01; }, cairns: () => cairns.map(c => c.count), ducks: () => ducks.members.map(m => m.g.visible ? [Math.round(m.g.position.x), Math.round(m.g.position.z), +m.g.position.y.toFixed(2)] : null), best: () => [...bestSeen], flags: () => flags.met, breath: () => breath.live, frost: () => +frostSparkle.win.toFixed(2), beaver: () => ({ state: beaver.state, met: beaver.met, x: +beaver.group.position.x.toFixed(1), z: +beaver.group.position.z.toFixed(1) }), doubleBow: () => { rainbow.appear(); rainbow.double = true; rainbow.doubleFlag = true; return true; }, skipBest: () => bestSkip, stoneInFlight: () => !!skipStone, storyDbg: () => ({ marker: [Math.round(marker.x), Math.round(marker.z)], collects: collectibles.length, taken: state.collected, spots: collectibles.filter(c => !c.taken).map(c => [Math.round(c.mesh.position.x), Math.round(c.mesh.position.z)]), chapter: state.chapter, phase: state.phase }), sgDbg: () => ({ sgSpin: +sgSpin.toFixed(3), rate: +dayNight.spinRate.toFixed(3), sgRotY: +sgGroup.rotation.y.toFixed(2), domeY: +dayNight.starDome.rotation.y.toFixed(2) }), lighthouse: () => ({ x: lighthouse.x, z: lighthouse.z, lit: state.beaconLit, beam: lighthouse.beam.visible }),
+  window.__game = { rider, npcs, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), mw: () => ({ op: +dayNight.mwMat.opacity.toFixed(3), vis: dayNight.milkyWay.visible }), lynx: () => lynxes.list.map(b => b.state + '@' + Math.round(b.g.position.x) + ',' + Math.round(b.g.position.z)), storks: () => ({ flying: storks.flying ? +storks.flying.p.toFixed(2) : null, chicks: storks.chicks[0].g.visible, adults: storks.adults.map(a => a.state) }), bison: () => bisonHerd.list.map(b => b.state), sunflowers: () => ({ n: sunflowers.n, vis: sunflowers.stems.visible, droop: sunflowers.droop, az: +sunflowers.sunAz.toFixed(2) }), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, fogbank: () => ({ phase: fogbank.phase, mix: +fogbank.mix.toFixed(2), wait: Math.round(fogbank.wait) }), forceFog: () => { fogbank.wait = 0.01; }, cairns: () => cairns.map(c => c.count), ducks: () => ducks.members.map(m => m.g.visible ? [Math.round(m.g.position.x), Math.round(m.g.position.z), +m.g.position.y.toFixed(2)] : null), best: () => [...bestSeen], flags: () => flags.met, breath: () => breath.live, frost: () => +frostSparkle.win.toFixed(2), beaver: () => ({ state: beaver.state, met: beaver.met, x: +beaver.group.position.x.toFixed(1), z: +beaver.group.position.z.toFixed(1) }), doubleBow: () => { rainbow.appear(); rainbow.double = true; rainbow.doubleFlag = true; return true; }, skipBest: () => bestSkip, stoneInFlight: () => !!skipStone, storyDbg: () => ({ marker: [Math.round(marker.x), Math.round(marker.z)], collects: collectibles.length, taken: state.collected, spots: collectibles.filter(c => !c.taken).map(c => [Math.round(c.mesh.position.x), Math.round(c.mesh.position.z)]), chapter: state.chapter, phase: state.phase }), sgDbg: () => ({ sgSpin: +sgSpin.toFixed(3), rate: +dayNight.spinRate.toFixed(3), sgRotY: +sgGroup.rotation.y.toFixed(2), domeY: +dayNight.starDome.rotation.y.toFixed(2) }), lighthouse: () => ({ x: lighthouse.x, z: lighthouse.z, lit: state.beaconLit, beam: lighthouse.beam.visible }),
     forceMoonbow: () => { rainbow.appearMoon(); return true; },
     scorch: (x, z) => scorchNearest(x, z),
     struck: () => struckKeys.length,
