@@ -298,7 +298,10 @@ const ACHIEVEMENTS = [
   { id: 'windreader', name: 'Wind Reader', desc: 'Stand under the Old Windmill while a storm spins its weathervane.' },
   { id: 'riverqueens', name: "The River's Queens", desc: 'Share the quiet bend with a pair of swans gliding where the herons hunt.' },
   { id: 'woodsdrummer', name: "The Woods' Drummer", desc: 'Stop and listen while the woodpecker works the dead trunk.' },
-  { id: 'windhover', name: 'Wind Hover', desc: 'Watch the kestrel hang in the meadow air, then drop like a dropped stone.' }
+  { id: 'windhover', name: 'Wind Hover', desc: 'Watch the kestrel hang in the meadow air, then drop like a dropped stone.' },
+  { id: 'cliffcircles', name: "The Cliff's Cartographers", desc: 'Stand on the Windward Cliffs while the gulls draw their circles over the light.' },
+  { id: 'hedgehogdusk', name: "Evening's Little Passenger", desc: 'Meet a hedgehog foraging in the autumn dusk, and let it uncurl.' },
+  { id: 'riverremembers', name: 'The River Remembers', desc: 'Ride the night ford and watch a teal wake glow behind you.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

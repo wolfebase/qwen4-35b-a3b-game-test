@@ -1855,6 +1855,68 @@
   })();
   let hoverSeen = false;
 
+  // ----- gulls draw circles over the lighthouse on the Windward Cliffs -----
+  const GULLS = { x: -40, z: -330 };
+  const gullList = (() => {
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0xf0ece0 });
+    const headMat = new THREE.MeshLambertMaterial({ color: 0x8a8a8a });
+    const beakMat = new THREE.MeshLambertMaterial({ color: 0xd8a020 });
+    const list = [];
+    for (let i = 0; i < 3; i++) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), bodyMat);
+      body.scale.set(1.6, 0.8, 0.8);
+      g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), headMat);
+      head.position.set(0.24, 0.1, 0);
+      g.add(head);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.14, 5), beakMat);
+      beak.rotation.z = -Math.PI / 2;
+      beak.position.set(0.36, 0.1, 0);
+      g.add(beak);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.03, 0.14), bodyMat);
+      tail.position.set(-0.32, 0.02, 0);
+      g.add(tail);
+      const wl = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.22), bodyMat);
+      wl.position.set(0, 0.05, 0.3);
+      g.add(wl);
+      const wr = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.22), bodyMat);
+      wr.position.set(0, 0.05, -0.3);
+      g.add(wr);
+      scene.add(g);
+      list.push({ g, wl, wr, a: i * 2.1, r: 16 + i * 4, glide: 0, glideT: 6 + Math.random() * 8, ph: i * 1.7 });
+    }
+    return list;
+  })();
+  let gullSeen = false;
+
+  // ----- a hedgehog forages in the autumn dusk under the orchard -----
+  const HH = { x: 138, z: 247 };
+  const hedgehog = (() => {
+    const furMat = new THREE.MeshLambertMaterial({ color: 0x6a4a30 });
+    const faceMat = new THREE.MeshLambertMaterial({ color: 0xd8c0a0 });
+    const g = new THREE.Group();
+    const back = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), furMat);
+    back.scale.set(1.3, 0.95, 1.05);
+    back.position.y = 0.16;
+    g.add(back);
+    const face = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 7), faceMat);
+    face.rotation.z = -Math.PI / 2;
+    face.position.set(0.3, 0.1, 0);
+    g.add(face);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), furMat);
+    nose.position.set(0.42, 0.08, 0);
+    g.add(nose);
+    g.position.set(HH.x, terrainHeight(HH.x, HH.z), HH.z);
+    g.visible = false;
+    scene.add(g);
+    return { g, face, nose, curl: 0, t: 0, heading: Math.random() * 6.28, state: 'forage' };
+  })();
+  let hhSeen = false;
+
+  // ----- the night river keeps a glowing wake behind the rider -----
+  let wakeAcc = 0, wakeSeen = false;
+
   // ----- hens work the farmstead yard: peck, wander, resent nothing -----
   const HEN_YARD = { x: 126, z: 186 };
   const hens = (() => {
@@ -5856,6 +5918,81 @@
           }
         }
       }
+      // ----- gulls circle the light; the hedgehog works the dusk; the night ford glows -----
+      {
+        const gullDay = lastDayLight > 0.2;
+        const gBase = terrainHeight(GULLS.x, GULLS.z);
+        for (const gl of gullList) {
+          gl.g.visible = gullDay;
+          if (!gullDay) continue;
+          gl.a += dt * 0.22;
+          const gx = GULLS.x + Math.cos(gl.a) * gl.r;
+          const gz = GULLS.z + Math.sin(gl.a) * gl.r;
+          gl.g.position.set(gx, gBase + 22 + Math.sin(gl.a * 2 + gl.ph) * 1.6, gz);
+          gl.g.rotation.y = Math.atan2(-Math.cos(gl.a), -Math.sin(gl.a));
+          gl.g.rotation.z = 0.35;
+          gl.glideT -= dt;
+          if (gl.glideT <= 0) { gl.glide = gl.glide > 0 ? 0 : 1; gl.glideT = gl.glide ? 3 : 7 + Math.random() * 7; }
+          const flap = gl.glide ? 0 : Math.sin(performance.now() * 0.008 + gl.ph) * 0.35;
+          gl.wl.rotation.x = Math.PI / 2 - 0.1 + flap;
+          gl.wr.rotation.x = Math.PI / 2 + 0.1 - flap;
+          if (!gullSeen && Math.hypot(gx - rider.pos.x, gz - rider.pos.z) < 25) {
+            gullSeen = true;
+            unlockAch('cliffcircles');
+            showToast('Gulls draw slow circles over the light — the cliff’s cartographers.', 4800, true);
+          }
+        }
+        const dusk = season === 'autumn' && dn.duskFactor > 0.25 && lastDayLight > 0.12;
+        hedgehog.g.visible = dusk;
+        if (dusk) {
+          const dR = Math.hypot(rider.pos.x - hedgehog.g.position.x, rider.pos.z - hedgehog.g.position.z);
+          if (hedgehog.state === 'forage') {
+            hedgehog.t -= dt;
+            if (hedgehog.t <= 0) { hedgehog.t = 2 + Math.random() * 3; hedgehog.heading += (Math.random() - 0.5) * 2.4; }
+            hedgehog.g.position.x += Math.sin(hedgehog.heading) * 0.2 * dt;
+            hedgehog.g.position.z += Math.cos(hedgehog.heading) * 0.2 * dt;
+            hedgehog.g.position.y = terrainHeight(hedgehog.g.position.x, hedgehog.g.position.z);
+            hedgehog.g.rotation.y = hedgehog.heading;
+            hedgehog.g.scale.set(1, 1, 1);
+            hedgehog.face.visible = true;
+            hedgehog.nose.visible = true;
+            if (dR < 5) { hedgehog.state = 'curled'; hedgehog.t = 3 + Math.random() * 3; }
+          } else {
+            hedgehog.curl = Math.min(1, hedgehog.curl + dt * 2);
+            hedgehog.g.scale.set(1 + hedgehog.curl * 0.15, 1 - hedgehog.curl * 0.35, 1 + hedgehog.curl * 0.15);
+            hedgehog.face.visible = hedgehog.curl < 0.5;
+            hedgehog.nose.visible = hedgehog.curl < 0.5;
+            hedgehog.t -= dt;
+            if (hedgehog.t <= 0 || dR > 8) {
+              hedgehog.state = 'forage';
+              hedgehog.curl = 0;
+              if (!hhSeen) {
+                hhSeen = true;
+                unlockAch('hedgehogdusk');
+                showToast('A hedgehog in the dusk — it curls, considers you, and uncurls to its business.', 4800, true);
+              }
+            }
+          }
+        }
+        const inFord = active().pos.y < WORLD.WATER_LEVEL + 0.5 &&
+          Math.abs(active().pos.x - riverCenterX(active().pos.z)) < 12;
+        if (dn.nightFactor > 0.5 && inFord && Math.abs(active().speed) > 1.5) {
+          wakeAcc += dt * Math.min(10, Math.abs(active().speed)) * 0.9;
+          while (wakeAcc >= 1) {
+            wakeAcc -= 1;
+            const p = active().pos;
+            particles.emit(
+              p.x + (Math.random() - 0.5) * 1.6, p.y + 0.1, p.z + (Math.random() - 0.5) * 1.6,
+              (Math.random() - 0.5) * 0.6, 0.5 + Math.random() * 0.5, (Math.random() - 0.5) * 0.6,
+              new THREE.Color(0x7ff0d8), 0.4, 2.6);
+          }
+          if (!wakeSeen) {
+            wakeSeen = true;
+            unlockAch('riverremembers');
+            showToast('The night ford keeps a teal wake behind you — the river, lit from under.', 4800, true);
+          }
+        }
+      }
       // ----- migration: a V of geese crosses once per season, at first or last light -----
       {
         const migr = (season === 'spring' || season === 'autumn') && !migActive && !migDone[season] &&
@@ -6715,7 +6852,7 @@
     buried: () => (buried ? buried.def.id : null),
     dig: () => { digT = 2.4; return true; },
     stone: () => (skipStone ? skipStone.skips : -1),
-    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), squir: () => squirrels.map(s => ({ p: s.state, v: s.g.visible })), snails: () => snails.map(s => (s.alive ? 1 : 0)), vane: () => ({ y: Math.round(vane.head.rotation.y * 100) / 100 }), swans: () => swanList.map(s => [Math.round(s.g.position.x), Math.round(s.g.position.z), +s.dip.toFixed(2)]), pecker: () => ({ b: +pecker.burst.toFixed(2), v: pecker.g.visible }), kestrel: () => ({ s: kestrel.state, v: kestrel.g.visible, y: +kestrel.g.position.y.toFixed(1) }), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), squir: () => squirrels.map(s => ({ p: s.state, v: s.g.visible })), snails: () => snails.map(s => (s.alive ? 1 : 0)), vane: () => ({ y: Math.round(vane.head.rotation.y * 100) / 100 }), swans: () => swanList.map(s => [Math.round(s.g.position.x), Math.round(s.g.position.z), +s.dip.toFixed(2)]), pecker: () => ({ b: +pecker.burst.toFixed(2), v: pecker.g.visible }), kestrel: () => ({ s: kestrel.state, v: kestrel.g.visible, y: +kestrel.g.position.y.toFixed(1) }), gulls: () => gullList.filter(g => g.g.visible).length, hedgehog: () => ({ v: hedgehog.g.visible, s: hedgehog.state, c: +hedgehog.curl.toFixed(2) }), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();
