@@ -337,7 +337,8 @@ const ACHIEVEMENTS = [
   { id: 'shower', name: 'The Passing Shower', desc: 'Ride through a lone rain cloud crossing the fair-weather valley — ninety seconds of rain, then blue sky again.' },
   { id: 'aurorawater', name: 'The River Keeps the Sky', desc: 'Ride the river at night while the aurora is out and watch the water carry the green.' },
   { id: 'showerbow', name: 'A Bow in the Shower', desc: 'Watch a rainbow rise inside a passing shower while the sun is still standing — sun rain, sky bending.' },
-  { id: 'mammatus', name: "The Storm's Underbelly", desc: 'Ride while pouches hang beneath the storm cloud base on the west, sagging slow as honey in the wave.' }
+  { id: 'mammatus', name: "The Storm's Underbelly", desc: 'Ride while pouches hang beneath the storm cloud base on the west, sagging slow as honey in the wave.' },
+  { id: 'greenflash', name: 'The Green Flash', desc: 'Stay with the horizon as the sun leaves — for one second an emerald point hangs where the light bent.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

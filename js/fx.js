@@ -187,6 +187,7 @@ class DayNight {
     this.hemi = hemi;
     this.fog = fog;
     this.time = 0.32;               // 0..1, 0=midnight, 0.25=sunrise, 0.5=noon, 0.75=sunset
+    this.sunY = 0;                  // sun elevation, refreshed each update
     this.speed = 1 / 480;           // full day in 8 minutes
     this.auto = true;
 
@@ -456,6 +457,7 @@ class DayNight {
     const sunAngle = (t - 0.25) * Math.PI * 2;      // -PI/2 at midnight-ish
     const sunY = Math.sin(sunAngle);
     const sunX = Math.cos(sunAngle);
+    this.sunY = sunY;                               // read by the green flash and probes
 
     this.sun.position.set(sunX * 400, Math.max(-50, sunY * 380), 120);
     const dayLight = Math.max(0, Math.min(1, sunY * 2.2));
@@ -4131,6 +4133,104 @@ class MoonHalo {
     this.mat.opacity = this.op * shimmer;
     const s = 1 + 0.02 * Math.sin(t * 0.5);
     this.group.scale.set(s, s, 1);
+  }
+}
+
+// ---------- GreenFlash: the emerald point the horizon keeps after sunset ----------
+// The real thing lasts one to two seconds: as the sun's disc slips behind the
+// horizon the atmosphere has already bent the green out of the beam, and for a
+// moment that last green image hangs just above where the sun stood. This arms
+// on the downward zero-crossing of the sun (setting only — a rising sun gets no
+// flash), runs a sharp rise / hold / fall envelope, and stands a point of light
+// at the sun's azimuth, a degree above the horizon, facing the camera.
+class GreenFlash {
+  constructor(scene) {
+    this.op = 0;
+    this.timer = -1;
+    this.prevSunY = null;
+    // one plane, elliptical gradient: white-hot core over an emerald smear,
+    // the vertical stretch the atmosphere gives the last point of light
+    const cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 128;
+    const cx = cv.getContext('2d');
+    cx.translate(32, 64);
+    cx.scale(1, 2.1);
+    const g = cx.createRadialGradient(0, 0, 1, 0, 0, 30);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)');
+    g.addColorStop(0.25, 'rgba(150,255,205,0.75)');
+    g.addColorStop(0.6, 'rgba(60,230,150,0.28)');
+    g.addColorStop(1, 'rgba(40,200,130,0)');
+    cx.fillStyle = g;
+    cx.beginPath();
+    cx.arc(0, 0, 30, 0, Math.PI * 2);
+    cx.fill();
+    const tex = new THREE.CanvasTexture(cv);
+    this.mat = new THREE.MeshBasicMaterial({
+      map: tex, transparent: true, opacity: 0, depthWrite: false,
+      blending: THREE.AdditiveBlending, fog: false
+    });
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(20, 40), this.mat);
+    this.mesh.name = 'greenflash';
+    this.mesh.visible = false;
+    this.mesh.renderOrder = 6;
+    scene.add(this.mesh);
+    this._dir = new THREE.Vector3();
+  }
+
+  // probes and the stargaze wheel both move the sun by hand; this lets a
+  // screenshot stand the flash without waiting for a real crossing
+  force() { if (this.timer < 0) this.timer = 0; }
+
+  update(dt, ok, dayNight, camPos) {
+    const sunY = dayNight.sunY;
+    // arm once per day: the sun leaving the sky, not arriving
+    if (this.prevSunY !== null && this.prevSunY > 0 && sunY <= 0 && this.timer < 0) {
+      this.timer = 0;
+    }
+    this.prevSunY = sunY;
+
+    let env = 0;
+    if (this.timer >= 0) {
+      this.timer += dt;
+      env = this.timer < 0.35 ? this.timer / 0.35
+        : this.timer < 1.7 ? 1
+        : Math.max(0, 1 - (this.timer - 1.7) / 1.0);
+      if (this.timer > 2.7) this.timer = -1;
+    }
+    // the flash is a horizon event: with the sun well up or well down there
+    // is nothing to bend, so the point never shows (this also makes force()
+    // probe-safe at any time of day)
+    const target = (ok && sunY > -0.06 && sunY < 0.035) ? env : 0;
+    this.op += (target - this.op) * Math.min(1, dt * 8);
+    this.mesh.visible = this.op > 0.02;
+    if (!this.mesh.visible) { this.mat.opacity = 0; return; }
+
+    // stand at the sun's azimuth, 850 m out — but above the local skyline, not
+    // at a fixed eye height: in a valley a fixed lift buries the point inside
+    // the hill it should be hovering over. March the terrain outward, take the
+    // steepest sightline, and sit the point just over it (capped: in a deep
+    // hollow the sunset really is hidden, and the flash should stay hidden).
+    this._dir.set(dayNight.sun.position.x, 0, dayNight.sun.position.z);
+    if (this._dir.lengthSq() < 1e-6) this._dir.set(0, 0, 1);
+    this._dir.normalize();
+    // dense march: a 150 m step missed ridge crests between samples and the
+    // point landed inside fogged slopes (which read as sky but write depth)
+    let maxAng = 0;
+    for (let d = 50; d <= 850; d += 50) {
+      const ang = (terrainHeight(camPos.x + this._dir.x * d, camPos.z + this._dir.z * d) - camPos.y) / d;
+      if (ang > maxAng) maxAng = ang;
+    }
+    // the base lift clears the treeline and the rider's own silhouette (a
+    // 14 m lift is under a degree and hides behind mid-distance cones); the
+    // march adds the valley rim; the cap keeps a deep hollow honest — there
+    // the sunset really is behind the hill and the flash stays hidden
+    const lift = Math.min(140, Math.max(90, maxAng * 850 + 45));
+    this.mesh.position.set(camPos.x + this._dir.x * 850, camPos.y + lift, camPos.z + this._dir.z * 850);
+    this.mesh.lookAt(camPos);
+    // the flash breathes barely at all — a held point, not a flicker
+    const s = 1 + 0.03 * Math.sin(performance.now() * 0.001 * 11);
+    this.mesh.scale.set(s, s, 1);
+    this.mat.opacity = this.op * 0.9;
   }
 }
 

@@ -2567,6 +2567,11 @@
   // moon halo: a silver corona-scale ring around a full moon in clear air
   const moonRing = new MoonHalo(scene);
   let mhSeen = false;
+  // green flash: the emerald point the horizon keeps after the sun leaves
+  const greenFlash = new GreenFlash(scene);
+  let gfSeen = false;
+  let gfRayTick = 0;
+  let gfToastPending = false;
   // shower cell: a lone rain cloud crossing the fair-weather valley
   const showerCell = new ShowerCell(scene);
   let shSeen = false;
@@ -7481,6 +7486,44 @@
       unlockAch('moonhalo');
       showToast('A thin silver ring settles around the moon — the cold air drawing a hoop of bent light.', 5600, true);
     }
+    greenFlash.update(dt, weather.type === 'none' && fogbank.phase === 0, dayNight, camera.position);
+    if (!gfSeen && greenFlash.op > 0.45) {
+      // witness means facing the horizon the sun left — a 30-degree cone on
+      // its azimuth — and the point actually in view: from a village street
+      // the flash really can sit behind a roof, and a toast claiming the
+      // sight would be a lie. One raycast every few frames while it lasts.
+      const _f = new THREE.Vector3();
+      camera.getWorldDirection(_f);
+      const _s = new THREE.Vector3(dayNight.sun.position.x, 0, dayNight.sun.position.z).normalize();
+      if (_f.dot(_s) > 0.86 && (gfRayTick = (gfRayTick + 1) % 6) === 0) {
+        // setFromCamera, not set(): sprite raycasts read raycaster.camera
+        const _ndc = greenFlash.mesh.position.clone().project(camera);
+        if (Math.abs(_ndc.x) < 1 && Math.abs(_ndc.y) < 1 && _ndc.z < 1) {
+          const _rc = new THREE.Raycaster();
+          _rc.setFromCamera(new THREE.Vector2(_ndc.x, _ndc.y), camera);
+          const _dist = camera.position.distanceTo(greenFlash.mesh.position);
+          // hidden pools and parked meshes must not count as occluders — the
+          // raycaster walks straight through anything invisible
+          const _blocked = _rc.intersectObject(scene, true).some(h => {
+            if (h.object === greenFlash.mesh) return false;
+            for (let o = h.object; o; o = o.parent) if (!o.visible) return false;
+            const m = h.object.material;
+            if (m && m.opacity !== undefined && m.opacity < 0.5) return false;   // glows and mist do not hide a star
+            return h.distance < _dist - 5;
+          });
+          if (!_blocked) {
+            gfSeen = true;
+            unlockAch('greenflash');
+            gfToastPending = true;   // announced after the flash, so the toast never covers the moment
+          }
+        }
+      }
+    }
+    if (gfToastPending && greenFlash.timer < 0) {
+      gfToastPending = false;
+      showToast('One green point where the sun stood a moment after leaving — the sky kept the last of the light.', 5600, true);
+    }
+    if (greenFlash.timer < 0) gfSeen = false;   // one flash per sunset; reset for the next
     showerCell.update(dt, weather.type === 'none' && fogbank.phase === 0 && season !== 'winter', active().pos, camera.position);
     if (!shSeen && showerCell.active && showerCell.op > 0.25 && showerCell.dist < 55) {
       shSeen = true;
@@ -7817,7 +7860,7 @@
   });
 
   // debug hook (used by automated tests; harmless in play)
-  window.__game = { rider, npcs, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), mw: () => ({ op: +dayNight.mwMat.opacity.toFixed(3), vis: dayNight.milkyWay.visible }), lynx: () => lynxes.list.map(b => b.state + '@' + Math.round(b.g.position.x) + ',' + Math.round(b.g.position.z)), storks: () => ({ flying: storks.flying ? +storks.flying.p.toFixed(2) : null, chicks: storks.chicks[0].g.visible, adults: storks.adults.map(a => a.state) }), bison: () => bisonHerd.list.map(b => b.state), sunflowers: () => ({ n: sunflowers.n, vis: sunflowers.stems.visible, droop: sunflowers.droop, az: +sunflowers.sunAz.toFixed(2) }), devil: () => ({ s: devil.state, x: Math.round(devil.x), z: Math.round(devil.z), op: +devil.mat.opacity.toFixed(2) }), forceDevil: () => { devil.wait = 0.01; }, hotspring: () => ({ x: hotspring.x, z: hotspring.z }), shelf: () => ({ op: +shelf.op.toFixed(2), band2: +shelf.op2.toFixed(2) }), virga: () => +virga.op.toFixed(2), diamond: () => +diamond.op.toFixed(2), sunpillar: () => +sunpillar.op.toFixed(2), moonhalo: () => +moonRing.op.toFixed(2), shower: () => ({ op: +showerCell.op.toFixed(2), d: Math.round(showerCell.dist), x: Math.round(showerCell.x), z: Math.round(showerCell.z) }),
+  window.__game = { rider, npcs, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), mw: () => ({ op: +dayNight.mwMat.opacity.toFixed(3), vis: dayNight.milkyWay.visible }), lynx: () => lynxes.list.map(b => b.state + '@' + Math.round(b.g.position.x) + ',' + Math.round(b.g.position.z)), storks: () => ({ flying: storks.flying ? +storks.flying.p.toFixed(2) : null, chicks: storks.chicks[0].g.visible, adults: storks.adults.map(a => a.state) }), bison: () => bisonHerd.list.map(b => b.state), sunflowers: () => ({ n: sunflowers.n, vis: sunflowers.stems.visible, droop: sunflowers.droop, az: +sunflowers.sunAz.toFixed(2) }), devil: () => ({ s: devil.state, x: Math.round(devil.x), z: Math.round(devil.z), op: +devil.mat.opacity.toFixed(2) }), forceDevil: () => { devil.wait = 0.01; }, hotspring: () => ({ x: hotspring.x, z: hotspring.z }), shelf: () => ({ op: +shelf.op.toFixed(2), band2: +shelf.op2.toFixed(2) }), virga: () => +virga.op.toFixed(2), diamond: () => +diamond.op.toFixed(2), sunpillar: () => +sunpillar.op.toFixed(2), greenflash: () => ({ op: +greenFlash.op.toFixed(2), t: +greenFlash.timer.toFixed(2) }), forceFlash: () => greenFlash.force(), moonhalo: () => +moonRing.op.toFixed(2), shower: () => ({ op: +showerCell.op.toFixed(2), d: Math.round(showerCell.dist), x: Math.round(showerCell.x), z: Math.round(showerCell.z) }),
 quality: () => renderer.getPixelRatio(), dropQuality: () => { dropQuality(); }, puddle: () => +puddles.wet.toFixed(2),
 aurorawater: () => +auroraWater.op.toFixed(2), forceShower: () => { showerCell.force(active().pos); }, mammatus: () => +mammatus.op.toFixed(2), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, fogbank: () => ({ phase: fogbank.phase, mix: +fogbank.mix.toFixed(2), wait: Math.round(fogbank.wait) }), forceFog: () => { fogbank.wait = 0.01; }, cairns: () => cairns.map(c => c.count), ducks: () => ducks.members.map(m => m.g.visible ? [Math.round(m.g.position.x), Math.round(m.g.position.z), +m.g.position.y.toFixed(2)] : null), best: () => [...bestSeen], flags: () => flags.met, breath: () => breath.live, frost: () => +frostSparkle.win.toFixed(2), beaver: () => ({ state: beaver.state, met: beaver.met, x: +beaver.group.position.x.toFixed(1), z: +beaver.group.position.z.toFixed(1) }), doubleBow: () => { rainbow.appear(); rainbow.double = true; rainbow.doubleFlag = true; return true; }, skipBest: () => bestSkip, stoneInFlight: () => !!skipStone, storyDbg: () => ({ marker: [Math.round(marker.x), Math.round(marker.z)], collects: collectibles.length, taken: state.collected, spots: collectibles.filter(c => !c.taken).map(c => [Math.round(c.mesh.position.x), Math.round(c.mesh.position.z)]), chapter: state.chapter, phase: state.phase }), sgDbg: () => ({ sgSpin: +sgSpin.toFixed(3), rate: +dayNight.spinRate.toFixed(3), sgRotY: +sgGroup.rotation.y.toFixed(2), domeY: +dayNight.starDome.rotation.y.toFixed(2) }), lighthouse: () => ({ x: lighthouse.x, z: lighthouse.z, lit: state.beaconLit, beam: lighthouse.beam.visible }),
     forceMoonbow: () => { rainbow.appearMoon(); return true; },
