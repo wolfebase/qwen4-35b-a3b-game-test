@@ -120,6 +120,14 @@
   /* labelled buttons: dingbats (♞ ❖ ▦) render as solid blobs on some phone
      fonts, so the pose/filter/thirds buttons carry words instead */
   #photo-touch .tbtn.lbl { font-size: 10px; line-height: 62px; letter-spacing: 1px; }
+  /* while the map is open the thumb layer sat on the map face and its buttons
+     fired hidden actions underneath; only the map's own close key stays up */
+  body.map-open #touch .tbtn { display: none; }
+  body.map-open #touch #t-map { display: block; }
+  /* touch hint parks under the steer row instead of running through it: the
+     cluster is bottom-anchored, so a 9px block at bottom:6px clears it on any
+     phone height while staying clear of the horse-name box on the right */
+  body.touch #controls-hint { bottom: 6px; left: 6px; font-size: 9px; max-width: 72vw; line-height: 1.35; }
   #pt-shoot { left: 50%; margin-left: -38px; bottom: 4vh; width: 76px; height: 76px; line-height: 74px; font-size: 26px; opacity: 0.92; border-width: 2px; }
   #pt-pose { right: 5vw; bottom: 16vh; }
   #pt-filter { right: 5vw; bottom: 30vh; }

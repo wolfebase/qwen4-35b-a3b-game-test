@@ -1295,10 +1295,10 @@
 
   function toggleWorldMap() {
     const el = document.getElementById('worldmap');
-    if (el.classList.contains('hidden')) { el.classList.remove('hidden'); drawWorldMap(); }
-    else el.classList.add('hidden');
+    if (el.classList.contains('hidden')) { el.classList.remove('hidden'); drawWorldMap(); document.body.classList.add('map-open'); }
+    else { el.classList.add('hidden'); document.body.classList.remove('map-open'); }
   }
-  function closeWorldMap() { document.getElementById('worldmap').classList.add('hidden'); }
+  function closeWorldMap() { document.getElementById('worldmap').classList.add('hidden'); document.body.classList.remove('map-open'); }
 
   // press-and-hold (450 ms, little movement) drops or takes back a pin; the
   // suppress flag keeps the click that follows from also fast-travelling
@@ -3810,7 +3810,7 @@
     objText.textContent = t; objSub.textContent = s;
     $('objective').classList.toggle('hidden', !t && !s);
   }
-  const promptEl = $('prompt'), toastEl = $('toast');
+  const promptEl = $('prompt'), toastEl = $('toast'), objEl = $('objective');
 
   let toastTimer = null;
   // story moments (priority) hold the toast line; ambient lines yield to them
@@ -5301,7 +5301,10 @@
   function anyPanelOpen() {
     return !document.getElementById('photo-gallery').classList.contains('hidden')
       || !document.getElementById('worldmap').classList.contains('hidden')
-      || !settingsEl.classList.contains('hidden');
+      || !settingsEl.classList.contains('hidden')
+      || !document.getElementById('journal').classList.contains('hidden')
+      || !document.getElementById('stats-panel').classList.contains('hidden')
+      || stargaze;
   }
   function updateInteraction() {
     state.interactTarget = null;
@@ -5501,6 +5504,9 @@
     }
 
     state.interactTarget = best;
+    // the objective banner fought the map's title and stargaze's constellation
+    // labels for the top of the screen; one gate keeps both quiet under a panel
+    objEl.style.display = anyPanelOpen() ? 'none' : '';
     if (fish.active || anyPanelOpen()) {
       promptEl.classList.add('hidden');
     } else if (best && dialogueEl.classList.contains('hidden')) {
