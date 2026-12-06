@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (map-pins pass: leave yourself marks on the valley)
+
+**Added:** map pins. Press-and-hold the world map 450 ms (under 8 px of movement) and a pin drops — a white dot in an amber ring — at that world spot; hold an existing pin (within 8 m) to take it back; eight per saddlebag. Pins persist in `longRideHome.pins` and draw on both the 640 px valley map and the minimap's corner disc, so a mark dropped at dusk is still there in the morning. A suppress flag keeps the click that follows a hold from also firing the existing fast-travel, and `touch-action: none` plus a contextmenu guard stop the hold from turning into scroll/select on phones. The map's hint line now states the gesture. Hooks `pins()` / `pinAt(x,z)`.
+
+**Why pins and not another creature or phenomenon:** the inventory grep has come back saturated several ticks running — starling murmuration, wisps, fireflies, frog chorus, and even the moonbow (`rainbow.appearMoon()` already existed when I went to build one). What the valley lacked was a way to *remember*: 182 achievements and dozens of one-time phenomena, and no way to mark "go back here". Pins are the QoL layer an exploring game like this was missing.
+
+**Verification:** `node --check` clean; probe with real pointer input: hold drops a pin at world (0,0) without fast-travelling the rider, a second hold removes it, `pinAt(120,180)` survives a full reload; screenshot judged by eye — the ringed pin reads distinctly against landmark and campfire dots and the hint line carries the gesture; 0 console errors.
+
 ## 2026-12-06 (mobile readability + QoL pass: the sheet that wasn't, and labels that read)
 
 **Fixed — a mobile bug that shipped two ticks ago, caught by making the probe use real taps:** the menu sheet (☰ chip, sheet, rows, backdrop) sits inside `#hud`, which is `pointer-events: none`, and that property *inherits* — the sheet's CSS never re-enabled it, so on a real phone the chip and every row were dead to fingers. The original verification passed because synthetic `dispatchEvent` calls ignore pointer-events; only real input respects it. `#menu-btn` and `#menu-sheet.open` now opt back in explicitly. Re-verified with real taps: the chip opens the sheet, a 90 px downward drag closes it without firing the row, a row tap opens the panel and closes the sheet.

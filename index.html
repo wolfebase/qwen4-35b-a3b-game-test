@@ -324,7 +324,7 @@
   #worldmap h3 { font-weight: normal; letter-spacing: 4px; color: #e8b04a; margin-bottom: 12px; text-transform: uppercase; font-size: 16px; }
   /* the map disc is drawn at a fixed 644px; on narrow windows it must scale
      down instead of hanging off both edges (clicks rescale via getBoundingClientRect) */
-  #worldmap canvas { border: 2px solid rgba(232, 176, 74, 0.5); border-radius: 6px; cursor: crosshair; max-width: 92vw; height: auto; }
+  #worldmap canvas { border: 2px solid rgba(232, 176, 74, 0.5); border-radius: 6px; cursor: crosshair; max-width: 92vw; height: auto; touch-action: none; }
   #worldmap .hint { margin-top: 10px; font-size: 13px; opacity: 0.65; color: #f0e8d8; }
 
   /* ---------- Photo gallery ---------- */
@@ -826,7 +826,7 @@
   <div class="frame">
     <h3>The Valley of Emberstead</h3>
     <canvas id="worldmap-canvas" width="640" height="640"></canvas>
-    <div class="hint">Click a discovered landmark to fast-travel · M or Esc to close</div>
+    <div class="hint">Click a discovered landmark to fast-travel · press-and-hold to drop a pin · M or Esc to close</div>
   </div>
 </div>
 
