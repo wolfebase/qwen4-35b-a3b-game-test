@@ -339,6 +339,7 @@ function buildScatter(scene) {
   // grass tufts (cheap cross-planes)
   const tuftGeo = new THREE.ConeGeometry(0.35, 1.2, 4);
   const tuftMat = new THREE.MeshLambertMaterial({ color: 0x6a9448 });
+  tuftMat.userData.baseCol = new THREE.Color(0x6a9448);   // winter straw lerp in main.js
   for (let i = 0; i < 300; i++) {
     const x = (Math.random() * 2 - 1) * (WORLD.HALF - 20);
     const z = (Math.random() * 2 - 1) * (WORLD.HALF - 20);
@@ -351,6 +352,7 @@ function buildScatter(scene) {
   }
 
   scene.add(group);
+  group.userData.tuftMat = tuftMat;
   return group;
 }
 
@@ -1888,35 +1890,6 @@ function updateGlowShrooms(shrooms, dt, nightFactor) {
     s.light.intensity = (0.25 + nightFactor * 1.1) * pulse;
     s.group.children[1].material.emissiveIntensity = 0.5 + nightFactor * 1.2 * pulse;
   }
-}
-
-// ---------- River reeds ----------
-function buildReeds(scene) {
-  const mat = new THREE.MeshLambertMaterial({ color: 0x7a8a4a, side: THREE.DoubleSide });
-  const geo = new THREE.PlaneGeometry(0.16, 1.6);
-  geo.translate(0, 0.8, 0);
-  const count = 260;
-  const inst = new THREE.InstancedMesh(geo, mat, count);
-  const dummy = new THREE.Object3D();
-  let placed = 0;
-  for (let i = 0; i < count * 4 && placed < count; i++) {
-    const z = (Math.random() - 0.5) * WORLD.SIZE * 0.9;
-    const rx = -10 + Math.sin(z * 0.01) * 30;
-    const side = Math.random() < 0.5 ? -1 : 1;
-    const x = rx + side * (16 + Math.random() * 8);
-    const y = terrainHeight(x, z);
-    if (y < WORLD.WATER_LEVEL - 1 || y > WORLD.WATER_LEVEL + 3) continue;  // only at the water's edge
-    dummy.position.set(x, y, z);
-    dummy.rotation.y = Math.random() * Math.PI;
-    dummy.scale.setScalar(0.7 + Math.random() * 0.8);
-    dummy.updateMatrix();
-    inst.setMatrixAt(placed, dummy.matrix);
-    placed++;
-  }
-  inst.count = placed;
-  inst.instanceMatrix.needsUpdate = true;
-  scene.add(inst);
-  return inst;
 }
 
 // ---------- Windmill on the hill east of the village ----------

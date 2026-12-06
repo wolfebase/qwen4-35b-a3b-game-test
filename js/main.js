@@ -60,7 +60,8 @@
       pair[1].userData.struck = true;
     }
   }
-  buildScatter(scene);
+  const scatterG = buildScatter(scene);
+  const tuftMat = scatterG.userData.tuftMat;
   const village = buildVillage(scene);
   const washline = new WashLine(scene, 28, 300);
   const cabin = buildCabin(scene);
@@ -68,6 +69,7 @@
   // roofs take the snow with the terrain: remember each material's clear-weather colour
   const snowRoofMats = SNOW_ROOF_MATS.map(m => { m.userData.baseCol = m.color.clone(); return m; });
   const SNOW_WHITE = new THREE.Color(0xf2f6fa);
+  const C_TUFT_WINTER = new THREE.Color(0xa99878);   // dead-grass straw: tufts read winter, not green, under snow
   const lighthouse = buildLighthouse(scene);
   const marker = buildMarker(scene);
   const clouds = buildClouds(scene);
@@ -281,7 +283,6 @@
   const jumpLogs = buildJumpLogs(scene);
   const villageGate = buildVillageGate(scene);
   const glowShrooms = buildGlowShrooms(scene, 16);
-  buildReeds(scene);
   const bellTower = buildBellTower(scene);
   const roadLanterns = buildRoadLanterns(scene);
   const signpost = buildSignpost(scene);
@@ -8939,6 +8940,7 @@
       updateTerrainSnow(terrainMesh, snowMix);
       for (const m of snowRoofMats) m.color.copy(m.userData.baseCol).lerp(SNOW_WHITE, snowMix * 0.85);
       reeds.setFrost(snowMix);
+      tuftMat.color.copy(tuftMat.userData.baseCol).lerp(C_TUFT_WINTER, snowMix * 0.85);
     }
     const snowTarget = Math.max(weather.type === 'snow' ? weather.intensity * 0.95 : 0, seasonSnowMix * 0.75);
     snowMat.opacity += (snowTarget - snowMat.opacity) * Math.min(1, dt * 0.6);

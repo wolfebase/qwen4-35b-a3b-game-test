@@ -3,6 +3,14 @@
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
 
+## 2026-12-06 (batch: the valley drops a duplicate; the grass turns to straw)
+
+**Removed — a second set of reeds nobody was tinting.** The winter screenshot showed saturated green spikes standing in full snow at the water's edge. Inventory found two reed systems: `RiverReeds` (fx.js — 550 swaying blades on the true waterline, per-instance frost, cattail heads) and a leftover static `buildReeds` (world.js — 260 olive planes parked 16–24 m off the channel, no sway, no frost, no heads, return value discarded). The green-under-snow was the duplicate, and it also drew a second, worse reed band beside the better one. The call and the function are gone; the swaying frosted band is the only reeds now.
+
+**Fixed — grass tufts were green all year.** The 300 scatter tufts share one material nothing ever tinted, so they stood green cones through full snow cover (the "colourful cones under snow" from the coat-dust screenshot: meadow flowers were never the culprit — they hide in winter correctly; the tufts were the gap). The tuft material now rides the existing snowMix block — the same one that whitens the terrain, the roofs and frosts the reeds — green → dead-grass straw at `snowMix * 0.85`, base colour kept in `userData` exactly like the roof mats. Exposed through `scatterG.userData.tuftMat` at the build call.
+
+**Note, recorded — a system with no driver and no hook is a leftover.** The duplicate survived because nothing references it: no hook, no update call, no tint. The frost hook (`reeds.setFrost`) pointed at the fx.js class and that was the whole trace. Before winterizing a system, check whether a better one already owns the same ground — sometimes the fix is deletion. Verified: node --check clean; fresh browser (cache trap); summer bank still reeds-and-heads; 7 s into deep winter the reeds read pale, the tufts read straw, 0 console errors — and the tuft line sits two lines below `setFrost` in the same block, so the reeds frosting is the proof it ran.
+
 ## 2026-12-06 (batch: the coat takes the weather; the hawk clears the rise)
 
 **Added — snow dusts the coat.** The wet-darkening sheen on the horse already existed (rain darkens the bay, emissive gloss follows); snowfall had no answer. A `dustLevel` now builds while it snows (slow, ~16 s to full) and melts out at twice that once it stops, lerping the coat 0.35 toward winter white on top of the wet darkening — inside the existing coat-weathering block, not beside it. Verified: 20 s of snowfall puts the coat at hex 938580 against a base of 6b4226, twelve seconds after the sky clears it is mid-melt at 765849, and a full-winter screenshot shows the pale coat reading against the snow.
