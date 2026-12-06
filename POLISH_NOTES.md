@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: noctilucent — the last empty sky)
+
+**Added — noctilucent clouds (achievement 188, "The Night's Blue Hour").** The sky's inventory had exactly one hole left: ice crystals ~80 km up, lit from below by a sun the ground has already lost. `class Noctilucent` (fx.js): three wavy additive bands standing off toward the sun's azimuth, breathing slowly, gated to clear summer twilight (sunY −0.30..−0.06) and ramping over ~10 s because the phenomenon is not sudden. Achievement 188 witnesses only while a band is actually in frame (a projected-NDC check) — an achievement for something unseen is a broken promise. Hook `noctil()`.
+
+**Fixed mid-batch — the bands hid behind the rim.** The first version parked them at a fixed height; from the village hollow the depth test buried them under the peak line and the witness fired over an invisible sky. They now march the sightline out to their own distance — the trick the green flash already uses — and stand just above the local skyline, which is how an 80 km layer really clears the rim; capped, so a hollow keeps its ridge and a cliff gets its glow. Second fix from reading the clip: at 0.34 opacity the additive bands read as pale haze rather than blue — color deepened to 0x6f9dff and the target to 0.44, after which the sky clip shows ripples, not fog.
+
+**Verification:** `node --check` clean; fresh-session probe: the twilight scan lands in-window (sunY −0.064 easing to −0.167), op ramps past the witness gate with the on-screen check, sky clip judged by eye across both iterations; console at 0 errors / 1 known warning.
+
 ## 2026-12-06 (batch: crumbs for the duck line)
 
 **Added — duck feeding (achievement 187, "Bread for the Line").** The mother and her three ducklings had one behaviour: the slow looping course along the meander, ducklings riding the wake in single file. Now the rider within 9 m of the line gets an offer — "Press E to scatter crumbs for the duck family" — and for 26 s the line is suspended: the family paddles to a loose orbit around the crumbs (mother first, ducklings a step behind), heads down pecking, and when the truce ends they blend back onto the course instead of teleporting. The mother settling inside 4 m for 4 s unlocks achievement 187 with the line about the river having a keeper. It reuses the DuckFamily and the yard's grain-scatter idea, but with its own state — the hens keep their grain, the ducks keep their river.

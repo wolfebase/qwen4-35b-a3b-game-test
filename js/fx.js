@@ -4262,6 +4262,64 @@ class Hail {
   }
 }
 
+// ---------- Noctilucent: the night's blue waves above the rim ----------
+// Real noctilucent are ice crystals ~80 km up, lit from below by a sun the
+// ground has already lost — visible only in that narrow deep-twilight window
+// when the sky behind them is dark enough but the crystals still catch light.
+// Three wavy bands standing off toward the sun's azimuth, above the valley rim,
+// breathing slowly; depth-tested, so a hollow honestly hides them.
+class Noctilucent {
+  constructor(scene) {
+    this.op = 0;
+    this.bands = [];
+    this.group = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const geo = new THREE.PlaneGeometry(1100, 80, 64, 1);
+      const pos = geo.attributes.position;
+      const ph = i * 2.1;
+      for (let v = 0; v < pos.count; v++) {
+        const x = pos.getX(v);
+        pos.setY(v, pos.getY(v) + Math.sin(x * 0.008 + ph) * 22 + Math.sin(x * 0.021 + ph * 2) * 8);
+      }
+      geo.computeVertexNormals();
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x6f9dff, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+        side: THREE.DoubleSide, fog: false
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(0, 250 + i * 52, 1300);
+      this.group.add(m);
+      this.bands.push({ m, mat, ph, i });
+    }
+    scene.add(this.group);
+  }
+  update(dt, t, ok, sunY, camPos, sunAz, summer) {
+    const target = (ok && summer && sunY > -0.30 && sunY < -0.06) ? 0.44 : 0;
+    this.op += (target - this.op) * Math.min(1, dt * 0.15);
+    this.group.visible = this.op > 0.015;
+    if (!this.group.visible) { for (const b of this.bands) b.mat.opacity = 0; return; }
+    this.group.position.set(camPos.x, camPos.y, camPos.z);
+    this.group.rotation.y = sunAz;
+    // stand the bands just above the local skyline — the way an 80 km layer
+    // really clears the rim: march the sightline out to the band distance
+    // (the same trick the green flash uses), capped so a hollow keeps its
+    // ridge and a cliff gets its glow back
+    const dirX = Math.sin(sunAz), dirZ = Math.cos(sunAz);
+    let maxAng = 0;
+    for (let d = 100; d <= 1300; d += 100) {
+      const ang = (terrainHeight(camPos.x + dirX * d, camPos.z + dirZ * d) - camPos.y) / d;
+      if (ang > maxAng) maxAng = ang;
+    }
+    const baseY = Math.min(600, Math.max(120, maxAng * 1300 + 50));
+    for (const b of this.bands) {
+      b.m.position.y = baseY + b.i * 55;
+      b.mat.opacity = this.op * (0.75 + 0.25 * Math.sin(t * 0.11 + b.ph));
+      b.m.position.x = Math.sin(t * 0.03 + b.ph) * 40;
+    }
+  }
+}
+
 // ---------- GreenFlash: the emerald point the horizon keeps after sunset ----------
 // The real thing lasts one to two seconds: as the sun's disc slips behind the
 // horizon the atmosphere has already bent the green out of the beam, and for a
