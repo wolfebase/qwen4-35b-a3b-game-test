@@ -291,7 +291,8 @@ const ACHIEVEMENTS = [
   { id: 'snowballer', name: 'Snowball Season', desc: 'Scoop a snowball in winter and land it on Biscuit. He will forgive you before you can throw again.' },
   { id: 'migration', name: 'The Long Formation', desc: 'Stand still while the geese cross the valley in V — they are going somewhere better.' },
   { id: 'willowshade', name: 'Shade of the Willow', desc: 'Stand in the willow shade at golden hour — the skiff has been waiting all year.' },
-  { id: 'crosswinds', name: 'Crosswinds', desc: 'Stand beneath the patchwork balloon as it crosses the valley — someone up there is waving back.' }
+  { id: 'crosswinds', name: 'Crosswinds', desc: 'Stand beneath the patchwork balloon as it crosses the valley — someone up there is waving back.' },
+  { id: 'orchardgift', name: "The Orchard's Gift", desc: 'Shake the branches in autumn and let the apples drum down into the grass.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
