@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (winter halo pass)
+
+**Added:** the 22-degree ice-crystal halo. `class SunHalo` (fx.js): on a clear winter day with the sun up, a thin additive ring (2.5 degrees of arc at 800 m, faint reddish-white, slow shimmer) forms around the sun with two warm sun-dog glows riding on it at plus/minus 22 degrees azimuth, same altitude — the ring group rides the camera ray toward the sun so it always encircles the real sun wherever the rider looks. Fades out in summer, in rain, and after dark. Op over 0.35 unlocks achievement 159, "The Winter Halo"; new hook `__game.halo()`. Frame cost is one 72-segment ring and two sprites: nothing to worry about on weak GPUs.
+
+**Mid-batch catches:** first cut used a 12%-of-radius thick ring at full shimmer opacity — on screen it was a fat bright band, not a halo; narrowed to 5% of radius and halved the shimmer so it reads as light bending, not a pipe. Sun dogs shrunk 90 -> 70 m. Verified at 0.30 (sun ~20 degrees up, desktop 1280x800): ring, sun and both dogs in one frame with the dogs sitting on the ring exactly as physics puts them; winter ramp 0.23 -> 0.42+ within ~5 s, summer decays to 0.03 in 7 s, achievement fires; mobile 390x844 holds op 0.46 with no HUD change; console 0 errors.
+
+**Open (non-critical):** on a portrait phone the whole ring is bigger than the frame at mid-morning sun heights, so players may see only an arc or the dogs at the screen edges until the sun sits lower; that is true of the real phenomenon too (a 22-degree ring is huge), but if it ever reads as "random bright arcs", the fix is scaling the ring radius with the view frustum, not dimming it.
+
 ## 2026-12-06 (mobile sky button and virga pass)
 
 **Added:** a stargaze button for phones. `KeyK` had no touch path, so stargaze was desktop-only; new `#t-sky` (`☾`) joins the right touch column (own row at `bottom: 57vh` wide, `52vh` narrow, clear of every other button at both widths), wired `tap('t-sky', 'KeyK')` and added to the touch hint legend. The day/night guard still applies: tapping in daylight shows the "too bright" toast, tapping after dark engages stargaze (verified: `stargaze()` true, `sgPitch` 0.5, `sgMix` 0.97; 13 touch buttons, zero pairwise overlaps, none offscreen at 390x844).

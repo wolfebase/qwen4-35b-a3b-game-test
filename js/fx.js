@@ -3773,6 +3773,75 @@ class Virga {
   }
 }
 
+// ---------- SunHalo: a 22-degree ice-crystal ring with two mock suns ----------
+class SunHalo {
+  constructor(scene) {
+    this.op = 0;
+    this.group = new THREE.Group();
+    // 22 degrees of arc at 800 m of view distance
+    const R = 800 * Math.tan(THREE.MathUtils.degToRad(22));
+    this.ringMat = new THREE.MeshBasicMaterial({
+      color: 0xffe9c4, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+      side: THREE.DoubleSide, fog: false
+    });
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(R * 0.975, R * 1.025, 72), this.ringMat);
+    this.group.add(this.ring);
+    // sun dogs: warm radial glows at +-22 degrees azimuth, same altitude
+    const cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 64;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,240,210,1)');
+    g.addColorStop(0.25, 'rgba(255,214,150,0.55)');
+    g.addColorStop(1, 'rgba(255,190,120,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(cv);
+    this.dogMats = [];
+    this.dogs = [];
+    for (let i = 0; i < 2; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: tex, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      });
+      const s = new THREE.Sprite(mat);
+      s.scale.set(70, 70, 1);
+      this.group.add(s);
+      this.dogs.push(s);
+      this.dogMats.push(mat);
+    }
+    scene.add(this.group);
+    this._dir = new THREE.Vector3();
+    this._dd = new THREE.Vector3();
+  }
+  update(dt, t, season, weatherType, dayNight, camera) {
+    const on = season === 'winter' && weatherType === 'none' &&
+      dayNight.sun.position.y / (dayNight.sun.position.length() || 1) > 0.15 &&
+      dayNight.nightFactor < 0.35;
+    const target = on ? 0.5 : 0;
+    this.op += (target - this.op) * Math.min(1, dt * 0.4);
+    this.group.visible = this.op > 0.02;
+    if (!this.group.visible) { this.ringMat.opacity = 0; this.dogMats.forEach(m => { m.opacity = 0; }); return; }
+    this._dir.copy(dayNight.sun.position).normalize();
+    const D = 800;
+    this.group.position.copy(camera.position).addScaledVector(this._dir, D);
+    this.ring.lookAt(camera.position);
+    // rotate the sun direction +-22 degrees about world Y: same altitude, dogs to either side
+    for (let i = 0; i < 2; i++) {
+      const a = (i === 0 ? 1 : -1) * THREE.MathUtils.degToRad(22);
+      this._dd.set(
+        this._dir.x * Math.cos(a) + this._dir.z * Math.sin(a),
+        this._dir.y,
+        -this._dir.x * Math.sin(a) + this._dir.z * Math.cos(a)
+      ).normalize();
+      this.dogs[i].position.set((this._dd.x - this._dir.x) * D, (this._dd.y - this._dir.y) * D, (this._dd.z - this._dir.z) * D);
+      this.dogMats[i].opacity = this.op * (0.8 + 0.2 * Math.sin(t * 1.7 + i * 2.1));
+    }
+    this.ringMat.opacity = this.op * (0.45 + 0.2 * Math.sin(t * 1.3));
+  }
+}
+
 // ---------- DustDevil: a walking column of dust on high-summer afternoons ----------
 class DustDevil {
   constructor(scene, cx, cz) {
