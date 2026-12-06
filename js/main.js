@@ -3528,6 +3528,18 @@
         if (ry == null || !menuSheetEl.classList.contains('open')) return;
         if (Math.abs(e.clientY - ry) > 12) return;
         setMenuSheet(false);
+        // action rows: the wolf trio has no key on a phone, so the sheet carries
+        // them — dispatch the same keydown the keyboard path uses
+        const act = row.dataset.act;
+        if (act) {
+          if (act === 'pounce' && !wolfMode) {
+            showToast("The pounce is the wolf's move — the wolf row changes you first.", 3200);
+            return;
+          }
+          const code = act === 'wolf' ? 'KeyV' : act === 'howl' ? 'KeyH' : 'Space';
+          window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+          return;
+        }
         document.getElementById(row.dataset.for).click();
       });
     }
@@ -4244,7 +4256,7 @@
     camp.emberMat.emissive.setHex(0xff5a20);
     camp.emberMat.emissiveIntensity = 0.8;
     audio.chime();
-    showToast("The Wanderer's Camp — a waystation with a fire that never quite dies. (E — rest · F — fast travel)", 6000);
+    showToast("The Wanderer's Camp — a waystation with a fire that never quite dies. " + (isTouch ? '(tap E — rest)' : '(E — rest · F — fast travel)'), 6000);
     unlockAch('wayside');
   }
 
@@ -5480,7 +5492,17 @@
         best.kind === 'cairn' ? (cairns[best.idx].count >= 3 ? 'The cairn stands — three stones for the road.' : 'Press E to set a stone on the cairn') :
         'Press E to pay respects';
       // phones have no keyboard — the act button is labelled E, so say tap
-      if (document.body.classList.contains('touch')) promptEl.textContent = promptEl.textContent.replace('Press E', 'Tap E');
+      if (document.body.classList.contains('touch')) {
+        // "Press E" -> "Tap E" (the on-screen button is labeled E), and the
+        // secondary-key clauses: X has a touch button, Z/F/Q do not — their
+        // clauses die on touch until a touch route exists (POLISH_NOTES open)
+        let pt = promptEl.textContent.replace('Press E', 'Tap E');
+        // drop clauses naming keys a phone does not have, separator included:
+        // split on the separator so a dropped clause never eats the next one's
+        pt = pt.split(' · ').filter(seg => !/^[FZQ] — /.test(seg)).join(' · ');
+        pt = pt.replace(/ · X — /g, ' · tap X — ');
+        promptEl.textContent = pt;
+      }
     } else {
       promptEl.classList.add('hidden');
     }
@@ -5599,7 +5621,7 @@
       // first time: the grey wolf at the village gate decides to follow you
       wolfTamed = true;
       try { localStorage.setItem('longRideHome.wolf', '1'); } catch (e) {}
-      showToast('A great grey wolf steps out of the pines and shakes itself off. It is yours now. (V — become the wolf · H — howl)', 7000);
+      showToast('A great grey wolf steps out of the pines and shakes itself off. It is yours now. ' + (isTouch ? '(the menu sheet carries the wolf — become it, howl, pounce)' : '(V — become the wolf · H — howl)'), 7000);
       audio.howl();
       wolfCtl.howlT = 2.2;
       return;
@@ -5612,7 +5634,7 @@
       wolfCtl.speed = rider.speed;
       horse.group.visible = false;
       wolf.group.visible = true;
-      showToast('You are the wolf. (SPACE — pounce · H — howl · V — back to Bramble)', 4000);
+      showToast('You are the wolf. ' + (isTouch ? '(menu — pounce · howl · back to Bramble)' : '(SPACE — pounce · H — howl · V — back to Bramble)'), 4000);
       unlockAch('wolfbrother');
     } else {
       rider.pos.copy(wolfCtl.pos);

@@ -93,6 +93,10 @@
     border-top: 1px solid rgba(232, 176, 74, 0.4);
     border-radius: 14px 14px 0 0;
     padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+    /* the wolf rows made eight: on a landscape phone the sheet would run off
+       the top of the screen — cap it and let it scroll */
+    max-height: calc(100vh - 56px);
+    overflow-y: auto;
   }
   #menu-sheet .row {
     display: flex; align-items: center; gap: 12px; width: 100%;
@@ -685,6 +689,9 @@
       <button class="row" data-for="journal-btn"><span class="ic">📖</span>Journal<span class="sub">lore &amp; discoveries</span></button>
       <button class="row" data-for="ach-btn"><span class="ic">🏆</span>Achievements<span class="sub" id="ms-ach"></span></button>
       <button class="row" data-for="stats-btn"><span class="ic">🐎</span>The Ride<span class="sub">stats &amp; milestones</span></button>
+      <button class="row" data-act="wolf"><span class="ic">🐺</span>The wolf<span class="sub">become it — ride as the wolf</span></button>
+      <button class="row" data-act="howl"><span class="ic">🌙</span>Howl<span class="sub">a sound the valley answers</span></button>
+      <button class="row" data-act="pounce"><span class="ic">🐾</span>Pounce<span class="sub">the wolf's leap</span></button>
     </div>
   </div>
   <div id="photo-grid" class="hidden"></div>
@@ -888,6 +895,7 @@
   <div class="keys touch-keys">
     Tap the on-screen buttons — ◀ ▶ steer · ▲ ride · ✦ gallop · ▼ slow<br>
     E — talk &amp; interact · ☾ — stargaze · P — photo · M — map · Y — gallery<br>
+    The menu sheet carries the wolf — become it, howl, pounce<br>
     The menu sheet swipes away downward · drag the scene to look around
   </div>
 </div>

@@ -2,6 +2,20 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: the wolf rides in the menu sheet)
+
+**Fixed — the logged mobile prompt gap, and the dead keys behind it.** The open item said prompts still said "Press E" on phones; the main chain in fact already swapped to "Tap E" (the on-screen `#t-act` button is labeled E). What was actually broken underneath: prompts and toasts *teaching keys a phone does not have*. The camp prompt named F (fast travel) and Q (cook a fish), the spring prompt named Z, the dog prompt named X, and the wolf toasts named V, H and SPACE — of those, only X has a touch button (`#t-throw`). A phone player reading them was being told to press keys that do not exist.
+
+**Added — the menu sheet carries the wolf.** Three action rows under The Ride: 🐺 The wolf, 🌙 Howl, 🐾 Pounce. They dispatch the same keydowns the keyboard path uses (`KeyV`, `KeyH`, `Space`), so taming, becoming, howling and pouncing all work with thumbs; the pounce row guards with a toast ("the pounce is the wolf's move — the wolf row changes you first") when you are not the wolf. Rows act through the sheet's existing pointerup-with-movement-guard, so a swipe that starts on a row never fires it. The wolf was previously *unreachable* on touch: first V tames, second V becomes — both now one tap each.
+
+**Fixed — touch wording post-processor.** On touch the prompt string now: swaps "Press E" → "Tap E"; drops `· F — …`, `· Z — …`, `· Q — …` clauses (split on the separator and filter, so a dropped clause never eats the next one's — the first regex attempt `[^·]*` ate the following separator's leading space and glued "· Q —" to the previous clause; unit-tested both forms against five real prompt strings); rewords `· X — …` to `· tap X — …` since X has a button. The three key-naming toasts (wanderer's camp, wolf discovery, wolf form) got touch variants naming the sheet instead. The touch legend gained a line: the menu sheet carries the wolf.
+
+**Fixed — the sheet would have run off a landscape phone.** Seven 56 px rows are ~454 px; `.rows` had no height cap, so on an 844x390 landscape phone the top rows would sit above the screen. Capped at `calc(100vh - 56px)` with `overflow-y: auto` — measured 390x844: all seven rows visible; 844x390: scrollHeight 454 in a 333 px box, top at 56 px, scrollable.
+
+**Still open (honest):** touch routes for fast travel (F) and stone-skip (Z) and cooking (Q) do not exist yet — fast travel wants a map route, not another button; their prompt clauses are dropped on touch until then, so nothing dead is displayed.
+
+**Verification:** clause-split unit cases (5/5); headless `?touch=1` at 390x844: sheet fits with seven rows and the sapling prompt reading "Tap E to plant a sapling here"; pounce row unguarded → guard toast; wolf row tap 1 → taming toast ("A great grey wolf steps out…"), tap 2 → `wolfMode` true; pounce row while wolf → Space dispatched, no guard, still wolf; landscape measurements above; console 0 errors. One probe race recorded: the first guard-toast read came back as an ambient cumulus toast that fired in the same second — re-stepped with state reads between dispatches and it holds.
+
 ## 2026-12-06 (batch: lilies on the quiet bend)
 
 **Added — bend lilies (`buildBendLilies`, world.js).** The swan bend at z≈40 — the quietest water in the valley, where herons hunt and swans glide — had nothing floating on it. Sixteen notched pads now hug its shores: three pink blooms on every fifth pad, pads bobbing and swaying on their own phases, blooms closing down to their pads after dark on the same `nightFactor > 0.45` convention the spring's lilies use, and the whole group vanishing in winter, because deep winter freezes the bend and the swans slide there. Hook `bendLilies()`.
@@ -524,7 +538,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Verification:** audit clean at 320×568 and 360×740 (19 visible elements each, zero overlaps, zero offscreen, worst-case prompt measured 211×33 and 238×33); regression pass: 390×844 touch clean (20 elements) and desktop 1280×800 boots with the name at 13px; screenshots at both small sizes judged by eye — prompt legible bottom-left and clear of the thumb cluster, toast/banner stack clear of the 52vh row, compact speedo tucked under the ▲ button; console 0 errors. Layout-only tick: no JS touched, no new systems.
 
-**Open (non-critical):** prompts still say "Press E" on phones where interaction is a tap — a touch-aware reword (name the action button or a glyph instead of the key) is the next mobile pass; and ~~at 568px a two-line toast can come within 2px of the free-roam banner~~ (closed 2026-12-06, dawn cart pass: banner stacks above the toast in the ≤380px portrait block, measured gaps 4/6px).
+**Open (non-critical):** ~~prompts still say "Press E" on phones where interaction is a tap — a touch-aware reword (name the action button or a glyph instead of the key) is the next mobile pass~~ (closed 2026-12-06, wolf-sheet pass: touch post-processor swaps Press→Tap, drops clauses naming keyless keys, and the menu sheet now carries the wolf trio — see the top section); and ~~at 568px a two-line toast can come within 2px of the free-roam banner~~ (closed 2026-12-06, dawn cart pass: banner stacks above the toast in the ≤380px portrait block, measured gaps 4/6px).
 
 ## 2026-12-06 (sun-shower bow pass: rain and sun in the same frame)
 
