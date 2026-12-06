@@ -304,7 +304,10 @@ const ACHIEVEMENTS = [
   { id: 'riverremembers', name: 'The River Remembers', desc: 'Ride the night ford and watch a teal wake glow behind you.' },
   { id: 'springlambs', name: 'Lambs of the Green Hour', desc: 'Two lambs trot behind the ewes in spring — follow them a while.' },
   { id: 'fawnbed', name: 'Who Hides in the Fern', desc: 'Find a fawn bedded in the fern, and let it run to cover.' },
-  { id: 'bramblebite', name: "The Bramble's Bounty", desc: 'Pick bramble berries from the hedge in late summer or autumn.' }
+  { id: 'bramblebite', name: "The Bramble's Bounty", desc: 'Pick bramble berries from the hedge in late summer or autumn.' },
+  { id: 'noctilucent', name: 'Night-Shining Clouds', desc: 'Ride at midnight under the electric ripples of the night-shining clouds.' },
+  { id: 'fogbow', name: 'The White Rainbow', desc: 'Find the fog’s own bow at the grey hour, when the bank rolls in.' },
+  { id: 'sundogs', name: "The Sun's Two Siblings", desc: 'Spot the sun’s two bright siblings flanking it on a clear, low-sun day.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
