@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: windfall apples, and the satellite learns to say look up)
+
+**Added — windfall (achievement 185, "Windfall").** Shaking the orchard has always rained apples into the grass, and the grass kept them ten seconds and then melted them — nothing ever picked one up. Now a landed apple within a stride (3.2 m) offers "Press E to pick up a windfall apple", and standing on the fruit outranks shaking for more, so the E key does what the eyes are asking. Carrying the apple outranks everything else in range, any season: "Press E to hold out the windfall apple to Bramble" — he dips his muzzle from the saddle (the pat's dip), nickers, and the phone ticks 20 ms; the first feeding unlocks achievement 185. Phones get the same beats: the prompt already reads "Tap E" on touch.
+
+**Fixed — the satellite's first pass could still be missed, and the obvious nudge would have been noise.** The logged gap: nothing points the player at the sky when a pass goes up, and a toast on every pass was rejected as noise. The fix is once per profile: on the first pass ever (op crossing 0.12) a gentle "look up" toast, persisted so it never repeats; that pass's witness toast is swallowed, because two satellite toasts three seconds apart is noise and the nudge says the same thing sooner. Later sessions keep the witness toast exactly as it was, and the achievement still unlocks on the nudged pass — the toast is the courtesy, the chip is the record.
+
+**Verified:** `node --check` clean; fresh-session probe: shake → 42 apples land → the prompt reads windfall at the tree's centre (the shake's zero distance no longer steals it) → E carries → prompt reads feed → E feeds with the achievement unlocked; satellite: the nudge toast still on screen at op 0.55 with the achievement unlocked and the flag persisted; windfall frame judged by eye (prompt legible, apples on the grass); console at 0 errors.
+
+**Note corrected:** the Ferry constellation note below claimed el 50 and a fix to lower it; the array has carried el 44 for a while — struck through as stale.
+
 ## 2026-12-06 (batch: summer storms get hail — beads skipping off hard ground)
 
 **Added — hail.** The storm had rain, bolts and thunder, but a summer storm also does what rain alone never does: `class Hail` (fx.js) drops 90 beads that fall fast (−8 to −12 m/s under gravity), skip off the terrain twice at a 32 % rebound, and pack into the puddles they make. One Points draw, beads parked below the world when idle so a calm sky pays nothing. Gate: summer only, rain intensity above 0.55, ramping with the storm's own intensity. First 2.5 s inside the hail unlocks achievement 184 "Hail on the Hard Road" with the witness toast. Hook `hail()`.
@@ -154,7 +164,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Verification:** `node --check` on every touched file; fresh-session probe: `cons()` returns nine unnamed, night + stargaze + heading aimed at The Road North (az plus the dome's current rotation, since the timelapse wheels the sky) names it by dwell, journal star rows render nine, screenshot shows several line figures in one frame including the road's six-star chain; 0 console errors.
 
-**Open (non-critical):** The Ferry sits at el 50, near the top edge of the stargaze frame — catchable but cropped on some pitches; lowering it to ~44 would center it if it ever reads as clipped.
+~~**Open (non-critical):** The Ferry sits at el 50, near the top edge of the stargaze frame — catchable but cropped on some pitches; lowering it to ~44 would center it if it ever reads as clipped.~~ **Resolved as stale:** the array has carried `el: 44` for a while — the note described a fix that had already landed.
 
 ## 2026-12-06 (snow-roller pass: the wind's own snowballs)
 
@@ -208,7 +218,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Verification:** `node --check` on every touched file; fresh-session probe: day gate refuses `forceSat()` (op 0), night pass reaches op 1 with the witness and card, head projected into frame and crop screenshots judged by eye across the arc iterations; 0 console errors.
 
-**Open (non-critical):** the pass is witness-by-accident — nothing points the player at the sky when a pass is live, so a first pass can be missed entirely; a faint "look up" nudge toast on pass start would fix it but adds a toast to an already busy night, so it waits for a player report.
+~~**Open (non-critical):** the pass is witness-by-accident — nothing points the player at the sky when a pass is live, so a first pass can be missed entirely; a faint "look up" nudge toast on pass start would fix it but adds a toast to an already busy night, so it waits for a player report.~~ **Resolved 2026-12-06:** a once-per-profile "look up" nudge on the first pass ever (persisted flag, op crossing 0.12), with that pass's witness toast swallowed so a profile never sees two satellite toasts in one pass; later sessions keep the witness as before. The once-per-profile gate is what answers the busy-night worry.
 
 ## 2026-12-06 (cumulus pass: cotton towers on a still summer afternoon)
 
