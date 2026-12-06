@@ -151,6 +151,76 @@ function buildWater(scene) {
   return { group, springMat, waterMat };
 }
 
+// ---------- Bend lilies: pads on the quiet bend ----------
+// SpringLilies (fx.js) owns the blue spring; this is the river's other quiet
+// water — the swan bend at z=40, which had nothing floating on it. Same visual
+// vocabulary as the spring's lilies (notched pads, sphere blooms) so the valley
+// reads consistent. Pads land only on open water (terrain-checked), hug the
+// shores so the swans' gliding corridor stays clear, bob gently, carry their
+// blooms as children, close at night on the same nightFactor convention, and
+// vanish when winter freezes the bend.
+function buildBendLilies(scene) {
+  const group = new THREE.Group();
+  const padGeo = new THREE.CircleGeometry(1, 14, 0, 5.5).rotateX(-Math.PI / 2);
+  const padMat = new THREE.MeshLambertMaterial({ color: 0x4a8a42, side: THREE.DoubleSide });
+  const bloomMat = new THREE.MeshLambertMaterial({ color: 0xf0a0c0 });
+
+  let seed = 20261206;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+
+  const pads = [];
+  const blooms = [];
+  const wy = WORLD.WATER_LEVEL - 0.2 + 0.06;
+  for (let i = 0; i < 90 && pads.length < 16; i++) {
+    const z = 40 + (rnd() * 2 - 1) * 20;
+    const side = rnd() < 0.5 ? -1 : 1;
+    // the visible water at the bend is only ~±9 wide (terrain climbs out of the
+    // channel faster than the 38-wide plane implies), so the fringe 6.8-8.8 is
+    // where pads float: shore-hugging, clear of the swans' corridor
+    const d = 6.8 + rnd() * 2.0;
+    const x = riverCenterX(z) + side * d;
+    if (terrainHeight(x, z) > WORLD.WATER_LEVEL - 0.45) continue;
+    const s = 0.45 + rnd() * 0.4;
+    const m = new THREE.Mesh(padGeo, padMat);
+    m.position.set(x, wy, z);
+    m.scale.setScalar(s);
+    m.rotation.y = rnd() * Math.PI * 2;
+    group.add(m);
+    const p = { mesh: m, phase: rnd() * 6.28, baseY: wy };
+    if (pads.length % 5 === 2) {   // a bloom on every fifth pad or so
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), bloomMat);
+      b.position.set(0.2, 0.2, 0.15);   // pad-local: rides the bob and sway
+      // the pad's scale rides into its children, so counter-scale here: the
+      // bloom should match SpringLilies' 0.13 world radius, not shrink with the pad
+      b.userData.k = 0.95 / s;
+      b.scale.setScalar(b.userData.k);
+      m.add(b);
+      blooms.push(b);
+    }
+    pads.push(p);
+  }
+
+  scene.add(group);
+
+  let open = 1;
+  function update(dt, t, nightFactor, season) {
+    const winter = season === 'winter';
+    group.visible = !winter;
+    if (winter) return;
+    open += ((nightFactor > 0.45 ? 0 : 1) - open) * Math.min(1, dt * 0.7);
+    for (const p of pads) {
+      p.mesh.position.y = p.baseY + Math.sin(t * 0.7 + p.phase) * 0.025;
+      p.mesh.rotation.x = Math.sin(t * 0.5 + p.phase) * 0.03;
+      p.mesh.rotation.z = Math.cos(t * 0.45 + p.phase) * 0.03;
+    }
+    for (const b of blooms) {
+      b.scale.setScalar(b.userData.k * (0.22 + 0.78 * open));
+      b.position.y = 0.12 + 0.08 * open;
+    }
+  }
+  return { group, pads, blooms, update, open: () => open };
+}
+
 // ---------- Sky, sun, fog ----------
 function buildSky(scene) {
   // gradient sky dome
