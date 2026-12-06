@@ -2005,6 +2005,76 @@
   scene.add(elmoLight);
   let elmoOp = 0, elmoSeen = false, elmoT = 0;
 
+  // ----- the Belt of Venus & the Earth's shadow: twilight's far side -----
+  // Turn from the sun at dusk and the sky keeps a second story: a blue-grey
+  // wedge — the planet's own shadow, rising off the horizon because the Earth
+  // is round — and above it a rose band, the upper air still lit by a sun the
+  // ground has lost. Two open cylinder segments inside the dome, walked out to
+  // the camera each frame so the strata always sit on the true horizon, and
+  // spun to the anti-solar azimuth. Lit only in the narrow window around
+  // sunY -0.08, dawn and dusk alike.
+  const bandGroup = new THREE.Group();
+  bandGroup.visible = false;
+  scene.add(bandGroup);
+  // Soft vertical falloff comes from per-vertex alpha (a 4-component color
+  // attribute), not a gradient texture: the texture route rendered nothing
+  // but opaque for all its stops, and vertex alpha interpolates cleanly over
+  // the band's ten height segments.
+  function addBand(e0, e1, alphaFn, color) {
+    const r = 1300, len = 1.35;
+    const y0 = r * Math.tan(e0 * Math.PI / 180), y1 = r * Math.tan(e1 * Math.PI / 180);
+    const h = y1 - y0;
+    const geo = new THREE.CylinderGeometry(r, r, h, 32, 10, true, -len / 2, len);
+    const pos = geo.attributes.position;
+    const col = new Float32Array(pos.count * 4);
+    for (let i = 0; i < pos.count; i++) {
+      const t = (pos.getY(i) + h / 2) / h;      // 0 at the base, 1 at the top
+      col[i * 4] = 1; col[i * 4 + 1] = 1; col[i * 4 + 2] = 1;
+      col[i * 4 + 3] = alphaFn(t);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
+    const mat = new THREE.MeshBasicMaterial({
+      color, vertexColors: true, transparent: true, opacity: 0,
+      side: THREE.BackSide, fog: false, depthWrite: false
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.position.y = (y0 + y1) / 2;
+    bandGroup.add(m);
+    return m;
+  }
+  // the shadow wedge: darkest at its base, thinning upward. The range sits
+  // above the mid-ground hills — at 0-9 degrees the valley's own ridges hide
+  // the wedge whole and leave a ribbon peeking over them.
+  const earthShadow = addBand(5, 14, t => (t < 0.7 ? Math.pow(1 - t / 0.7, 1.2) * 0.95 : 0), 0x27334e);
+  // the rose band above it: fades in at its base, home in the middle, gone at the top
+  const beltVenus = addBand(13, 27, t => (t < 0.25 ? t / 0.25 : t > 0.6 ? Math.max(0, (0.95 - t) / 0.35) : 1) * 0.9, 0xc9798d);
+  let bvOp = 0, bvSeen = false;
+  function updateBelt(dt) {
+    const sy = dayNight.sunY;
+    // triangular window peaked at sunY -0.08: dusk's end and dawn's beginning
+    const target = Math.max(0, Math.min(1, 1 - Math.abs(sy + 0.08) / 0.13));
+    bvOp += (target - bvOp) * Math.min(1, dt * 0.9);
+    const on = bvOp > 0.01;
+    bandGroup.visible = on;
+    if (!on) { earthShadow.material.opacity = 0; beltVenus.material.opacity = 0; return; }
+    bandGroup.position.copy(camera.position);
+    const sp = dayNight.sun.position;
+    bandGroup.rotation.y = Math.atan2(-sp.x, -sp.z);
+    earthShadow.material.opacity = 0.6 * bvOp;
+    beltVenus.material.opacity = 0.5 * bvOp;
+    if (!bvSeen && bvOp > 0.45) {
+      // the witness gate: facing it, not merely standing under it
+      const fx = Math.sin(rider.heading), fz = Math.cos(rider.heading);
+      const al = Math.hypot(-sp.x, -sp.z) || 1;
+      const dot = (fx * (-sp.x / al) + fz * (-sp.z / al));
+      if (dot > 0.85) {
+        bvSeen = true;
+        unlockAch('beltvenus');
+        showToast('Turned from the sunset: the world’s own shadow stands in the east, and above it a rose band — the air still holding the day’s last light.', 5600, true);
+      }
+    }
+  }
+
   // ----- swans glide the quiet bend where the herons hunt -----
   const SWAN_Z = 40;
   const swanList = (() => {
@@ -6343,6 +6413,7 @@
     puddles.update(dt, active().pos, weather, showerCell.active && showerCell.dist < 90 ? 1 : 0);
     updatePuddleSplash(dt);
     updateWadeSplash(dt);
+    updateBelt(dt);
     canopyDrips.update(dt, weather, active().pos);
     for (const d of dandelionMeshes) {
       if (d.seeds) {
@@ -8968,7 +9039,7 @@ aurorawater: () => +auroraWater.op.toFixed(2), forceShower: () => { showerCell.f
     buried: () => (buried ? buried.def.id : null),
     dig: () => { digT = 2.4; return true; },
     stone: () => (skipStone ? skipStone.skips : -1),
-    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length, landed: orchard.apples.filter(a => a.state === 'land').length, carried: carriedApple }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), grain: () => ({ t: +grainT.toFixed(1), cd: Math.round(grainCd), pts: grainPts.length, vis: grainMesh.visible }), rollers: () => rollers.list.map(o => ({ r: +o.r.toFixed(2), d: Math.round(Math.hypot(o.x - rider.pos.x, o.z - rider.pos.z)), x: Math.round(o.x), z: Math.round(o.z) })), forceRoller: () => rollers.spawn(), weeds: () => tweeds.list.map(o => ({ v: +o.v.toFixed(1), d: Math.round(Math.hypot(o.x - rider.pos.x, o.z - rider.pos.z)), x: Math.round(o.x), z: Math.round(o.z) })), forceWeed: () => tweeds.spawn(), skaterDbg: () => skater.dbg(), pins: () => pins.map(p => [p.x, p.z]), pinAt: (x, z) => { const r = togglePin(x, z); drawWorldMap(); return r; }, squir: () => squirrels.map(s => ({ p: s.state, v: s.g.visible })), snails: () => snails.map(s => (s.alive ? 1 : 0)), vane: () => ({ y: Math.round(vane.head.rotation.y * 100) / 100 }), elmo: () => ({ op: +elmoOp.toFixed(2), act: storm.active, vis: elmoSprite.visible, spike: storm.flashT > 0 }), flashI: () => +storm.light.intensity.toFixed(2), calm: () => storm.calm, swans: () => swanList.map(s => [Math.round(s.g.position.x), Math.round(s.g.position.z), +s.dip.toFixed(2)]), pecker: () => ({ b: +pecker.burst.toFixed(2), v: pecker.g.visible }), kestrel: () => ({ s: kestrel.state, v: kestrel.g.visible, y: +kestrel.g.position.y.toFixed(1) }), gulls: () => gullList.filter(g => g.g.visible).length, hedgehog: () => ({ v: hedgehog.g.visible, s: hedgehog.state, c: +hedgehog.curl.toFixed(2) }), lambs: () => lambs.map(l => ({ v: l.g.visible, x: Math.round(l.g.position.x), z: Math.round(l.g.position.z) })), fawns: () => fawns.map(f => ({ s: f.state, v: f.g.visible })), berries: () => berryBushes.map(b => (b.ripe ? 1 : 0)), rare: () => ({ nc: +nocticul.op.toFixed(2), fb: +fogbow.op.toFixed(2), sd: +sundogs.op.toFixed(2), fbpos: [Math.round(fogbow.m.position.x), Math.round(fogbow.m.position.z)], light: +lastDayLight.toFixed(2) }), ibex: () => ibexHerd.list.map(b => ({ s: b.state, x: Math.round(b.g.position.x), z: Math.round(b.g.position.z), y: +b.g.position.y.toFixed(1) })), bear: () => ({ s: bearVisit.state, x: Math.round(bear.mom.g.position.x), z: Math.round(bear.mom.g.position.z), cd: Math.round(bearVisit.cd) }), mine: () => ({ s: mine.cart.state, x: Math.round(mine.cart.g.position.x), z: Math.round(mine.cart.g.position.z), bats: +batOp.toFixed(2), adit: [Math.round(mine.ax), Math.round(mine.az)] }), th: (x, z) => +terrainHeight(x, z).toFixed(1), meadow: () => ({ pop: meadowFlowers[0].stems.visible ? meadowFlowers[0].inst.length : 0, th: meadowFlowers[1].stems.visible ? meadowFlowers[1].inst.length : 0, down: +downDrift.mat.opacity.toFixed(2) }), optics: () => ({ sp: +spectreOp.toFixed(2), lent: +lentOp.toFixed(2), roll: rollActive ? Math.round(rollT * 100) : -1 }),
+    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length, landed: orchard.apples.filter(a => a.state === 'land').length, carried: carriedApple }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), grain: () => ({ t: +grainT.toFixed(1), cd: Math.round(grainCd), pts: grainPts.length, vis: grainMesh.visible }), rollers: () => rollers.list.map(o => ({ r: +o.r.toFixed(2), d: Math.round(Math.hypot(o.x - rider.pos.x, o.z - rider.pos.z)), x: Math.round(o.x), z: Math.round(o.z) })), forceRoller: () => rollers.spawn(), weeds: () => tweeds.list.map(o => ({ v: +o.v.toFixed(1), d: Math.round(Math.hypot(o.x - rider.pos.x, o.z - rider.pos.z)), x: Math.round(o.x), z: Math.round(o.z) })), forceWeed: () => tweeds.spawn(), skaterDbg: () => skater.dbg(), pins: () => pins.map(p => [p.x, p.z]), pinAt: (x, z) => { const r = togglePin(x, z); drawWorldMap(); return r; }, squir: () => squirrels.map(s => ({ p: s.state, v: s.g.visible })), snails: () => snails.map(s => (s.alive ? 1 : 0)), vane: () => ({ y: Math.round(vane.head.rotation.y * 100) / 100 }), elmo: () => ({ op: +elmoOp.toFixed(2), act: storm.active, vis: elmoSprite.visible, spike: storm.flashT > 0 }), flashI: () => +storm.light.intensity.toFixed(2), calm: () => storm.calm, bv: () => ({ op: +bvOp.toFixed(2), sy: +dayNight.sunY.toFixed(3), vis: bandGroup.visible }), swans: () => swanList.map(s => [Math.round(s.g.position.x), Math.round(s.g.position.z), +s.dip.toFixed(2)]), pecker: () => ({ b: +pecker.burst.toFixed(2), v: pecker.g.visible }), kestrel: () => ({ s: kestrel.state, v: kestrel.g.visible, y: +kestrel.g.position.y.toFixed(1) }), gulls: () => gullList.filter(g => g.g.visible).length, hedgehog: () => ({ v: hedgehog.g.visible, s: hedgehog.state, c: +hedgehog.curl.toFixed(2) }), lambs: () => lambs.map(l => ({ v: l.g.visible, x: Math.round(l.g.position.x), z: Math.round(l.g.position.z) })), fawns: () => fawns.map(f => ({ s: f.state, v: f.g.visible })), berries: () => berryBushes.map(b => (b.ripe ? 1 : 0)), rare: () => ({ nc: +nocticul.op.toFixed(2), fb: +fogbow.op.toFixed(2), sd: +sundogs.op.toFixed(2), fbpos: [Math.round(fogbow.m.position.x), Math.round(fogbow.m.position.z)], light: +lastDayLight.toFixed(2) }), ibex: () => ibexHerd.list.map(b => ({ s: b.state, x: Math.round(b.g.position.x), z: Math.round(b.g.position.z), y: +b.g.position.y.toFixed(1) })), bear: () => ({ s: bearVisit.state, x: Math.round(bear.mom.g.position.x), z: Math.round(bear.mom.g.position.z), cd: Math.round(bearVisit.cd) }), mine: () => ({ s: mine.cart.state, x: Math.round(mine.cart.g.position.x), z: Math.round(mine.cart.g.position.z), bats: +batOp.toFixed(2), adit: [Math.round(mine.ax), Math.round(mine.az)] }), th: (x, z) => +terrainHeight(x, z).toFixed(1), meadow: () => ({ pop: meadowFlowers[0].stems.visible ? meadowFlowers[0].inst.length : 0, th: meadowFlowers[1].stems.visible ? meadowFlowers[1].inst.length : 0, down: +downDrift.mat.opacity.toFixed(2) }), optics: () => ({ sp: +spectreOp.toFixed(2), lent: +lentOp.toFixed(2), roll: rollActive ? Math.round(rollT * 100) : -1 }),
       pheas: () => pheas.birds.map(b => b.state + "@" + Math.round(b.g.position.x) + "," + Math.round(b.g.position.z)), badgers: () => badgers.list.map(b => b.state + "@" + Math.round(b.g.position.x) + "," + Math.round(b.g.position.z)), moose: () => moose.list.map(b => b.state + "@" + Math.round(b.g.position.x) + "," + Math.round(b.g.position.z)), henge: () => ({ glow: +henge.glow.toFixed(2), d: +Math.hypot(active().pos.x - henge.cx, active().pos.z - henge.cz).toFixed(1) }), swifts: () => ({ op: +swiftOp.toFixed(2), n: swiftList.length, alt: Math.round(swiftList[0].m.position.y) }), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose, gust: () => +gustAt(active().pos.x, active().pos.z, performance.now() * 0.001).toFixed(2), grid: () => photoGridOn, pat: () => doPat(), patDbg: () => ({ patT: +patT.toFixed(2), ear0: +horse.ears[0].rotation.x.toFixed(2), ear1: +horse.ears[1].rotation.x.toFixed(2) }),
     cloudSea: () => +cloudSea.op.toFixed(2), nacreous: () => +nacreous.op.toFixed(2), alpenglow: () => +alpOp.toFixed(2), crepuscular: () => +crepuscular.op.toFixed(2), cumulus: () => +cumulus.master.toFixed(2), forceRays: () => { crepuscular.wait = 0.01; }, sat: () => ({ op: +satellite.op.toFixed(2), p: +(satellite.t / satellite.dur).toFixed(2), x: Math.round(satellite.head.position.x), y: Math.round(satellite.head.position.y), z: Math.round(satellite.head.position.z) }), forceSat: () => { satellite.wait = 0.01; }, cache: () => ({ open: cacheBundle.open, x: CACHE.x, z: CACHE.z, prints: +cacheBundle.printM.opacity.toFixed(2) }),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
