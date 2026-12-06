@@ -2817,6 +2817,98 @@ class GameAudio {
     }
   }
 }
+// ---------- Pheasants: roadside game birds that burst when you come close ----------
+class Pheasants {
+  constructor(scene, spots) {
+    this.onBurst = null;
+    this.birds = [];
+    const maleMat = new THREE.MeshLambertMaterial({ color: 0x1d4c3a });   // iridescent green
+    const henMat = new THREE.MeshLambertMaterial({ color: 0x8a6a42 });
+    const redMat = new THREE.MeshLambertMaterial({ color: 0xb03a2e });
+    const tailMat = new THREE.MeshLambertMaterial({ color: 0xc8a06a });
+    const wingMat = new THREE.MeshLambertMaterial({ color: 0x7fa88f, side: THREE.DoubleSide });
+    spots.forEach((s, i) => {
+      const male = i === 0;
+      const bodyMat = male ? maleMat : henMat;
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), bodyMat);
+      body.scale.set(0.85, 0.8, 1.5);
+      body.position.y = 0.3;
+      g.add(body);
+      const headPivot = new THREE.Group();
+      headPivot.position.set(0, 0.46, 0.28);
+      g.add(headPivot);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), male ? redMat : bodyMat);
+      headPivot.add(head);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, male ? 0.85 : 0.5), tailMat);
+      tail.position.set(0, 0.34, -0.42);
+      tail.rotation.x = 0.25;
+      g.add(tail);
+      const wings = [];
+      for (const side of [-1, 1]) {
+        const w = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.2), wingMat);
+        w.position.set(side * 0.2, 0.34, 0);
+        g.add(w);
+        wings.push(w);
+      }
+      for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.22, 4), tailMat);
+        leg.position.set(side * 0.06, 0.11, 0.02);
+        g.add(leg);
+      }
+      g.position.set(s[0], terrainHeight(s[0], s[1]), s[1]);
+      g.rotation.y = Math.random() * 6.28;
+      g.scale.set(1.25, 1.25, 1.25);
+      scene.add(g);
+      this.birds.push({
+        g, headPivot, wings, male, hx: s[0], hz: s[1],
+        state: 'ground', t: 0, cd: 0, ph: Math.random() * 6.28,
+        walkT: 2 + Math.random() * 4, yaw: g.rotation.y,
+        from: new THREE.Vector3(), to: new THREE.Vector3()
+      });
+    });
+  }
+  update(dt, t, riderPos) {
+    for (const b of this.birds) {
+      b.t += dt;
+      if (b.state === 'hide') {
+        if (b.t > b.cd) {
+          b.state = 'ground'; b.t = 0; b.g.visible = true;
+          b.g.position.set(b.hx, terrainHeight(b.hx, b.hz), b.hz);
+          b.yaw = Math.random() * 6.28;
+        }
+      } else if (b.state === 'ground') {
+        b.g.position.y = terrainHeight(b.g.position.x, b.g.position.z);
+        b.walkT -= dt;
+        if (b.walkT <= 0) { b.walkT = 3 + Math.random() * 5; b.yaw = Math.random() * 6.28; }
+        const nx = b.g.position.x + Math.sin(b.yaw) * dt * 0.5;
+        const nz = b.g.position.z + Math.cos(b.yaw) * dt * 0.5;
+        if (Math.hypot(nx - b.hx, nz - b.hz) < 6) { b.g.position.x = nx; b.g.position.z = nz; }
+        b.headPivot.rotation.x = Math.max(0, Math.sin(t * 2.2 + b.ph)) * 0.7;   // pecking
+        b.g.rotation.y = b.yaw;
+        b.wings[0].rotation.z = 0; b.wings[1].rotation.z = 0;
+        const d = Math.hypot(riderPos.x - b.g.position.x, riderPos.z - b.g.position.z);
+        if (d < 13) {
+          b.state = 'burst'; b.t = 0;
+          b.from.copy(b.g.position);
+          const away = Math.atan2(b.g.position.x - riderPos.x, b.g.position.z - riderPos.z);
+          b.to.set(b.g.position.x + Math.sin(away) * 70, 0, b.g.position.z + Math.cos(away) * 70);
+          if (this.onBurst) this.onBurst(d);
+        }
+      } else if (b.state === 'burst') {
+        const k = Math.min(1, b.t / 2.4);
+        b.g.position.x = b.from.x + (b.to.x - b.from.x) * k;
+        b.g.position.z = b.from.z + (b.to.z - b.from.z) * k;
+        b.g.position.y = terrainHeight(b.g.position.x, b.g.position.z) + Math.sin(k * Math.PI) * 7;
+        b.g.rotation.y = Math.atan2(b.to.x - b.from.x, b.to.z - b.from.z);
+        const flap = Math.sin(t * 26) * 0.9;
+        b.wings[0].rotation.z = flap; b.wings[1].rotation.z = -flap;
+        if (b.t >= 2.4) { b.state = 'hide'; b.t = 0; b.cd = 25 + Math.random() * 20; b.g.visible = false; }
+      }
+    }
+  }
+}
+
 // ---------- Foxes: shy wild foxes that appear at dawn and dusk ----------
 class Foxes {
   constructor(scene, spawns) {

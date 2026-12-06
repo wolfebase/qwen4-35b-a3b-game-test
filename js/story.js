@@ -318,7 +318,8 @@ const ACHIEVEMENTS = [
   { id: 'downdrift', name: 'The Meadow Lets Go', desc: 'Watch the thistle-down take the west wind in autumn.' },
   { id: 'brocken', name: 'The Giant in the Fog', desc: 'See your own shadow’s halo on the fog from the Windward Cliffs.' },
   { id: 'lenticular', name: 'The Sky’s Still Water', desc: 'Watch lenticular clouds stack over the peaks in a hard wind.' },
-  { id: 'gloryroll', name: 'The Valley’s Morning Roll', desc: 'See the morning glory cloud roll the valley at dawn.' }
+  { id: 'gloryroll', name: 'The Valley’s Morning Roll', desc: 'See the morning glory cloud roll the valley at dawn.' },
+  { id: 'pheasant', name: 'Roadside Burst', desc: 'Startle a pheasant off the marsh ridge — they always go the way you are not.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
