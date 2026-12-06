@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (sky pass: four more constellations to name)
+
+**Added:** four constellations filling the empty arcs of the dome — The Heron (az 55), The Well (az 135), The Road North (az 210), The Ferry (az 285), each with pts/edges/lines in the existing shape of the array, so the build loop, the gaze-naming loop, the persistent `longRideHome.stars` save and the journal's star rows pick them up untouched. The naming count was hardcoded in three places and is now generic: the naming toast's `(n/5)` became `(n/CONSTELLATIONS.length)`, the "All five burn overhead" completion toast is count-free, and the `skyward` achievement description says "every constellation overhead". Naming also gained the phone haptic tick (20 ms) alongside the chime, matching the achievement tick already in `unlockAch`. Hook `cons()` (name + named) for probes.
+
+**Why content, not a system:** this tick inventoried several "new idea" candidates against the hook line before writing — eagles, kingfishers, the 22° ring (inside the sundogs), moon halos, adaptive quality, Biscuit's buried treasures (`TREASURES` + the dig loop), and the constellation system itself all already exist. The sky had four empty azimuth arcs and a hardcoded five; filling them is the batch.
+
+**Verification:** `node --check` on every touched file; fresh-session probe: `cons()` returns nine unnamed, night + stargaze + heading aimed at The Road North (az plus the dome's current rotation, since the timelapse wheels the sky) names it by dwell, journal star rows render nine, screenshot shows several line figures in one frame including the road's six-star chain; 0 console errors.
+
+**Open (non-critical):** The Ferry sits at el 50, near the top edge of the stargaze frame — catchable but cropped on some pitches; lowering it to ~44 would center it if it ever reads as clipped.
+
 ## 2026-12-06 (snow-roller pass: the wind's own snowballs)
 
 **Added:** snow rollers. Deep winter (seasonSnowMix > 0.5) with the wind up — falling snow or a live blizzard gust — the wind drums fresh snow into rolls on open flat ground 35-90 m out, biased into the rider's view: up to three at a time, each starting pea-sized and growing 0.05 m/s to a 0.55-0.85 m radius over its 26-40 s life, travelling 1.6-3 m/s with the wind wandering a quarter-radian at a time, spinning at v/r so the drum really rolls. Spawn search rejects slopes over 0.16 and ground under the water line (12 tries); out of season a live roller melts back at 0.3 m/s instead of waiting for the season to turn. Geometry is one pre-rotated cylinder shared by all rollers under one Lambert material, so three rollers cost three draws and zero in the other three seasons. Witness: first roller past 0.42 m within 45 m unlocks achievement 179 "Snow Rollers". Hooks `rollers()` (r, distance, position) and `forceRoller()`.

@@ -266,7 +266,7 @@ const ACHIEVEMENTS = [
   { id: 'pondlight', name: 'The Spring, Lit', desc: 'Watch the spring pond glow at night — alive with light in summer, holding the aurora in winter.' },
   { id: 'dogfriend', name: 'Someone Walks With You', desc: 'Ask Biscuit, the old village dog, to walk with you.' },
   { id: 'stargazer', name: 'Reader of the Stars', desc: 'Raise your eyes and read the constellations over the valley.' },
-  { id: 'skyward', name: 'The Sky, Read Aloud', desc: 'Hold your gaze until all five constellations have names.' },
+  { id: 'skyward', name: 'The Sky, Read Aloud', desc: 'Hold your gaze until every constellation overhead has a name.' },
   { id: 'skater', name: 'Mirror of Ice', desc: 'Glide the length of the river on the winter ice.' },
   { id: 'seasonturn', name: 'The Valley Turns', desc: 'Let four days pass and ride through a turn of the seasons.' },
   { id: 'portrait', name: 'The Portrait', desc: 'Pose your horse in photo mode — head high, grazing, or looking into the lens — and capture it.' },
