@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (tumbleweed pass: the dry-season gusts carry the meadow's dead balls)
+
+**Added:** tumbleweeds. In summer or autumn, when the gust-front wave (the same `gustAt` that makes the meadow ripple) runs high over the rider's patch, dead grass balls tear loose 30-90 m out and run the field at 2.6-5.2 m/s — rolling on their axle (spin = v/r), hopping slightly on the gust, shoved around a quarter-radian at a time by the wandering wind, living 18-34 s before they fade, and gone if they roll into water or more than 150 m from the rider. Two draws per weed: a solid low-poly icosahedron core under a wireframe twig cage — the cage's silhouette is what sells the roll at phone distance. Max two at a time, one torn loose every 6-14 s while a gust holds. Witness: first weed running within 26 m unlocks achievement 180 "The Rolling Country". Hooks `weeds()` / `forceWeed()`.
+
+**Why this batch:** the inventory grep came back saturated again — fireflies, frog chorus, aurora, fog banks, dust devils, bison, storks, otters, lynxes, badgers, moose all already exist. What the wind system didn't yet carry was something the wind *moves*: last tick's gust fronts got the flowers to ripple; tumbleweeds give them a payload.
+
+**Verification:** `node --check` clean; probe: two forced weeds roll (positions advance between samples at the sampled speeds), the witness fires and the count chip reads n/180, screenshot judged by eye — ball sitting on the ground beside the rider, tan twig silhouette readable against the grass, nothing floating; 0 console errors.
+
+**Probe trap worth remembering:** on this Mac a bare `python3 -m http.server` binds IPv6-only — Chrome dialing `128.0.0.1` hangs in SYN_SENT while curl to `127.0.0.1` gets 200. Serve with `--bind 127.0.0.1` (or browse localhost) when probing the game.
+
 ## 2026-12-06 (wind + photo pass: gust fronts and a thirds grid)
 
 **Added:** gust fronts across the meadow. Flower sway was a per-flower sine at one global wind strength, so every bloom nodded in phase — wind you could hear but not see as *weather*. Sway now reads a traveling gust, `gustAt(x, z, t)` (a slow sine sweeping ~1/14 Hz across the field), so pressure waves visibly roll through the grass: some patches lean while others stand calm, and riding into a gust stiffens the bloom ahead of you. It multiplies into the existing sway math (`0.4 + swayW * g`), so calm evenings stay gentle and storms still whip. Hook `gust()` samples it at the rider for probes.

@@ -351,7 +351,8 @@ const ACHIEVEMENTS = [
   { id: 'satellite', name: 'The Slow Star', desc: 'Catch a satellite crossing the night sky — steady and unhurried, no fire and no twinkle.' },
   { id: 'trapcache', name: "The Trapper's Cache", desc: 'Follow the paw-prints out of the wolfwood in fresh snow and open what the trapper left under the boulder.' },
   { id: 'grainscatter', name: 'Scatter and Gather', desc: 'Stop in the hen yard and scatter a handful of grain — three hens will forget everything else.' },
-  { id: 'snowroller', name: 'Snow Rollers', desc: 'In deep winter with the wind up, catch the fresh snow drummed into growing rolls across an open field.' }
+  { id: 'snowroller', name: 'Snow Rollers', desc: 'In deep winter with the wind up, catch the fresh snow drummed into growing rolls across an open field.' },
+  { id: 'tumbleweed', name: 'The Rolling Country', desc: 'On a gust front in summer or autumn, watch a tumbleweed — a dead ball of grass — run the fields past you.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
