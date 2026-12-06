@@ -3037,7 +3037,7 @@ class MeteorShower {
 
 // ---------- Petal drift: meadow petals on the wind, thickest in spring light ----------
 class PetalDrift {
-  constructor(scene, count = 70) {
+  constructor(scene, count = 70, color = 0xf5c8d8, size = 0.34) {
     this.count = count;
     const pos = new Float32Array(count * 3);
     this.seeds = [];
@@ -3060,7 +3060,7 @@ class PetalDrift {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.mat = new THREE.PointsMaterial({
-      color: 0xf5c8d8, size: 0.34, transparent: true, opacity: 0,
+      color, size, transparent: true, opacity: 0,
       depthWrite: false, alphaMap: makeShadowTexture()
     });
     this.points = new THREE.Points(geo, this.mat);

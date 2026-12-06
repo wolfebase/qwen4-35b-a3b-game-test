@@ -313,7 +313,9 @@ const ACHIEVEMENTS = [
   { id: 'bramblebear', name: "The Bramble's Other Guest", desc: 'Watch a bear and her cubs pick through the autumn bramble.' },
   { id: 'minedark', name: 'The Mine That Keeps Its Dark', desc: 'Find the Old Mine — adit open, rails still running out of the dark.' },
   { id: 'cartpush', name: 'The Cart Answers', desc: 'Give the old handcart a push along the rails.' },
-  { id: 'batdusk', name: 'Dusk Wings over the Adit', desc: 'Watch the bats stitch the dusk above the Old Mine.' }
+  { id: 'batdusk', name: 'Dusk Wings over the Adit', desc: 'Watch the bats stitch the dusk above the Old Mine.' },
+  { id: 'poppyfield', name: 'The Meadow in Red', desc: 'Ride through the poppy band burning red in the long grass.' },
+  { id: 'downdrift', name: 'The Meadow Lets Go', desc: 'Watch the thistle-down take the west wind in autumn.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
