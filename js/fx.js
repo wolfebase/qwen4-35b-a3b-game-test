@@ -2027,28 +2027,77 @@ class Butterflies {
       const x = cx + (Math.random() - 0.5) * 80, z = cz + (Math.random() - 0.5) * 80;
       g.position.set(x, terrainHeight(x, z) + 1 + Math.random() * 1.5, z);
       scene.add(g);
-      this.items.push({ group: g, wings: [w1, w2], mat, home: { x, z }, phase: Math.random() * 10, speed: 0.6 + Math.random() * 0.8 });
+      this.items.push({ group: g, wings: [w1, w2], mat, home: { x, z }, phase: Math.random() * 10, speed: 0.6 + Math.random() * 0.8,
+        state: 'fly', fleeT: 0, landT: 0, ox: 0, oy: 0, oz: 0, ax: 0, az: 0 });
     }
+    this.stillT = 0;
+    this.coolT = 0;
+    this.landed = null;
+    this.onLand = null;
+    this.onLift = null;
   }
 
-  update(dt, dayLight, seasonOk = true) {
+  update(dt, dayLight, seasonOk = true, riderPos = null, riderSpeed = 0) {
     const vis = seasonOk ? Math.max(0, dayLight - 0.25) * 1.4 : 0;   // only by day, warm seasons only
+    const t = performance.now() * 0.001;
+    if (riderPos && riderSpeed < 0.4) this.stillT += dt; else this.stillT = 0;
+    this.coolT = Math.max(0, this.coolT - dt);
     for (const b of this.items) {
       b.mat.opacity = vis;
       b.group.visible = vis > 0.03;
       if (!b.group.visible) continue;
-      const t = performance.now() * 0.001;
-      // flutter around home
-      b.group.position.x = b.home.x + Math.sin(t * b.speed + b.phase) * 6 + Math.sin(t * 2.3 + b.phase) * 1.5;
-      b.group.position.z = b.home.z + Math.cos(t * b.speed * 0.8 + b.phase) * 6;
-      b.group.position.y = terrainHeight(b.group.position.x, b.group.position.z) + 1.2 + Math.sin(t * 3 + b.phase) * 0.5;
+      if (b.state === 'land' && riderPos) {
+        // perch on the hat brim: ease in from wherever it was, wings breathing open and shut
+        b.landT -= dt;
+        const p = b.group.position;
+        p.lerp(_bflyHat.copy(riderPos).add(_bflyUp.set(0.16, 1.74, 0.1)), Math.min(1, dt * 2.5));
+        const br = 0.3 + Math.sin(t * 1.15 + b.phase) * 0.24;
+        b.wings[0].rotation.y = br;
+        b.wings[1].rotation.y = -br;
+        b.group.rotation.y = t * 0.12 + b.phase;
+        if (b.landT <= 0) {
+          b.state = 'fly'; b.ox = b.oy = b.oz = 0;
+          this.coolT = 10; this.landed = null;
+          if (this.onLift) this.onLift();
+        }
+        continue;
+      }
+      // a gallop within five metres scatters them: climb and drift away
+      if (riderPos && riderSpeed > 3 && b.fleeT <= 0) {
+        const dx = b.group.position.x - riderPos.x, dz = b.group.position.z - riderPos.z;
+        const dl = Math.hypot(dx, dz);
+        if (dl < 5 && dl > 0.01) { b.fleeT = 1.6; b.ax = dx / dl; b.az = dz / dl; }
+      }
+      if (b.fleeT > 0) {
+        b.fleeT -= dt;
+        b.ox += b.ax * 9 * dt; b.oz += b.az * 9 * dt; b.oy += 3.2 * dt;
+      } else {
+        const k = Math.exp(-dt * 0.9);
+        b.ox *= k; b.oy *= k; b.oz *= k;
+      }
+      // flutter around home, plus any scatter offset
+      b.group.position.x = b.home.x + Math.sin(t * b.speed + b.phase) * 6 + Math.sin(t * 2.3 + b.phase) * 1.5 + b.ox;
+      b.group.position.z = b.home.z + Math.cos(t * b.speed * 0.8 + b.phase) * 6 + b.oz;
+      b.group.position.y = terrainHeight(b.group.position.x, b.group.position.z) + 1.2 + Math.sin(t * 3 + b.phase) * 0.5 + b.oy;
       b.group.rotation.y = t * b.speed + b.phase;
       const flap = Math.sin(t * 18 + b.phase) * 0.9;
       b.wings[0].rotation.y = flap;
       b.wings[1].rotation.y = -flap;
     }
+    // stillness in the meadow: the nearest wing decides the rider is a flower
+    if (!this.landed && this.coolT <= 0 && this.stillT > 6 && riderPos && riderSpeed < 0.4) {
+      let best = null, bd = 14;
+      for (const b of this.items) {
+        if (!b.group.visible || b.state !== 'fly') continue;
+        const d = b.group.position.distanceTo(riderPos);
+        if (d < bd) { bd = d; best = b; }
+      }
+      if (best) { best.state = 'land'; best.landT = 7 + Math.random() * 3; this.landed = best; if (this.onLand) this.onLand(); }
+    }
   }
 }
+const _bflyHat = new THREE.Vector3();
+const _bflyUp = new THREE.Vector3();
 
 // ---------- Horse tracks (fading quads behind the hooves) ----------
 class Tracks {
