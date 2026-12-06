@@ -84,10 +84,29 @@ class Weather {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
 
-    // rain: thin streaks via small elongated points; snow: soft round
+    // rain: falling streaks, not static dots. The round alphaMap at size 0.2 read
+    // as fireflies at noon (logged open item); an elongated soft dash inside the
+    // square point sprite gives every drop a fall direction.
     // soft round flakes: a bare PointsMaterial draws hard squares, and blizzard
     // flake sizes (0.55) make them obvious
-    this.rainMat = new THREE.PointsMaterial({ color: 0x9ab8d8, size: 0.2, transparent: true, opacity: 0, depthWrite: false, alphaMap: makeShadowTexture() });
+    const rcv = document.createElement('canvas');
+    rcv.width = rcv.height = 64;
+    const rc = rcv.getContext('2d');
+    rc.fillStyle = '#000';
+    rc.fillRect(0, 0, 64, 64);
+    // alphaMap reads the GREEN channel, so fade white->black opaquely, not by alpha
+    rc.translate(32, 32);
+    rc.scale(0.3, 1);
+    const rg = rc.createRadialGradient(0, 0, 2, 0, 0, 30);
+    rg.addColorStop(0, 'rgb(255,255,255)');
+    rg.addColorStop(0.5, 'rgb(140,140,140)');
+    rg.addColorStop(1, 'rgb(0,0,0)');
+    rc.fillStyle = rg;
+    rc.beginPath();
+    rc.arc(0, 0, 30, 0, 6.2832);
+    rc.fill();
+    const rainTex = new THREE.CanvasTexture(rcv);
+    this.rainMat = new THREE.PointsMaterial({ color: 0x9ab8d8, size: 0.3, transparent: true, opacity: 0, depthWrite: false, alphaMap: rainTex });
     this.snowMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.3, transparent: true, opacity: 0, depthWrite: false, alphaMap: makeShadowTexture() });
     this.points = new THREE.Points(geo, this.rainMat);
     this.points.frustumCulled = false;

@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: rain learns to fall)
+
+**Fixed — spring rain read as static dots, "fireflies at noon".** The logged open item was right and the code comment was lying: `Weather`'s rain material carried the round `makeShadowTexture()` alphaMap the comment claimed were "thin streaks", so at size 0.2 every drop drew as a soft round speck — against a pale noon sky, fireflies. Rain now gets its own canvas sprite: an opaque black field with one elongated soft dash (white→black on the green channel, the same rule `makeShadowTexture` documents, squashed to 30 % width and stretched the full height), and the point size moved 0.2 → 0.3 so the dash survives at phone distances. Snow and hail keep the round flake — snowfall should not streak. Two reads by eye: the first cut (dash at 16 % width, size 0.26) anti-aliased back into dots at ~8 px on screen; at 30 % the frame shows vertical dashes of varying length over sky and grass at 1280x800, and holds at 390x844.
+
+**Note struck — the phone menu chips.** The carried open item ("~33 px tall, under the 44 px ideal; a proper phone menu sheet would be the real fix") was already stale: the sheet landed with the swipe-to-dismiss pass — one 48 px ☰ chip on touch opening the sheet, the four corner chips gone in that layout (index.html `#menu-btn`, the sheet wiring in main.js). Struck.
+
+**Verification:** `node --check` clean; fresh session (?v=r2): noon + forced rain ramps to op 0.67 at size 0.3; desktop and phone frames judged by eye across two dash widths; console at 0 errors (known UMD warning only); touch layout untouched — no HUD changes this tick.
+
 ## 2026-12-06 (batch: dedup — one midnight sky, not two)
 
 **Removed — the duplicate noctilucent (batch 9's mistake, grepped out).** The batch-9 section below added `class Noctilucent` (fx.js), achievement 188 "The Night's Blue Hour" and a `noctil()` hook for a sky the valley already had: night-shining clouds have lived in main.js all along — four additive ripple bands at r 380, canvas-drawn, gated to clear nights past `nightFactor > 0.6`, with their own witness toast and the original 'noctilucent' chip ("Night-Shining Clouds"). Two systems drawing one sky, two witnesses for one moment, and a duplicate id in the achievement array — the chip count and the journal would both lie. Out with all of it: the fx class, the main.js instance + update/witness block + hook, and the duplicate story.js entry. The inventory-grep rule exists for exactly this; it ran one batch late.
@@ -596,7 +604,7 @@ Headless play-through on a local server plus a live-site smoke: title, Chapter I
 
 **Open (for the feature loops):**
 - ~~Fog banks wash out close actors~~ **Corrected after a controlled test:** a forced fog bank at mix 1 reads as intended haze and the rider is crisp once it clears; the washed-out frames that started this note turned out to have the camera pitched up (stargaze left on), not fog. No change made. If a close-range wash is ever seen with a level camera, cap the FogExp2 density instead.
-- Spring rain reads as sparse static dots rather than streaks; it looks like fireflies at noon.
+- ~~Spring rain reads as sparse static dots rather than streaks; it looks like fireflies at noon~~ Fixed 2026-12-06 (rain-streak batch): rain got its own elongated dash sprite at size 0.3; snow keeps the round flake.
 - ~~Stargaze in daylight raises the camera but the constellations only fade in after dark~~ Fixed in the sky pass below: K in daylight now answers with a toast and leaves the camera alone.
 - ~~The toast line sits ~4 px under the 2x2 chip grid in portrait~~ Fixed in the sky pass below (top 147 -> 154).
 - ~~Touch button glyphs (O P X Y M) have no legend~~ Fixed in the sky pass below: the touch hint now lists every button.
@@ -674,7 +682,7 @@ Headless play-through on a local server plus a live-site smoke: title, Chapter I
 - ~~The stamina bar sat on the thumb cluster in every touch layout (the earlier portrait pass missed it — it was not in the measured element list)~~ — portrait moves it to the empty band under the prompt stack, landscape tucks it under the menu chips; both re-measured clean.
 
 **Open (non-critical, carried):**
-- The phone menu chips are ~33 px tall in portrait and ~30 px in landscape — tappable, but under the 44 px ideal; a proper phone menu sheet would be the real fix.
+- ~~The phone menu chips are ~33 px tall in portrait and ~30 px in landscape — tappable, but under the 44 px ideal; a proper phone menu sheet would be the real fix~~ Stale, struck 2026-12-06: the phone menu sheet landed with the swipe-to-dismiss pass — one 48 px ☰ chip on touch, corner chips gone in that layout.
 
 ## 2026-12-06 audit (post hens/moths/ringlets + squirrels/snails/vane)
 
