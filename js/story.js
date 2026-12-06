@@ -301,7 +301,10 @@ const ACHIEVEMENTS = [
   { id: 'windhover', name: 'Wind Hover', desc: 'Watch the kestrel hang in the meadow air, then drop like a dropped stone.' },
   { id: 'cliffcircles', name: "The Cliff's Cartographers", desc: 'Stand on the Windward Cliffs while the gulls draw their circles over the light.' },
   { id: 'hedgehogdusk', name: "Evening's Little Passenger", desc: 'Meet a hedgehog foraging in the autumn dusk, and let it uncurl.' },
-  { id: 'riverremembers', name: 'The River Remembers', desc: 'Ride the night ford and watch a teal wake glow behind you.' }
+  { id: 'riverremembers', name: 'The River Remembers', desc: 'Ride the night ford and watch a teal wake glow behind you.' },
+  { id: 'springlambs', name: 'Lambs of the Green Hour', desc: 'Two lambs trot behind the ewes in spring — follow them a while.' },
+  { id: 'fawnbed', name: 'Who Hides in the Fern', desc: 'Find a fawn bedded in the fern, and let it run to cover.' },
+  { id: 'bramblebite', name: "The Bramble's Bounty", desc: 'Pick bramble berries from the hedge in late summer or autumn.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
