@@ -1599,6 +1599,78 @@
     }
   });
 
+  // ----- a patchwork balloon crosses the valley by day: the sky gets a landmark -----
+  const balloon = (() => {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+    const cx = cv.getContext('2d');
+    const gores = ['#c8503a', '#e8d8b0', '#d89030', '#e8d8b0'];
+    for (let i = 0; i < 8; i++) {
+      cx.fillStyle = gores[i % 4];
+      cx.fillRect(i * 32, 0, 32, 128);
+      cx.fillStyle = 'rgba(60,40,25,0.35)';
+      cx.fillRect(i * 32, 0, 2, 128);
+    }
+    const g = new THREE.Group();
+    const env = new THREE.Mesh(new THREE.SphereGeometry(6, 18, 14),
+      new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(cv) }));
+    env.scale.set(1, 1.18, 1); env.position.y = 10;
+    g.add(env);
+    const basket = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.0, 1.3),
+      new THREE.MeshLambertMaterial({ color: 0x6b4a30 }));
+    g.add(basket);
+    const ropeMat = new THREE.MeshLambertMaterial({ color: 0x3c2a1c });
+    for (const sx of [-0.55, 0.55]) for (const sz of [-0.55, 0.55]) {
+      const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.6, 4), ropeMat);
+      rope.position.set(sx, 1.7, sz);
+      g.add(rope);
+    }
+    // the burner's flicker, warm under the envelope
+    const fcv = document.createElement('canvas'); fcv.width = fcv.height = 64;
+    const fc = fcv.getContext('2d');
+    const gr = fc.createRadialGradient(32, 32, 2, 32, 32, 30);
+    gr.addColorStop(0, 'rgba(255,190,90,0.95)');
+    gr.addColorStop(0.5, 'rgba(255,140,50,0.4)');
+    gr.addColorStop(1, 'rgba(255,120,40,0)');
+    fc.fillStyle = gr; fc.fillRect(0, 0, 64, 64);
+    const flame = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: new THREE.CanvasTexture(fcv), transparent: true,
+      depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+    }));
+    flame.position.y = 3.1; flame.scale.set(1.6, 1.6, 1);
+    g.add(flame);
+    g.visible = false;
+    scene.add(g);
+    return { g, flame };
+  })();
+  let balloonT = 650, balloonDone = false;
+
+  // ----- bees work the apiary and the wildflower meadow by day -----
+  const bees = (() => {
+    const centers = [[126, 186], [58, 216]];
+    const bodyGeo = new THREE.SphereGeometry(0.07, 6, 5);
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0xc89018 });
+    const wingGeo = new THREE.PlaneGeometry(0.1, 0.06);
+    const wingMat = new THREE.MeshBasicMaterial({
+      color: 0xf4f8ff, transparent: true, opacity: 0.45,
+      side: THREE.DoubleSide, depthWrite: false
+    });
+    const list = [];
+    for (let i = 0; i < 8; i++) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.scale.set(1.5, 1, 1);
+      g.add(body);
+      const wl = new THREE.Mesh(wingGeo, wingMat); wl.position.set(-0.06, 0.05, 0); g.add(wl);
+      const wr = new THREE.Mesh(wingGeo, wingMat); wr.position.set(0.06, 0.05, 0); g.add(wr);
+      scene.add(g);
+      list.push({
+        g, wl, wr, c: centers[i % 2], r: 1.4 + Math.random() * 1.8,
+        a: Math.random() * 6.28, sp: 1.1 + Math.random() * 0.8, ph: Math.random() * 6.28
+      });
+    }
+    return list;
+  })();
+
   // ----- migration: the geese cross the valley in V at first and last light -----
   let migActive = false, migDone = {}, migT = 0, migSeen = false, migHonkT = 0, migZ = 150;
   const migGroup = new THREE.Group();
@@ -5161,6 +5233,43 @@
           unlockAch('willowshade');
         }
       }
+      // ----- the balloon crosses by day; the bees work their flowers -----
+      {
+        const bFly = lastDayLight > 0.25 && weather.type !== 'rain' && weather.type !== 'snow';
+        balloon.g.visible = bFly;
+        if (bFly) {
+          balloonT += dt * 2.6;
+          const bx = -650 + (balloonT % 1300);
+          const bz = -260 + Math.sin(balloonT * 0.004) * 140;
+          const by = terrainHeight(bx, bz) + 48 + Math.sin(balloonT * 0.05) * 5;
+          balloon.g.position.set(bx, by, bz);
+          const now = performance.now();
+          balloon.flame.scale.set(
+            1.6 * (0.75 + 0.25 * Math.sin(now * 0.012)),
+            1.6 * (0.8 + 0.4 * Math.sin(now * 0.021)), 1);
+          balloon.flame.material.opacity = 0.55 + 0.35 * Math.sin(now * 0.017);
+          if (!balloonDone && Math.hypot(rider.pos.x - bx, rider.pos.z - bz) < 90) {
+            balloonDone = true;
+            unlockAch('crosswinds');
+            showToast('A patchwork balloon crosses the valley — someone up there is waving back.', 5000, true);
+          }
+        }
+        const beeOn = lastDayLight > 0.3 && (season === 'spring' || season === 'summer') && weather.type === 'none';
+        for (const b of bees) {
+          b.g.visible = beeOn;
+          if (!beeOn) continue;
+          b.a += dt * b.sp;
+          const now = performance.now();
+          b.g.position.set(
+            b.c[0] + Math.cos(b.a) * b.r + Math.sin(now * 0.003 + b.ph) * 0.4,
+            terrainHeight(b.c[0], b.c[1]) + 1.1 + Math.sin(now * 0.0021 + b.ph) * 0.3,
+            b.c[1] + Math.sin(b.a) * b.r + Math.cos(now * 0.0026 + b.ph) * 0.4);
+          b.g.rotation.y = -b.a;
+          const fl = Math.sin(now * 0.09 + b.ph) * 0.9;
+          b.wl.rotation.z = 0.5 + fl;
+          b.wr.rotation.z = -0.5 - fl;
+        }
+      }
       // ----- migration: a V of geese crosses once per season, at first or last light -----
       {
         const migr = (season === 'spring' || season === 'autumn') && !migActive && !migDone[season] &&
@@ -6020,7 +6129,7 @@
     buried: () => (buried ? buried.def.id : null),
     dig: () => { digT = 2.4; return true; },
     stone: () => (skipStone ? skipStone.skips : -1),
-    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();
