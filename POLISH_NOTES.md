@@ -2,13 +2,23 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+
+## 2026-12-06 (batch: the ledger of the sky, audited)
+
+**Fixed — a second achievement pair shared one id.** `starwish` and the constellation reader were both `stargazer` in the table (the shooting-star wish at story.js:191, "Reader of the Stars" unlocked in toggleStargaze at main.js:6412). Same id-keyed guard as the skater pair: whichever fired first kept the id, the other could never toast, and the list could never complete. The wish is now `starwish` (story + its unlock at main.js:6668); the constellation reader keeps `stargazer`.
+
+**Added — `audit-achievements.js`, a repeatable QA pass.** The duplicate slipped past review twice because nothing checks the table against the unlock calls. The script counts every `{ id: '…', name:` entry, every `unlockAch('…')` call and every dynamic `ach: '…'` reference (the six vistas unlock through `unlockAch(inV.ach)`), and reports duplicate ids, unlock ids missing from the table, and table entries that can never fire. It exits non-zero on any finding, so future batches can run it before shipping.
+
+**Trap, recorded — the audit's own regex was lying.** The first run reported 195 entries against a HUD total of 203, and "clean". Eight ids carry underscores or capitals (`first_ride`, `night_rider`, `vistaCliffs` … `vistaFalls`) and a `[a-z0-9]+` pattern silently drops them from both sides of the check — the same class of silent-skip bug as the duplicate keys themselves. Loose patterns (`[A-Za-z0-9_]+`) now cover all 203. Lesson: when a count disagrees with the number the game itself displays, the checker is wrong before the code is.
+
+**Housekeeping — four doubled section headings** from earlier batches (a repeated heading line) removed; the log reads clean top to bottom.
+
+
 ## 2026-12-06 (batch: the lantern gets a thumb of its own)
 
 **Fixed — phones could never light the lantern.** The inventory of touch buttons turned up a missing verb: thirteen thumbs for thirteen verbs, but the lantern — the game's signature night light, moths and all — had no touch path at all, no button and no legend entry, so on a phone it was simply unreachable. A 🏮 button joins the right column in all three layouts (own slot beside the cam row in portrait, beside stargaze on narrow, under the cam in landscape), wires through the same `tap(…, 'KeyG')` path as everything else, and the touch legend now lists it. Verified: tapping it flips the persisted lantern flag both ways, and a night phone screenshot shows the lit glyph and the warm pool of light on the rider under the aurora.
 
 **Fixed — a pre-existing 4 px sliver on tablet-width touch windows.** Measuring all fourteen buttons pairwise after the addition surfaced a latent overlap the earlier passes never measured (they measured 390×844, 640×800, 844×390 — all under 700 px): between 701 and 1049 px wide the default block's 5/13 vw columns pinch the 64 px circles, and the wide E button (84 px) crossed the gallop button by 4 px. A five-line media block opens the second column to 17 vw in exactly that band. Verified: zero overlaps and zero off-screen buttons across six viewports — 390×844, 844×390, 768×1024, 1000×700, 1040×760, 1280×720 — with all fourteen buttons up.
-
-## 2026-12-06 (batch: winter answers the hooves; a calm ride for tired eyes)
 
 ## 2026-12-06 (batch: winter answers the hooves; a calm ride for tired eyes)
 
@@ -22,13 +32,9 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 ## 2026-12-06 (batch: the sky wears its whole crown)
 
-## 2026-12-06 (batch: the sky wears its whole crown)
-
 **Added — the parhelic circle and its tangent arcs.** On the same cold, clear, low-sun air that raises the sun's two siblings, a white horizontal band now runs the width of the sky through the sun, and a small arc curls tangent over each dog. Three extra meshes inside the existing sundogs group (a 240 m additive band, two ring-segment arcs seated so their crowns touch the dogs' tops), easing on its own clock on the sundogs' gate — the same crystals and the same sun make the circle physically, so it shares their trigger. Achievement 203, "The Sky's Full Crown", fires with its own verse; the HUD total reads 203. Verified headless at the morning light (band 0.28 dayLight): `parh()` eases 0.4 → 0.61, the band reads across the sky in a screenshot facing the sun, the arcs show faintly over the dogs, and depth is right — the band hides behind a nearer house and only runs over the far mountains.
 
 **Honest note — the arcs are the faintest element, and that is faithful.** In the field the upper tangent arcs are the hardest part of the crown to see against a bright sky; here they read as a suggestion at dawn and will read a shade stronger at dusk. The band and the dogs carry the moment. If a future pass wants the arcs bolder, raise `arcMat`'s ceiling, not the band's — the band at full width is already at the edge of "pretty" and "stripe across the frame".
-
-## 2026-12-06 (batch: the frozen river breathes, and two ice bugs die)
 
 ## 2026-12-06 (batch: the frozen river breathes, and two ice bugs die)
 
@@ -39,8 +45,6 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 **Fixed — the wade cap made "Mirror of Ice" nearly unreachable.** horse.js clamps speed to 5.2 whenever the rider is under the waterline — right for a shallow crossing, wrong on the ice, because the channel bed sits below the waterline. A gallop on the frozen river was silently capped at trot-plus, so the glide (and its achievement at speed > 8) could only ever fire on the raised bank edge inside the ice window. The cap now skips when `ice < 1`, and the wade splash (rings, spray, plop, and its own `ford` achievement) got the same guard so the ice no longer throws water rings. Verified: gallop down the channel reaches 25.5 on ice 0.16 and unlocks `skater`; unfrozen wading is untouched (the guard only adds the ice condition).
 
 **Trap, recorded — the browser caches the file you forgot you touched.** Three verification rounds "failed" with the speed still capped at 5.2 because the page kept serving a stale `horse.js`: the `?v=` query busts index.html only, and python http.server's Last-Modified lets the browser heuristically cache a script whose last edit was long ago. Fresh-edited files revalidate (that is why the steam and sign edits showed up), an old one does not. When a probe contradicts the code on disk, close the browser before debugging the code.
-
-## 2026-12-06 (batch: winter settles on the things you pause on)
 
 ## 2026-12-06 (batch: winter settles on the things you pause on)
 

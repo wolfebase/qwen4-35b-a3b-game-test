@@ -6659,13 +6659,13 @@
       // handled by talking to Mara; nudge player if they ride past without stopping
     }
 
-    // shooting stars: count them for the stargazer achievement
+    // shooting stars: count them for the starwish achievement
     const wasActive = shootingStars.active;
     if (wasActive && !shootingStars._counted) {
       shootingStars._counted = true;
       starsSeen++;
       showToast('✦ A shooting star crosses the sky. (' + starsSeen + '/3)', 2500);
-      if (starsSeen >= 3) unlockAch('stargazer');
+      if (starsSeen >= 3) unlockAch('starwish');
     }
     if (!shootingStars.active) shootingStars._counted = false;
 

@@ -188,7 +188,7 @@ const ACHIEVEMENTS = [
   { id: 'leaper',       name: 'Fearless',          desc: 'Clear all three logs on the fields road.' },
   { id: 'lamplighter',  name: 'Lamplighter',       desc: 'Light every lantern along the roads.' },
   { id: 'angler',       name: 'Angler',            desc: 'Catch a fish at the Blue Spring.' },
-  { id: 'stargazer',    name: 'Wish Upon a Star',  desc: 'Watch three shooting stars on a single night ride.' },
+  { id: 'starwish',     name: 'Wish Upon a Star',  desc: 'Watch three shooting stars on a single night ride.' },
   { id: 'afterglow',    name: 'Afterglow',          desc: 'Watch a rainbow rise after the rain.' },
   { id: 'foxwhisperer', name: 'Fox Whisperer',      desc: 'Come within a hoofstep of a wild fox.' },
   { id: 'wishfinder',   name: 'Wishfinder',         desc: 'Find all five wishing stones.' },
