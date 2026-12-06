@@ -1529,6 +1529,34 @@
     }
   });
 
+  // ----- migration: the geese cross the valley in V at first and last light -----
+  let migActive = false, migDone = {}, migT = 0, migSeen = false, migHonkT = 0, migZ = 150;
+  const migGroup = new THREE.Group();
+  migGroup.visible = false;
+  const migBirds = [];
+  {
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x2a2622 });
+    const bodyGeo = new THREE.ConeGeometry(0.09, 0.55, 5);
+    const wingGeo = new THREE.BoxGeometry(0.62, 0.02, 0.2);
+    for (let i = 0; i < 7; i++) {
+      const b = new THREE.Group();
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.rotation.x = Math.PI / 2;
+      b.add(body);
+      for (const side of [-1, 1]) {
+        const pivot = new THREE.Group();
+        const wing = new THREE.Mesh(wingGeo, bodyMat);
+        wing.position.x = side * 0.36;
+        pivot.add(wing);
+        b.add(pivot);
+      }
+      b.rotation.y = Math.PI / 2;
+      migGroup.add(b);
+      migBirds.push(b);
+    }
+    scene.add(migGroup);
+  }
+
   // ----- deep winter: icicles under the eaves, drifts in the corners -----
   {
     const iceMat = new THREE.MeshLambertMaterial({ color: 0x9fc4d8, transparent: true, opacity: 0.95 });
@@ -1939,6 +1967,7 @@
     tap('t-map', 'KeyM');
     tap('t-photo', 'KeyP');
     tap('t-throw', 'KeyX');
+    tap('t-snow', 'KeyO');
     tap('t-gallery', 'KeyY');
   }
   window.addEventListener('keydown', e => {
@@ -5040,6 +5069,45 @@
       if (nightFactor > 0.6 && weather.type !== 'rain' && Math.random() < dt * 0.12) audio.cricket();
       frogChorus.update(dt, nightFactor, season, rider.pos, rider.speed, weather.type);
       updateSaplings(dt, nightFactor);
+      // ----- migration: a V of geese crosses once per season, at first or last light -----
+      {
+        const migr = (season === 'spring' || season === 'autumn') && !migActive && !migDone[season] &&
+          lastDayLight > 0.15 && lastDayLight < 0.6 && weather.type !== 'rain';
+        if (migr) {
+          migActive = true; migDone[season] = true; migT = 0; migSeen = false; migHonkT = 2.5;
+          migZ = rider.pos.z + 45;
+          migGroup.visible = true;
+          audio.honk();
+          showToast('Geese cross the valley in V — somebody up there is calling the roll.', 4600, true);
+        }
+        if (migActive) {
+          migT += dt * 9;
+          const span = WORLD.HALF + 60;
+          const x = -span + migT;
+          if (x > span) {
+            migActive = false;
+            migGroup.visible = false;
+          } else {
+            for (let i = 0; i < 7; i++) {
+              const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1;
+              const bx = x - row * 2.6;
+              const bz = migZ + side * row * 2.0 + Math.sin(performance.now() * 0.001 + i) * 0.4;
+              const by = terrainHeight(bx, bz) + 20 + Math.sin(migT * 0.05 + i * 1.3) * 1.2;
+              const b = migBirds[i];
+              b.position.set(bx, by, bz);
+              const flap = Math.sin(performance.now() * 0.012 + i * 0.9);
+              b.children[1].rotation.z = -0.5 * flap;
+              b.children[2].rotation.z = 0.5 * flap;
+            }
+            if (!migSeen && Math.hypot(rider.pos.x - migBirds[0].position.x, rider.pos.z - migBirds[0].position.z) < 120) {
+              migSeen = true;
+              unlockAch('migration');
+            }
+            migHonkT -= dt;
+            if (migHonkT <= 0) { migHonkT = 4 + Math.random() * 3; audio.honk(); }
+          }
+        }
+      }
       // winter play: the ice only glitters in daylight, and the ball only flies when thrown
       {
         const dayK = season === 'winter' ? Math.max(0, 1 - nightFactor * 1.6) : 0;
@@ -5860,7 +5928,7 @@
     buried: () => (buried ? buried.def.id : null),
     dig: () => { digT = 2.4; return true; },
     stone: () => (skipStone ? skipStone.skips : -1),
-    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();

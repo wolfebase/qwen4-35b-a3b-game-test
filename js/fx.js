@@ -2530,6 +2530,26 @@ class GameAudio {
     }
   }
 
+  // goose honk: two descending sawtooth calls through a bright bandpass
+  honk() {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime;
+    for (const d of [0, 0.28]) {
+      const o = this.ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(620, t + d);
+      o.frequency.exponentialRampToValueAtTime(360, t + d + 0.22);
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.8;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t + d);
+      g.gain.exponentialRampToValueAtTime(0.06, t + d + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.25);
+      o.connect(f); f.connect(g); g.connect(this.master);
+      o.start(t + d); o.stop(t + d + 0.27);
+    }
+  }
+
   // a duck quack: sawtooth glide down through a nasal bandpass, doubled
   quack() {
     if (!this.enabled) return;
