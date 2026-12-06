@@ -3524,6 +3524,132 @@ class Storks {
   }
 }
 
+// ---------- Bison: the old herd on the south meadow ----------
+class BisonHerd {
+  constructor(scene, cx, cz) {
+    this.cx = cx; this.cz = cz;
+    this.staring = false;
+    this.list = [];
+    const brown = new THREE.MeshLambertMaterial({ color: 0x4a3423 });
+    const dark = new THREE.MeshLambertMaterial({ color: 0x2e2013 });
+    const dark2 = new THREE.MeshLambertMaterial({ color: 0x241a0e });
+    const hornM = new THREE.MeshLambertMaterial({ color: 0xcfc3a6 });
+    const bodyG = new THREE.BoxGeometry(1.5, 1.35, 2.6);
+    const humpG = new THREE.SphereGeometry(0.8, 8, 6);
+    const mantleG = new THREE.BoxGeometry(1.62, 1.0, 1.2);
+    const skullG = new THREE.BoxGeometry(0.72, 0.8, 1.05);
+    const muzzleG = new THREE.BoxGeometry(0.5, 0.42, 0.5);
+    const hornG = new THREE.ConeGeometry(0.09, 0.4, 5);
+    const legG = new THREE.BoxGeometry(0.3, 1.0, 0.3);
+    const tailG = new THREE.BoxGeometry(0.13, 0.8, 0.13);
+    // four old ones and a calf, scattered across the herd's ground
+    const spots = [[0, 0, 1], [9, 4, 0.95], [-8, 6, 1.05], [4, -9, 0.9], [2, 5, 0.6]];
+    for (const [ox, oz, s] of spots) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(bodyG, brown);
+      body.position.y = 1.5;
+      g.add(body);
+      const hump = new THREE.Mesh(humpG, dark);
+      hump.scale.set(0.95, 0.75, 1.05);
+      hump.position.set(0, 2.15, -0.55);
+      g.add(hump);
+      const mantle = new THREE.Mesh(mantleG, dark);
+      mantle.position.set(0, 1.85, -0.8);
+      g.add(mantle);
+      const head = new THREE.Group();
+      head.position.set(0, 1.75, 1.25);
+      const skull = new THREE.Mesh(skullG, dark);
+      skull.position.set(0, 0, 0.35);
+      head.add(skull);
+      const muzzle = new THREE.Mesh(muzzleG, dark2);
+      muzzle.position.set(0, -0.25, 0.95);
+      head.add(muzzle);
+      for (const sx of [-1, 1]) {
+        const h = new THREE.Mesh(hornG, hornM);
+        h.position.set(sx * 0.4, 0.35, 0.45);
+        h.rotation.z = sx * -0.7;
+        h.rotation.x = -0.4;
+        head.add(h);
+      }
+      g.add(head);
+      const legs = [];
+      for (const [lx, lz] of [[-0.5, 0.85], [0.5, 0.85], [-0.5, -0.85], [0.5, -0.85]]) {
+        const leg = new THREE.Mesh(legG, dark2);
+        leg.position.set(lx, 0.5, lz);
+        g.add(leg);
+        legs.push(leg);
+      }
+      const tail = new THREE.Mesh(tailG, dark);
+      tail.position.set(0, 1.5, -1.35);
+      g.add(tail);
+      g.scale.setScalar(s);
+      const b = {
+        g, head, legs, s,
+        hx: cx + ox, hz: cz + oz,
+        tx: cx + ox, tz: cz + oz,
+        state: 'graze', st: 3 + Math.random() * 9,
+        heading: Math.random() * Math.PI * 2,
+      };
+      g.position.set(b.tx, terrainHeight(b.tx, b.tz), b.tz);
+      g.rotation.y = b.heading;
+      this.list.push(b);
+      scene.add(g);
+    }
+  }
+  update(dt, t, riderPos) {
+    this.staring = false;
+    for (const b of this.list) {
+      b.st -= dt;
+      const dx = riderPos.x - b.g.position.x, dz = riderPos.z - b.g.position.z;
+      const d = Math.hypot(dx, dz);
+      const turn = (want, rate) => {
+        let err = want - b.heading;
+        while (err > Math.PI) err -= Math.PI * 2;
+        while (err < -Math.PI) err += Math.PI * 2;
+        b.heading += THREE.MathUtils.clamp(err, -dt * rate, dt * rate);
+      };
+      if (b.st <= 0) {
+        if (d < 6 && b.state !== 'trot') { b.state = 'trot'; b.st = 5; }
+        else if (b.state === 'graze' || b.state === 'walk') {
+          if (d < 30 && Math.random() < 0.55) { b.state = 'stare'; b.st = 4 + Math.random() * 3; }
+          else if (b.state === 'graze') {
+            b.state = 'walk'; b.st = 6 + Math.random() * 8;
+            const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 10;
+            b.tx = b.hx + Math.cos(a) * r; b.tz = b.hz + Math.sin(a) * r;
+          } else { b.state = 'graze'; b.st = 6 + Math.random() * 10; }
+        } else { b.state = 'graze'; b.st = 5 + Math.random() * 9; }
+      }
+      let move = 0, headT = 0.62;
+      if (b.state === 'walk') {
+        const wx = b.tx - b.g.position.x, wz = b.tz - b.g.position.z;
+        const wd = Math.hypot(wx, wz);
+        if (wd > 1) { move = 1.1; turn(Math.atan2(wx, wz), 0.8); headT = 0.35; }
+        else { b.state = 'graze'; b.st = 6 + Math.random() * 8; }
+      } else if (b.state === 'trot') {
+        move = 5.2; turn(Math.atan2(-dx, -dz), 2.2); headT = 0.05;
+      } else if (b.state === 'stare') {
+        turn(Math.atan2(dx, dz), 1.4); headT = 0.05;
+        this.staring = true;
+      } else {
+        headT = 0.62 + Math.sin(t * 0.7 + b.hx) * 0.09;
+        const dh = Math.hypot(b.g.position.x - b.hx, b.g.position.z - b.hz);
+        if (dh > 8) { move = 0.5; turn(Math.atan2(b.hx - b.g.position.x, b.hz - b.g.position.z), 0.6); headT = 0.4; }
+      }
+      if (move > 0) {
+        b.g.position.x += Math.sin(b.heading) * move * dt;
+        b.g.position.z += Math.cos(b.heading) * move * dt;
+      }
+      b.g.position.y = terrainHeight(b.g.position.x, b.g.position.z);
+      b.g.rotation.y = b.heading;
+      b.head.rotation.x += (headT - b.head.rotation.x) * Math.min(1, dt * 3);
+      const sw = b.state === 'trot' ? 0.6 : b.state === 'walk' ? 0.28 : (move > 0 ? 0.12 : 0);
+      for (let i = 0; i < 4; i++) {
+        b.legs[i].rotation.x = sw > 0 ? Math.sin(t * (b.state === 'trot' ? 9 : 4) + i * 1.9) * sw : b.legs[i].rotation.x * Math.max(0, 1 - dt * 6);
+      }
+    }
+  }
+}
+
 // ---------- Foxes: shy wild foxes that appear at dawn and dusk ----------
 class Foxes {
   constructor(scene, spawns) {

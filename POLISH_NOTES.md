@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (bison pass)
+
+**Added:** a bison herd on the south meadow's far edge (60, 262) — four old ones and a calf, brown-boxed with a shoulder hump, shaggy mantle and cream horns, ~50 m off the default spawn so the first thing a free-roam rider can turn toward is living weight. States: graze (head down, bobbing, slow leash back to home ground), walk, stare (a rider inside 30 m pulls some animals' heads up to look back for 4-7 s), trot (crowd within 6 m and they roll out at 5 m/s). Legs swing while walking, heads lerp between poses, everything follows terrainHeight. Stare witness unlocks achievement 153, "Thunder on the Grass". New hook `__game.bison()`.
+
+**Verified headless:** syntax clean; teleports west/east/inside the herd probed all four states (graze at distance, stare fired, trot when crowded), achievement unlocked, and both screenshots judged by eye — the herd reads as humped brown cliffs grazing among the meadow flowers, feet planted, clear of the barn, road and river. Console clean (0 errors; known three.js deprecation warning only).
+
+**Open (non-critical):** the mantle hides most of the body color in shadow, so at distance the herd reads near-black rather than brown — a one-notch lighter body would sell the hide. No winter treatment yet: no breath in the cold air while the horse has its BreathPuffs, and no shaggier silhouette. The calf never grows up or leaves the herd.
+
 ## 2026-12-06 (storks pass)
 
 **Added:** a stork pair at the farmstead. Nest pole (post + platform + torus nest) stands to the right of the barn, platform at eave height, clear of the roof line. Two adults and — spring/summer only — two chicks in the nest; idle on the pole at first/last light, grazing the ground near the farm otherwise. At dawn/dusk the adults take off on a 26 s arcing crossing (flapping wings, black wingtips, ~16 m above the ridge) and settle back with an 80 s cool; winter empties the nest and freezes any crossing mid-flight until spring. Witnessing the crossing unlocks achievement 152, "Home by the Long Light", with a toast. New hook `__game.storks()` for probes.
