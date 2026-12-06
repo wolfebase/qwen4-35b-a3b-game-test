@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (companion pass: Bramble has ears, and opinions)
+
+**Added:** ear language and the pat. The ears existed as cones on the neck pivot and never moved; they now talk — idle flicks at random, pinned back in rain or blizzard, forward at a gallop. And a tap on the horse's neck (pointerdown raycast against the horse group — one path for touch and mouse) makes Bramble dip his muzzle toward the hand, flick both ears, nicker (two warm triangle blips added to the existing audio class), and tick the phone for 20 ms. First pat unlocks achievement 182 "Old Friends". The muzzle dip is additive *after* the horse's own update, so it never fights the gait/graze animations that rewrite `neckPivot` every frame. Hooks `pat()` / `patDbg()`.
+
+**What the probe caught (world logic, not a bug):** clicking the horse during a story dialogue does nothing, because `#dialogue` is a full-screen click-to-advance catcher on purpose — the box says "click or press E", and while `dlg-open` the thumb controls are deliberately faded. So patting is a between-dialogue gesture; once the dialogue closes, a real mouse click on the horse pats it (patT 0.88 in the probe). If pat ever needs to work during dialogue the catcher would have to yield the horse's region — not worth the complexity yet.
+
+**Verification:** `node --check` clean; probe: idle flick seen inside a 5 s sample, `pat()` hook fires and unlocks oldfriends (chip reads n/182), real click raycast pats after the dialogue closes, rain sets both ears to -0.7 (pinned) with the screenshot judged by eye; 0 console errors.
+
+**Open (non-critical):** the nicker is two soft blips — it reads as a warm grunt at arm's length, but if it ever sounds like a bird the fix is a nasal sawtooth with a faster pitch drop, not a new instrument.
+
 ## 2026-12-06 (skater pass: a glider on the frozen river)
 
 **Added:** a winter skater. Deep winter (seasonSnowMix > 0.6) puts a lone skater on the river, running the channel's whole length at 3.4 m/s — position on the centerline `riverX(z)`, heading from the curve's slope, leaning into every bend with a roll about the yawed forward axis, two staggered blades so the stance reads as skating not standing. At the far end it fades into the white and reappears at the channel's head; a pivot at that speed would read as a glitch. It lives only while the river is frozen and the rider is within 140 m — hidden and zero-cost the rest of the year. Witness: first skate within 26 m unlocks achievement 181 "The River Runs Skates". Hook `skaterDbg()`.

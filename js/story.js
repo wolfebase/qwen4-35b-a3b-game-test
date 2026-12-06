@@ -353,7 +353,8 @@ const ACHIEVEMENTS = [
   { id: 'grainscatter', name: 'Scatter and Gather', desc: 'Stop in the hen yard and scatter a handful of grain — three hens will forget everything else.' },
   { id: 'snowroller', name: 'Snow Rollers', desc: 'In deep winter with the wind up, catch the fresh snow drummed into growing rolls across an open field.' },
   { id: 'tumbleweed', name: 'The Rolling Country', desc: 'On a gust front in summer or autumn, watch a tumbleweed — a dead ball of grass — run the fields past you.' },
-  { id: 'skater', name: 'The River Runs Skates', desc: 'In deep winter, catch a skater running the frozen river’s whole length, leaning into every bend of the channel.' }
+  { id: 'skater', name: 'The River Runs Skates', desc: 'In deep winter, catch a skater running the frozen river’s whole length, leaning into every bend of the channel.' },
+  { id: 'oldfriends', name: 'Old Friends', desc: 'Pat Bramble mid-ride — a tap on his neck, no words needed.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

@@ -2367,6 +2367,24 @@ class GameAudio {
     }
   }
 
+  // nicker: a soft nasal two-blip, low and warm — the horse's thank-you
+  nicker() {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime;
+    for (const [f0, f1, delay] of [[340, 210, 0], [300, 180, 0.16]]) {
+      const o = this.ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(f0, t + delay);
+      o.frequency.exponentialRampToValueAtTime(f1, t + delay + 0.14);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t + delay);
+      g.gain.exponentialRampToValueAtTime(0.12, t + delay + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + delay + 0.2);
+      o.connect(g).connect(this.master);
+      o.start(t + delay); o.stop(t + delay + 0.25);
+    }
+  }
+
   // owl call: two soft descending hoots
   hoot() {
     if (!this.enabled) return;
