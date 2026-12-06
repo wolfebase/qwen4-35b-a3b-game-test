@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (skater pass: a glider on the frozen river)
+
+**Added:** a winter skater. Deep winter (seasonSnowMix > 0.6) puts a lone skater on the river, running the channel's whole length at 3.4 m/s — position on the centerline `riverX(z)`, heading from the curve's slope, leaning into every bend with a roll about the yawed forward axis, two staggered blades so the stance reads as skating not standing. At the far end it fades into the white and reappears at the channel's head; a pivot at that speed would read as a glitch. It lives only while the river is frozen and the rider is within 140 m — hidden and zero-cost the rest of the year. Witness: first skate within 26 m unlocks achievement 181 "The River Runs Skates". Hook `skaterDbg()`.
+
+**Why the river and not the willow pond:** the first draft looped an ellipse around the willow, and a terrain probe killed it on the spot — the Blue Spring is a two-metre pool at the bottom of a deep bowl (floor at -20 against a water line of -6), so an 8/12 m loop would have floated the skater in mid-air over the bowl. The river is the one wide frozen surface in the valley, and it already has winter language (the Mirror of Ice glide, the ice tint).
+
+**Verification:** `node --check` clean; probe: winter set through `#set-season` (input+change), skater visible and running (z 57→61 between samples, x tracking `riverX`), witness fires, screenshot judged by eye — figure on the pale ice sheet between the reeds, on the channel, nothing floating; 0 console errors.
+
+**Open (non-critical):** the screenshot also showed the swans resting on the winter ice sheet rather than an open-water lead. It reads as still-life rather than wrong, but if it ever reads as odd the fix is a never-frozen lead near the spring's upwelling, not fewer swans.
+
 ## 2026-12-06 (tumbleweed pass: the dry-season gusts carry the meadow's dead balls)
 
 **Added:** tumbleweeds. In summer or autumn, when the gust-front wave (the same `gustAt` that makes the meadow ripple) runs high over the rider's patch, dead grass balls tear loose 30-90 m out and run the field at 2.6-5.2 m/s — rolling on their axle (spin = v/r), hopping slightly on the gust, shoved around a quarter-radian at a time by the wandering wind, living 18-34 s before they fade, and gone if they roll into water or more than 150 m from the rider. Two draws per weed: a solid low-poly icosahedron core under a wireframe twig cage — the cage's silhouette is what sells the roll at phone distance. Max two at a time, one torn loose every 6-14 s while a gust holds. Witness: first weed running within 26 m unlocks achievement 180 "The Rolling Country". Hooks `weeds()` / `forceWeed()`.
