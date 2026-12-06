@@ -2573,6 +2573,8 @@
   // aurora water: the river carrying the green when the aurora is out
   const auroraWater = new AuroraWater(scene);
   let awSeen = false;
+  // sun-shower bow: the rainbow that rises inside a passing shower
+  let rbCell = null;
   let bisonSeen = false;
   bisonHerd.onWitness = () => {
     if (bisonSeen) return;
@@ -7418,6 +7420,18 @@
         unlockAch('moonbow');
         showToast("A moonbow — the rain's memory drawn in pale light, where the sun set.", 5200, true);
       }
+    }
+    // sun-shower bow: the afterglow waits for rain to clear; this one rises
+    // while the shower is still falling and the sun still standing
+    if (!rbCell && showerCell.active && showerCell.op > 0.35 && showerCell.dist < 160 && lastDayLight > 0.3) {
+      rbCell = showerCell;
+      rainbow.appear();
+      unlockAch('showerbow');
+      showToast('A bow inside the shower — the sun still standing, the rain still falling, the sky bending between them.', 5200, true);
+    }
+    if (rbCell && (!showerCell.active || showerCell.op < 0.15 || showerCell.dist > 220)) {
+      rainbow.fade();
+      rbCell = null;
     }
     if (weather.type === 'rain' || (lastDayLight < 0.15 && !rainbow.moon) || (lastDayLight > 0.2 && rainbow.moon)) rainbow.fade();
     rainbow.update(dt, camera, active().pos, dayNight.time * Math.PI * 2);

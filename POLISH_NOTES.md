@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (sun-shower bow pass: rain and sun in the same frame)
+
+**Added:** the bow inside the shower. The rainbow system had one trigger — rain that clears — so a rainbow could never share a frame with its own rain. Now, while a passing shower is within 160 m of the rider with the sun still up (`lastDayLight > 0.3`), the bow rises inside the falling streaks: sun standing, rain falling, sky bending between them. It is the existing Rainbow rig re-triggered, not a copy — same torus bands, same camera-standing placement, same double-bow roll (the screenshot caught the double and earned "The Second Bow" too). Latched per cell (`rbCell`): fires once per shower, fades when the cell passes on or dies, and the afterglow/moonbow paths are untouched — the shower never sets `wasRaining`, so the two triggers cannot collide. Achievement 165, "A Bow in the Shower"; no new hook (the existing `rainbow` hook carries alpha).
+
+**Verification:** noon sun + forced cell: bow alpha 0.62 while the cell was within 150 m, witness toast + achievement fire, screenshot judged by eye — double bow arcing over the village with shower streaks falling inside it, no fight with terrain; console 0 errors; touch play untouched.
+
+**Open (non-critical):** the bow stands where the camera looks, so a player who turns away mid-shower sees it rise behind them — the rig already stands bows in view for the afterglow, and this inherits that behavior; ~~the "Second Bow" text still says "after a rain"~~ (closed same tick: the achievement desc now covers both contexts; the in-frame toast was already context-neutral).
+
 ## 2026-12-06 (aurora water pass: the river carries the sky)
 
 **Added:** aurora water. `class AuroraWater` (fx.js): when the aurora is out at night and the rider is within 30 m of the river centerline, twenty-four soft additive green patches lie on the water along the centerline, each shimmering on its own phase — the river answers the sky ribbon for ribbon. Hidden the moment the rider leaves the water or the aurora drops, so no green ever floats over dry grass. 24 instanced quads, one draw call: negligible; touch play untouched. Achievement 164, "The River Keeps the Sky"; new hook `__game.aurorawater()`.
