@@ -314,6 +314,7 @@ const ACHIEVEMENTS = [
   { id: 'parhelion', name: "The Sky's Full Crown", desc: 'With the sun’s two siblings, a white parhelic circle runs through the sky and small arcs rise from each dog — the whole crown, in the same cold air.' },
   { id: 'hawkwind', name: 'The Same Wind', desc: 'Stand still under a circling hawk and wait. Eventually it notices, folds a little, and comes down to look — two riders of the same thermal.' },
   { id: 'meadowgift', name: "A Meadow's Gift", desc: 'Stand still in a summer meadow for six unhurried breaths. Eventually one of its wings decides you are a flower, and lands to look.' },
+  { id: 'gossamer', name: 'The Valley Lets Go Its Silk', desc: 'Ride out at a walk at first light, before the sun clears the ridge, and share the meadow air with the spiders\' balloons until they brush your sleeve. Dawn is the only hour they fly.' },
   { id: 'ibexcliff', name: "The Cliff's Sure-Footed", desc: 'Meet the ibex herd picking their way along the ledges of the Windward Cliffs.' },
   { id: 'swiftlight', name: 'Swifts over the Light', desc: 'Watch the swifts dart the cliff face at first or last light.' },
   { id: 'bramblebear', name: "The Bramble's Other Guest", desc: 'Watch a bear and her cubs pick through the autumn bramble.' },

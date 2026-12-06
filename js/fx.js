@@ -2099,6 +2099,76 @@ class Butterflies {
 const _bflyHat = new THREE.Vector3();
 const _bflyUp = new THREE.Vector3();
 
+// ---------- Gossamer: spiders' balloons drifting in first-light air ----------
+// One draw call: additive points with per-particle colour, so a silk glints
+// only when its own sine says so. The field is local — particles outside the
+// ring are reseeded around the rider, so the phenomenon is findable anywhere
+// in the warm seasons, but only while the sun sits low (the dawn window).
+class Gossamer {
+  constructor(scene, count = 60) {
+    this.pos = new Float32Array(count * 3);
+    this.col = new Float32Array(count * 3);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
+    // soft round sprite: a bare PointsMaterial draws square pixels, and silk
+    // that glints as squares reads as dust on the lens, not as light
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 32;
+    const cx = cv.getContext('2d');
+    const grad = cx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.4, 'rgba(255,255,255,0.55)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    cx.fillStyle = grad;
+    cx.fillRect(0, 0, 32, 32);
+    const mat = new THREE.PointsMaterial({
+      size: 0.3, map: new THREE.CanvasTexture(cv), vertexColors: true, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
+    });
+    this.pts = new THREE.Points(geo, mat);
+    this.pts.frustumCulled = false;
+    this.pts.visible = false;
+    scene.add(this.pts);
+    this.count = count;
+    this.p = [];
+    for (let i = 0; i < count; i++) this.p.push({ sp: 0.5 + Math.random() * 0.9, ph: Math.random() * 10, age: Math.random() * 50 });
+    this.op = 0;
+    this.witness = 0;
+    this.onWitness = null;
+  }
+  _seed(i, rx, rz) {
+    const a = Math.random() * Math.PI * 2, d = 6 + Math.random() * 34;
+    const x = rx + Math.cos(a) * d, z = rz + Math.sin(a) * d;
+    this.pos[i * 3] = x;
+    this.pos[i * 3 + 1] = terrainHeight(x, z) + 0.4 + Math.random() * 2.6;
+    this.pos[i * 3 + 2] = z;
+    this.p[i].age = 0;
+  }
+  update(dt, t, riderPos, riderSpeed, sunY, clear, warm) {
+    const target = (warm && clear && sunY > 0.02 && sunY < 0.34) ? 1 : 0;
+    this.op += (target - this.op) * Math.min(1, dt * 0.4);
+    this.pts.visible = this.op > 0.02;
+    if (!this.pts.visible) { this.witness = 0; return; }
+    for (let i = 0; i < this.count; i++) {
+      const q = this.p[i];
+      q.age += dt;
+      this.pos[i * 3] += (0.55 + q.sp * 0.5) * dt * 1.1;               // gentle drift on the dawn air
+      this.pos[i * 3 + 2] += Math.sin(t * 0.4 + q.ph) * 0.35 * dt;
+      this.pos[i * 3 + 1] += Math.sin(t * q.sp + q.ph) * 0.22 * dt;
+      const dx = this.pos[i * 3] - riderPos.x, dz = this.pos[i * 3 + 2] - riderPos.z;
+      if (q.age > 50 || dx * dx + dz * dz > 2100) this._seed(i, riderPos.x, riderPos.z);
+      const g = (0.3 + 0.7 * Math.pow(Math.max(0, Math.sin(t * 1.25 + q.ph)), 3)) * this.op;
+      this.col[i * 3] = g; this.col[i * 3 + 1] = g * 0.96; this.col[i * 3 + 2] = g * 0.82;
+    }
+    this.pts.geometry.attributes.position.needsUpdate = true;
+    this.pts.geometry.attributes.color.needsUpdate = true;
+    // unhurried inside the silk: the air is shared, not outrun
+    if (riderSpeed < 6) this.witness += dt; else this.witness = 0;
+    if (this.witness > 5 && this.onWitness) { const f = this.onWitness; this.onWitness = null; f(); }
+  }
+}
+
 // ---------- Horse tracks (fading quads behind the hooves) ----------
 class Tracks {
   constructor(scene, max = 60) {
