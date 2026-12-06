@@ -3,6 +3,12 @@
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
 
+## 2026-12-06 (batch: the valley learns the sound of weather)
+
+**Added — rain and snow finally speak.** Enumerating the audio vocabulary found the biggest sensory gap in the game: rain was silent. The sky opens, streaks fall, rings pucker the puddles — and the only sound was the thunder that came after. Two looped noise voices join the wind now: a bandpassed patter for rain and a high airy hiss for snowfall, both at zero gain until the weather asks. The rain level follows the global weather *and* the local passing shower cell (distance-faded), so riding out of a cell drains the patter behind you; the snow hiss swells with the blizzard; and the wind leans in (+0.045 over its base) while a storm or blizzard is up. Verified headless: ctx running after the start gesture, rain gain 0.046 at intensity 0.83, snow 0.022 at its half level without a blizzard, both back to zero on clear, wind returning to base through its LFO band.
+
+**Note, recorded — throttle the gain events.** The drive runs every frame but only calls `setWeatherAudio` when a rounded level (0.05 steps) actually changes; `setTargetAtTime` events would otherwise pile up on the AudioParam timeline a few hundred times a minute for no audible difference. The gains do their own smoothing, so the throttle is inaudible.
+
 ## 2026-12-06 (batch: the shower gets a radiant)
 
 **Fixed — the shower was sparks, not light.** MeteorShower threw every streak in a random horizontal bearing, so the sky opened like a sprinkler. A real shower is near-parallel light diverging from one patch of sky: each shower now picks a radiant (random azimuth, 54–72° up) and births its meteors around that patch in a narrow 12% cone flying away from it. Verified headless: 29 live meteors with velocity-vs-radiant dot 0.997–1.0, and an NDC probe putting them mid-frame before a single screenshot was trusted.

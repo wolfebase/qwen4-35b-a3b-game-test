@@ -2496,6 +2496,7 @@ class GameAudio {
       this.master.connect(this.ctx.destination);
       this.enabled = true;
       this.startWind();
+      this.startRain();
     } catch (e) { this.enabled = false; }
   }
 
@@ -2552,6 +2553,41 @@ class GameAudio {
     lfoGain.gain.value = 0.025;
     lfo.connect(lfoGain).connect(this.windGain.gain);
     lfo.start();
+  }
+
+  // rain and snow get their own voices: a bandpassed patter for rain, a high
+  // airy hiss for snow. Both looped noise, gain zero until the weather asks.
+  startRain() {
+    const len = this.ctx.sampleRate * 2;
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.5;
+    this.rainGain = this.ctx.createGain();
+    this.rainGain.gain.value = 0;
+    src.connect(bp).connect(this.rainGain).connect(this.master);
+    src.start();
+    const src2 = this.ctx.createBufferSource();
+    src2.buffer = buf; src2.loop = true;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 3800;
+    this.snowGain = this.ctx.createGain();
+    this.snowGain.gain.value = 0;
+    src2.connect(hp).connect(this.snowGain).connect(this.master);
+    src2.start();
+  }
+
+  // 0..1 levels, smoothed by the gains themselves; wind leans in for storms.
+  // main.js calls this only when a rounded level actually changes.
+  setWeatherAudio(rain, snow, wind) {
+    if (!this.ctx || !this.rainGain) return;
+    const t = this.ctx.currentTime;
+    this.rainGain.gain.setTargetAtTime(rain * 0.06, t, 0.5);
+    this.snowGain.gain.setTargetAtTime(snow * 0.045, t, 0.5);
+    this.windGain.gain.setTargetAtTime(0.05 + wind * 0.045, t, 0.8);
   }
 
   // hoofbeat: filtered noise burst + low thump

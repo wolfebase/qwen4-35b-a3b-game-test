@@ -3291,6 +3291,7 @@
     }
   };
   hawks.onStoop = () => audio.kite();
+  let lastRainL = -1, lastSnowL = -1, lastWindL = -1;   // weather-audio throttle keys
   const frost = new FrostSmoke(scene);
   let frostSeen = false;
   let ffSyncSeen = false;
@@ -7153,6 +7154,19 @@
     otters.update(dt, active().pos, t);
     hawks.update(dt, t, active().pos, Math.abs(active().speed), dayNight.sunY,
       weather.type === 'rain' || blizzard.active > 0 || storm.active > 0);
+    // rain and snow get their own voices: the patter follows the local cell,
+    // the hiss is the blizzard's, and the wind leans in for storms. Throttled
+    // to rounded levels so the gain events do not pile up every frame.
+    const rainLvl = Math.min(1.3,
+      (weather.type === 'rain' ? weather.intensity : 0)
+      + (showerCell.active ? showerCell.op * Math.max(0, 1 - showerCell.dist / 140) : 0));
+    const snowLvl = weather.type === 'snow' ? weather.intensity * (0.5 + 0.5 * Math.min(1, blizzard.active)) : 0;
+    const windLvl = storm.active > 0 || blizzard.active > 0 ? 1 : 0;
+    const rl = Math.round(rainLvl * 20) / 20, sl = Math.round(snowLvl * 20) / 20;
+    if (rl !== lastRainL || sl !== lastSnowL || windLvl !== lastWindL) {
+      lastRainL = rl; lastSnowL = sl; lastWindL = windLvl;
+      audio.setWeatherAudio(rl, sl, windLvl);
+    }
     for (const o of otters.list) {
       if (!o.justSurfaced) continue;
       o.justSurfaced = false;
