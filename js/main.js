@@ -3176,6 +3176,16 @@
   const ALP_ROSE = new THREE.Color(0xf5a08c);
   let alpOp = 0, alpenglowSeen = false;
   const audio = new GameAudio();
+  // a backgrounded tab: the valley waits. WebAudio does not follow rAF — without
+  // this the music and ambience keep sounding on a phone battery while the game
+  // is not even on screen. Resume only if the player had sound on.
+  document.addEventListener('visibilitychange', () => {
+    if (!audio.ctx) return;
+    try {
+      if (document.hidden) audio.ctx.suspend();
+      else if (audio.enabled) audio.ctx.resume();
+    } catch (e) { /* a context that refuses to wait just keeps waiting */ }
+  });
   const frogChorus = new FrogChorus(scene, POND, ripplePool, audio, () => unlockAch('springchorus'));
   const music = new AmbientMusic(audio);
 

@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: the valley waits when you leave)
+
+**Added — a backgrounded tab goes silent.** WebAudio does not follow `requestAnimationFrame`: the moment a player switched apps on their phone — the game is played on phones — the music and ambience kept sounding from a tab they could not see, quietly eating the battery that gets them home. A `visibilitychange` listener (main.js, beside the `GameAudio` construction) now suspends the audio context the instant `document.hidden` flips true, and resumes on return **only if the player had sound on** — a muted ride stays muted when they come back. Inventory-grep first: no `visibilitychange`/`document.hidden` handling existed anywhere, and haptics on achievements (main.js:3201, in `unlockAch`) were already in, so the phone got its half for free.
+
+**Inventory findings (no code written — already present):** there is no separate lake to populate (the "swan lake" of the story text is the quiet river bend, `SWAN_Z = 40`); herons already take off with `onTakeoff` + `audio.heronCall()` + the `heronwatcher` achievement; swans, foxes, lynxes, storks, bison with a growing calf, otters, owls, wisps and dragonflies all exist in the hooks list. The world does not want more creatures; it wanted this.
+
+**Verification:** `node --check` clean; fresh session: audio initialised and enabled → hide → `ctx.state` `suspended`, show → `running`; muted case proven separately (enabled false, suspended, show → stays `suspended`); native `document.hidden` restored after the probe (`delete` + prototype getter confirmed); console 0 errors.
+
 ## 2026-12-06 (batch: the ford pushes back)
 
 **Added — wade splash and resistance (achievement 189, "The River's Own Gate").** The mill ford was the one water the horse could cross in silence and at full speed: the puddles had rings, droplets and a plop, but the river had nothing, and a gallop through the shallows read as dry land. Now hooves under the waterline kick back every 0.45 s — ripple ring, eight droplets, a plop every 1.3 s — and the water pushes back: speed caps at 5.2 in the shallow, so the ford is a walk, never a crossing (the cap holds against Shift+W; the resistance lives in horse.js, the splash in main.js). The first crossing unlocks achievement 189 with its toast. Hook `wade()`.
