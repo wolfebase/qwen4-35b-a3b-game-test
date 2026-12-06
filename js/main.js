@@ -1253,7 +1253,8 @@
     if (!on) setPhotoPose(null);
     document.getElementById('photomode').classList.toggle('hidden', !on);
     document.getElementById('hud').style.opacity = on ? '0' : '1';
-    if (on) { camYawOffset = 0; updatePhotoHint(); }
+    // photo mode frames the world — a world map left open over it ruins the shot
+    if (on) { camYawOffset = 0; updatePhotoHint(); closeWorldMap(); }
     refreshStaminaVis();
   }
 
@@ -5267,7 +5268,6 @@
     const s = loadSave();
     titleEl.classList.add('hidden');
     hud.classList.remove('hidden');
-    refreshStaminaVis();
     // a freeroam save must come back as freeroam — resuming it into the story
     // replayed the chapter intro over a world the player had already shaped
     if (s && s.mode === 'freeroam') {
@@ -5279,9 +5279,12 @@
       camTarget.copy(rider.pos);
       if (s.beaconLit) lightBeacon();
       setObj('', '');
+      // after mode is set: the bar hides itself on the title screen
+      refreshStaminaVis();
       return;
     }
     state.mode = 'story';
+    refreshStaminaVis();
     if (s) {
       rider.pos.x = s.pos[0]; rider.pos.z = s.pos[1];
       rider.heading = s.heading || 0;

@@ -46,7 +46,7 @@
 
   /* ---------- Wanted stars (GTA-style, under the speedo) ---------- */
   #wanted {
-    position: absolute; bottom: 96px; right: 18px; text-align: right;
+    position: absolute; bottom: 125px; right: 18px; text-align: right;
     font-size: 20px; letter-spacing: 3px; pointer-events: none;
     text-shadow: 0 0 8px rgba(255, 180, 60, 0.8), 0 1px 3px #000;
     opacity: 0; transition: opacity 0.5s;
@@ -289,7 +289,9 @@
 
   /* ---------- Stamina bar ---------- */
   #stamina-wrap {
-    position: absolute; bottom: 74px; right: 18px; width: 180px; text-align: right;
+    /* stacked above the speedo: it grew a horse-name row (~75px tall), and the
+       old 74px put the bar straight across the name */
+    position: absolute; bottom: 99px; right: 18px; width: 180px; text-align: right;
   }
   #stamina-wrap .label { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.7; margin-bottom: 3px; color: #f0e8d8; text-shadow: 0 1px 2px #000; }
   #stamina-bar { height: 7px; background: rgba(10, 14, 20, 0.7); border: 1px solid rgba(240,232,216,0.3); border-radius: 4px; overflow: hidden; }
