@@ -288,6 +288,7 @@ const ACHIEVEMENTS = [
   { id: 'planter', name: 'The Patient Planter', desc: 'Plant a sapling in open earth and come back in a few days to find it has grown.' },
   { id: 'stillwater', name: 'Still Water', desc: 'Stand quiet at the Blue Spring on a clear night and count the stars the pool keeps.' },
   { id: 'benchkeeper', name: 'The Bench That Keeps the View', desc: 'Build a bench at a vista so the view keeps its visitors, and they keep theirs.' },
+  { id: 'sitstill', name: 'The Visitor', desc: 'Sit a while on a bench you built and let the valley come to you.' },
   { id: 'snowballer', name: 'Snowball Season', desc: 'Scoop a snowball in winter and land it on Biscuit. He will forgive you before you can throw again.' },
   { id: 'migration', name: 'The Long Formation', desc: 'Stand still while the geese cross the valley in V — they are going somewhere better.' },
   { id: 'willowshade', name: 'Shade of the Willow', desc: 'Stand in the willow shade at golden hour — the skiff has been waiting all year.' },

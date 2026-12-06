@@ -1691,6 +1691,56 @@
   }
   benches.forEach(buildBench);
 
+  // ----- sitting: a bench earns its visitors -----
+  // The bench build promise said "it will keep its visitors" — this is the
+  // visit. Off the horse, onto the seat, camera over the shoulder into the
+  // view the bench faces; the valley keeps living around you until you move.
+  const sit = { active: false, b: null, t: 0, ach: false };
+  const SIT_EYE = new THREE.Vector3();
+  const sitter = (() => {
+    const g = new THREE.Group();
+    const jacket = new THREE.MeshLambertMaterial({ color: 0x7a3030 });
+    const skin = new THREE.MeshLambertMaterial({ color: 0xc8a080 });
+    const denim = new THREE.MeshLambertMaterial({ color: 0x3a4a5a });
+    const hatM = new THREE.MeshLambertMaterial({ color: 0x3a2a1a });
+    const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); g.add(mesh); };
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.5), denim), 0, 0.58, 0.2);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 0.16), denim), -0.14, 0.28, 0.42);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 0.16), denim), 0.14, 0.28, 0.42);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.28), jacket), 0, 0.96, 0);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.44), jacket), -0.26, 0.72, 0.16);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.44), jacket), 0.26, 0.72, 0.16);
+    add(new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8), skin), 0, 1.44, 0);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 10), hatM), 0, 1.56, 0);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.18, 10), hatM), 0, 1.65, 0);
+    g.visible = false;
+    scene.add(g);
+    return g;
+  })();
+  function startSit() {
+    let nb = null, nd = 99;
+    for (const b of benches) {
+      const d = Math.hypot(rider.pos.x - b.x, rider.pos.z - b.z);
+      if (d < nd) { nd = d; nb = b; }
+    }
+    if (!nb || nd > 2.6) return;
+    sit.active = true; sit.b = nb; sit.t = 0; sit.ach = false;
+    rider.speed = 0;
+    rider.heading = nb.yaw;
+    horse.group.visible = false;
+    sitter.position.set(nb.x, terrainHeight(nb.x, nb.z), nb.z);
+    sitter.rotation.y = nb.yaw;
+    sitter.visible = true;
+    audio.chime();
+    showToast('You sit. The valley goes on breathing around you, and for once nothing is asked of you.', 5200, true);
+  }
+  function endSit() {
+    if (!sit.active) return;
+    sit.active = false;
+    horse.group.visible = true;
+    sitter.visible = false;
+  }
+
   // ----- the weeping willow and the moored skiff, south-west shore of the pool -----
   const WILL = { x: 217.9, z: 177.9 };
   let willSeen = false, willShadeDone = false;
@@ -3696,6 +3746,19 @@
   }
 
   function updateCamera(dt) {
+    // sitting: over the shoulder into the view the bench faces, until you move
+    if (sit.active && sit.b) {
+      const b = sit.b;
+      const by = terrainHeight(b.x, b.z);
+      const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw);
+      // over-the-shoulder, shifted right so the sitter reads left of the
+      // minimap instead of hiding behind it
+      const rx = -fz, rz = fx;
+      camTarget.lerp(SIT_EYE.set(b.x - fx * 3.7 + rx * 1.2, by + 3.1, b.z - fz * 3.7 + rz * 1.2), Math.min(1, dt * 3));
+      camera.position.copy(camTarget);
+      camera.lookAt(b.x + fx * 18 + rx * 2.6, by + 0.9, b.z + fz * 18 + rz * 2.6);
+      return;
+    }
     const mode = CAM_MODES[camMode];
     const pl = active();   // camera follows whichever mount is active
     const h = pl.heading + camYawOffset;
@@ -4922,6 +4985,8 @@
     // E means nothing under a full-screen panel — pressing it there used to
     // trigger interactions hidden behind the gallery or the map
     if (anyPanelOpen()) return;
+    // while sitting, E stands up — the seat is the interaction
+    if (sit.active) { endSit(); return; }
     // fishing strike input
     if (fish.active) { fishingPress(); return; }
     if (hs.active) { if (hs.phase === 'aim') hsPress(); return; }
@@ -5010,6 +5075,8 @@
       petCat();
     } else if (t.kind === 'cave') {
       doCaveCall();
+    } else if (t.kind === 'sitting') {
+      startSit();
     } else if (t.kind === 'bench') {
       const b = { x: rider.pos.x, z: rider.pos.z, yaw: rider.heading };
       benches.push(b);
@@ -5428,8 +5495,16 @@
         const dc = active().distanceTo(cp.x, cp.z);
         if (dc < 2.4) { bestD = dc; best = { kind: 'cart' }; }
       }
+      // an existing bench asks for a visitor, not for another bench
+      if (!wolfMode && !photoMode && Math.abs(active().speed) < 3) {
+        for (const b of benches) {
+          const d = active().distanceTo(b.x, b.z);
+          if (d < 2.2 && d < bestD) { bestD = d; best = { kind: 'sitting' }; }
+        }
+      }
       // a bench offers itself only where the valley already pauses: the vistas
-      if (vistaActive && !wolfMode && !photoMode && benches.length < BENCH_MAX) {
+      if (vistaActive && !wolfMode && !photoMode && benches.length < BENCH_MAX &&
+          !(best && best.kind === 'sitting')) {
         best = { kind: 'bench' };
       }
       // the orchard offers its branches when the fruit is heavy
@@ -5530,7 +5605,9 @@
         best.kind === 'hs' ? 'Press E to pitch horseshoes' :
         best.kind === 'cat' ? 'Press E to pet the cat' :
         best.kind === 'dog' ? (dogFollowing ? 'Press E to pet Biscuit · X — throw a stick' : 'Press E to ask Biscuit to walk with you') :
+        sit.active ? 'Press E to stand and ride on' :
         best.kind === 'bench' ? 'Press E to build a bench here · it faces the view you share' :
+        best.kind === 'sitting' ? 'Press E to sit a while · the view keeps its visitors' :
         best.kind === 'plant' ? 'Press E to plant a sapling here · it grows while you ride' :
         best.kind === 'shake' ? 'Press E to shake the apple tree · the grass keeps what it catches' :
         best.kind === 'windfall' ? 'Press E to pick up a windfall apple · the grass caught it' :
@@ -9278,6 +9355,17 @@
       sf.classList.toggle('tired', exhausted || stamina < 25);
       // freeze movement during dialogue
       if (!dialogueEl.classList.contains('hidden')) { input.forward = 0; input.turn = 0; input.gallop = false; }
+      // sitting: off the horse, the valley has the floor — any steer or move
+      // key (or the wolf's call) stands you back up
+      if (sit.active) {
+        if (input.forward !== 0 || input.turn !== 0 || wolfMode) {
+          endSit();
+        } else {
+          input.forward = 0; input.turn = 0; input.gallop = false;
+          sit.t += dt;
+          if (sit.t > 8 && !sit.ach) { sit.ach = true; unlockAch('sitstill'); }
+        }
+      }
 
       // rain gear: the hood and cape follow the weather, not a button
       rider.envRain = weather.type === 'rain' && weather.intensity > 0.2 ? weather.intensity : 0;
@@ -9346,7 +9434,7 @@
   // debug hook (used by automated tests; harmless in play)
   window.__game = { rider, npcs, rabbitList, deerList, getEncounter: () => encounter, getEncountersDone: () => encountersDone, forceEncounter: (kind) => { if (encounter) { scene.remove(encounter.group); encounter = null; } const spots = ENCOUNTER_SPOTS; const s0 = spots[0]; let g2, color, hat; if (kind === "bandit") { color = 0x2e2620; hat = 0x1a1612; } else if (kind === "traveler") { color = 0x5a6a4a; hat = 0x6a5a3a; } else { color = 0x6a4a5a; hat = null; } g2 = buildEncounterFigure(color, hat); g2.position.set(s0.x, terrainHeight(s0.x, s0.z), s0.z); scene.add(g2); encounter = { kind, group: g2, x: s0.x, z: s0.z, state: "wait", timer: 0 }; return kind; }, wolf: wolfCtl, wolfMode: () => wolfMode, state, scene, camera, STORY, dayNight, weather, foxes, rainbow, achUnlocked, meteors, comet, murmur, wisps, peaks, hollow, dashBoard, startRace, raceState: () => race, glade, stag, forceStag: () => spawnStag(), stagState: () => stagState, owls, rowanWaiting, raceWins: () => raceWins, horse, audio, music, fish, stats, mist, mill, herons: heronList, farmstead, skyFlock, stone, ripplePool, glints, rainRings, trees, chimneySmoke, terrain: terrainMesh, water, dandelions: dandelionMeshes, cloudShadows, horseshoe: hs, dew, cat, otters, festoon, leafFall, petals, butterflies, dragonflies, snowRoofMats, dressing, steamingPot, kite, eclipse: () => +dayNight.eclipse.toFixed(2), mw: () => ({ op: +dayNight.mwMat.opacity.toFixed(3), vis: dayNight.milkyWay.visible }), lynx: () => lynxes.list.map(b => b.state + '@' + Math.round(b.g.position.x) + ',' + Math.round(b.g.position.z)), storks: () => ({ flying: storks.flying ? +storks.flying.p.toFixed(2) : null, chicks: storks.chicks[0].g.visible, adults: storks.adults.map(a => a.state) }), bison: () => bisonHerd.list.map(b => b.state), calf: () => bisonHerd.calf ? { s: +bisonHerd.calf.g.scale.x.toFixed(2), growth: +bisonHerd.calfGrowth.toFixed(2), shag: +bisonHerd.shag.toFixed(2), stage: calfStage, x: Math.round(bisonHerd.calf.g.position.x), z: Math.round(bisonHerd.calf.g.position.z) } : { gone: bisonHerd.graduated }, postcard: () => ({ day: postcardDay, n: photos.length, last: photos[0] ? photos[0].caption : '' }), sunflowers: () => ({ n: sunflowers.n, vis: sunflowers.stems.visible, droop: sunflowers.droop, az: +sunflowers.sunAz.toFixed(2) }), devil: () => ({ s: devil.state, x: Math.round(devil.x), z: Math.round(devil.z), op: +devil.mat.opacity.toFixed(2) }), forceDevil: () => { devil.wait = 0.01; }, hotspring: () => ({ x: hotspring.x, z: hotspring.z }), shelf: () => ({ op: +shelf.op.toFixed(2), band2: +shelf.op2.toFixed(2) }), virga: () => +virga.op.toFixed(2), diamond: () => +diamond.op.toFixed(2), sunpillar: () => +sunpillar.op.toFixed(2), greenflash: () => ({ op: +greenFlash.op.toFixed(2), t: +greenFlash.timer.toFixed(2) }), forceFlash: () => greenFlash.force(), wagon: () => ({ t: +wagon.t.toFixed(2), vis: wagon.group.visible, x: Math.round(wagon.group.position.x), z: Math.round(wagon.group.position.z), force: (v) => { wagon.t = v; } }), dawnwagon: () => ({ t: +dawnWagon.t.toFixed(2), vis: dawnWagon.group.visible, x: Math.round(dawnWagon.group.position.x), z: Math.round(dawnWagon.group.position.z), force: (v) => { dawnWagon.t = v; } }), eyes: () => watchEyes.spots.map(e => ({ on: e.on, gone: e.gone, op: +e.op.toFixed(2), d: Math.round(e.dist || 0) })), hoof: () => ({ beats: hoofBeats, surf: lastSurf, gallop: lastGallop }), moonhalo: () => +moonRing.op.toFixed(2), fb: () => fogbank.phase, shower: () => ({ op: +showerCell.op.toFixed(2), d: Math.round(showerCell.dist), x: Math.round(showerCell.x), z: Math.round(showerCell.z) }),
 quality: () => renderer.getPixelRatio(), dropQuality: () => { dropQuality(); }, qstate: () => ({ dropped: qDropped, restored: qRestored, strict: qStrict, ema: Math.round(qEma) }), qmode: () => qMode, moondogs: () => +moonDogs.op.toFixed(2), moondogsOn: () => moonDogs.on, hail: () => ({ op: +hail.op.toFixed(2), alive: hail.alive }), puddle: () => +puddles.wet.toFixed(2),
-aurorawater: () => +auroraWater.op.toFixed(2), forceShower: () => { showerCell.force(active().pos); }, mammatus: () => +mammatus.op.toFixed(2), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, fogbank: () => ({ phase: fogbank.phase, mix: +fogbank.mix.toFixed(2), wait: Math.round(fogbank.wait) }), forceFog: () => { fogbank.wait = 0.01; }, cairns: () => cairns.map(c => c.count), ducks: () => ducks.members.map(m => m.g.visible ? [Math.round(m.g.position.x), Math.round(m.g.position.z), +m.g.position.y.toFixed(2)] : null), duckst: () => +ducks.startleMix.toFixed(2), wade: () => ({ inW: active().pos.y < WORLD.WATER_LEVEL + 0.25, sp: +active().speed.toFixed(1) }), duckfeed: () => ({ t: +duckFeedT.toFixed(1), d: +Math.hypot(ducks.members[0].g.position.x - duckFeedPos.x, ducks.members[0].g.position.z - duckFeedPos.z).toFixed(1), seen: duckBreadSeen }), best: () => [...bestSeen], flags: () => flags.met, flagFade: () => ({ post: flags.posts.map(p => +p.fade.toFixed(2)), vis: flags.posts.map(p => p.mesh.visible), cloth: flags.flags.filter(f => f.fade < 1).length, faded: flags.faded }), breath: () => breath.live, frost: () => +frostSparkle.win.toFixed(2), beaver: () => ({ state: beaver.state, met: beaver.met, x: +beaver.group.position.x.toFixed(1), z: +beaver.group.position.z.toFixed(1) }), doubleBow: () => { rainbow.appear(); rainbow.double = true; rainbow.doubleFlag = true; return true; }, skipBest: () => bestSkip, stoneInFlight: () => !!skipStone, storyDbg: () => ({ marker: [Math.round(marker.x), Math.round(marker.z)], collects: collectibles.length, taken: state.collected, spots: collectibles.filter(c => !c.taken).map(c => [Math.round(c.mesh.position.x), Math.round(c.mesh.position.z)]), chapter: state.chapter, phase: state.phase }), sgDbg: () => ({ sgSpin: +sgSpin.toFixed(3), rate: +dayNight.spinRate.toFixed(3), sgRotY: +sgGroup.rotation.y.toFixed(2), domeY: +dayNight.starDome.rotation.y.toFixed(2) }), cons: () => CONSTELLATIONS.map(c => ({ n: c.name, named: c.named })), lighthouse: () => ({ x: lighthouse.x, z: lighthouse.z, lit: state.beaconLit, beam: lighthouse.beam.visible }),
+aurorawater: () => +auroraWater.op.toFixed(2), forceShower: () => { showerCell.force(active().pos); }, mammatus: () => +mammatus.op.toFixed(2), eclipseState: () => dayNight.eclipseState, blizzard: () => ({ active: Math.round(blizzard.active), wait: Math.round(blizzard.wait) }), forceBlizzard: () => { blizzard.wait = 0.01; }, fogbank: () => ({ phase: fogbank.phase, mix: +fogbank.mix.toFixed(2), wait: Math.round(fogbank.wait) }), forceFog: () => { fogbank.wait = 0.01; }, cairns: () => cairns.map(c => c.count), ducks: () => ducks.members.map(m => m.g.visible ? [Math.round(m.g.position.x), Math.round(m.g.position.z), +m.g.position.y.toFixed(2)] : null), duckst: () => +ducks.startleMix.toFixed(2), wade: () => ({ inW: active().pos.y < WORLD.WATER_LEVEL + 0.25, sp: +active().speed.toFixed(1) }), duckfeed: () => ({ t: +duckFeedT.toFixed(1), d: +Math.hypot(ducks.members[0].g.position.x - duckFeedPos.x, ducks.members[0].g.position.z - duckFeedPos.z).toFixed(1), seen: duckBreadSeen }), best: () => [...bestSeen], flags: () => flags.met, sit: () => ({ on: sit.active, t: Math.round(sit.t), ach: sit.ach }), flagFade: () => ({ post: flags.posts.map(p => +p.fade.toFixed(2)), vis: flags.posts.map(p => p.mesh.visible), cloth: flags.flags.filter(f => f.fade < 1).length, faded: flags.faded }), breath: () => breath.live, frost: () => +frostSparkle.win.toFixed(2), beaver: () => ({ state: beaver.state, met: beaver.met, x: +beaver.group.position.x.toFixed(1), z: +beaver.group.position.z.toFixed(1) }), doubleBow: () => { rainbow.appear(); rainbow.double = true; rainbow.doubleFlag = true; return true; }, skipBest: () => bestSkip, stoneInFlight: () => !!skipStone, storyDbg: () => ({ marker: [Math.round(marker.x), Math.round(marker.z)], collects: collectibles.length, taken: state.collected, spots: collectibles.filter(c => !c.taken).map(c => [Math.round(c.mesh.position.x), Math.round(c.mesh.position.z)]), chapter: state.chapter, phase: state.phase }), sgDbg: () => ({ sgSpin: +sgSpin.toFixed(3), rate: +dayNight.spinRate.toFixed(3), sgRotY: +sgGroup.rotation.y.toFixed(2), domeY: +dayNight.starDome.rotation.y.toFixed(2) }), cons: () => CONSTELLATIONS.map(c => ({ n: c.name, named: c.named })), lighthouse: () => ({ x: lighthouse.x, z: lighthouse.z, lit: state.beaconLit, beam: lighthouse.beam.visible }),
     forceMoonbow: () => { rainbow.appearMoon(); return true; },
     scorch: (x, z) => scorchNearest(x, z),
     struck: () => struckKeys.length,
