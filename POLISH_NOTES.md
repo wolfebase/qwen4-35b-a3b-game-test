@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (storks pass)
+
+**Added:** a stork pair at the farmstead. Nest pole (post + platform + torus nest) stands to the right of the barn, platform at eave height, clear of the roof line. Two adults and — spring/summer only — two chicks in the nest; idle on the pole at first/last light, grazing the ground near the farm otherwise. At dawn/dusk the adults take off on a 26 s arcing crossing (flapping wings, black wingtips, ~16 m above the ridge) and settle back with an 80 s cool; winter empties the nest and freezes any crossing mid-flight until spring. Witnessing the crossing unlocks achievement 152, "Home by the Long Light", with a toast. New hook `__game.storks()` for probes.
+
+**Verified headless:** rode to the farmstead (11 m out), adults on the pole with chicks visible in summer; at t=0.73 the flight began, adults flipped to fly and the achievement fired; winter hid the chicks and held the in-progress flight frozen; autumn resumed it. Screenshots judged by eye: the pole reads beside the barn without fighting terrain or the camera, and mid-crossing the two winged silhouettes read clearly against the peaks. Console clean (0 errors; only the known three.js UMD deprecation warning).
+
+**Open:** the birds on the pole read small from rider distance — the nest lump is ambiguous in frame; a second, closer nest or a wings-half-spread perch pose would sell it. Chicks never fledge, they just pop out with the season. The crossing route is a fixed straight A-to-B arc; a per-crossing curve or altitude variation would make repeat sightings feel less scripted.
+
 ## 2026-12-06 (play-and-scan pass)
 
 Headless play-through on a local server plus a live-site smoke: title, Chapter I start to finish, 60 s+ free roam with real key input, every panel key (J M T Y P K O), reload, Continue Ride, all four seasons / four weathers / five times of day, three landmarks, and a 390x844 `?touch=1` pass tapping all twelve touch buttons. Console stayed clean everywhere (only the known three.js UMD deprecation warning); live site loads with zero errors.

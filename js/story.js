@@ -323,7 +323,8 @@ const ACHIEVEMENTS = [
   { id: 'badger', name: 'The Sett’s Tenants', desc: 'Watch a badger family work the sett at first or last light.' },
   { id: 'moose', name: 'Old Ox of the Lake', desc: 'Watch a moose wade the lake’s shallow shore at first light — the valley’s biggest neighbour keeps its own hours.' },
   { id: 'henge', name: 'The Circle Remembers', desc: 'Ride the ring of standing stones after full dark and let the old runes wake.' },
-  { id: 'lynx', name: "The Cliffs' Quiet Cats", desc: "Watch a pair of lynx on the Windward Cliffs at first or last light — the valley's shyest cats, deciding whether you are worth the climb." }
+  { id: 'lynx', name: "The Cliffs' Quiet Cats", desc: "Watch a pair of lynx on the Windward Cliffs at first or last light — the valley's shyest cats, deciding whether you are worth the climb." },
+  { id: 'storks', name: 'Home by the Long Light', desc: 'Watch a pair of storks cross the valley at first or last light and settle on the farmstead pole.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

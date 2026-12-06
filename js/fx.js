@@ -3383,6 +3383,147 @@ class Lynxes {
   }
 }
 
+// ---------- Storks: a paired pair on the farmstead pole, homing at first and last light ----------
+// Iconic silhouettes: white bodies, black flight feathers, red beaks and legs.
+// A nest pole beside the barn, two chicks in the warm seasons, and a synchronized
+// dawn/dusk crossing of the valley that the rider can watch from the road.
+class Storks {
+  constructor(scene, fx, fz) {
+    this.fx = fx; this.fz = fz;
+    this.flying = null;
+    this.cool = 20;
+    this.nest = { x: fx + 7, z: fz + 5 };
+    const nestY = terrainHeight(this.nest.x, this.nest.z);
+    this.nestY = nestY;
+    const pole = new THREE.Group();
+    const poleM = new THREE.MeshLambertMaterial({ color: 0x6a5a44 });
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.18, 6.5, 6), poleM);
+    post.position.y = 3.25;
+    pole.add(post);
+    const plat = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.15, 10),
+      new THREE.MeshLambertMaterial({ color: 0x8a7452 }));
+    plat.position.y = 6.4;
+    pole.add(plat);
+    const nest = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.2, 6, 10),
+      new THREE.MeshLambertMaterial({ color: 0x7a6a4a }));
+    nest.rotation.x = Math.PI / 2;
+    nest.position.y = 6.6;
+    pole.add(nest);
+    pole.position.set(this.nest.x, nestY, this.nest.z);
+    scene.add(pole);
+    this.make = (s) => {
+      const g = new THREE.Group();
+      const white = new THREE.MeshLambertMaterial({ color: 0xf2efe6 });
+      const black = new THREE.MeshLambertMaterial({ color: 0x1c1a18 });
+      const red = new THREE.MeshLambertMaterial({ color: 0xb03a2e });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), white);
+      body.scale.set(0.8, 0.8, 1.4);
+      body.position.y = 0.62;
+      g.add(body);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.5, 6), white);
+      neck.position.set(0, 0.95, 0.34);
+      neck.rotation.x = 0.5;
+      g.add(neck);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), white);
+      head.position.set(0, 1.2, 0.5);
+      g.add(head);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.34, 5), red);
+      beak.position.set(0, 1.18, 0.76);
+      beak.rotation.x = Math.PI / 2;
+      g.add(beak);
+      for (const sx of [-0.1, 0.1]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.5, 5), red);
+        leg.position.set(sx, 0.25, -0.05);
+        g.add(leg);
+      }
+      const wings = [];
+      for (const sx of [-1, 1]) {
+        const w = new THREE.Group();
+        w.position.set(sx * 0.22, 0.72, 0);
+        const inner = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.3), white);
+        inner.position.x = sx * 0.38;
+        inner.rotation.x = -Math.PI / 2;
+        w.add(inner);
+        const tip = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.26), black);
+        tip.position.x = sx * 0.95;
+        tip.rotation.x = -Math.PI / 2;
+        w.add(tip);
+        g.add(w);
+        wings.push({ w, sx });
+      }
+      g.scale.setScalar(s);
+      scene.add(g);
+      return { g, wings, state: 'ground', ph: Math.random() * 6 };
+    };
+    this.chicks = [this.make(0.55), this.make(0.55)];
+    this.chicks[0].g.position.set(this.nest.x - 0.22, nestY + 6.72, this.nest.z);
+    this.chicks[1].g.position.set(this.nest.x + 0.22, nestY + 6.72, this.nest.z + 0.1);
+    this.adults = [this.make(1.0), this.make(1.0)];
+    this.adults[0].g.position.set(this.nest.x + 0.62, nestY + 6.48, this.nest.z + 0.3);
+    this.adults[1].g.position.set(this.nest.x + 0.9, nestY + 6.48, this.nest.z - 0.4);
+    this.witnessed = false;
+    this.onWitness = null;
+    this.routeA = { x: fx - 70, z: fz + 55 };
+    this.routeB = { x: fx + 85, z: fz - 75 };
+  }
+  update(dt, t, active, riderPos, season) {
+    const gone = season === 'winter';
+    const warm = season === 'spring' || season === 'summer';
+    for (const c of this.chicks) c.g.visible = warm && !gone;
+    for (const a of this.adults) a.g.visible = !gone;
+    if (gone) return;
+    if (this.flying) {
+      const f = this.flying;
+      f.p += dt / 26;
+      const p = Math.min(1, f.p);
+      const x = f.a.x + (f.b.x - f.a.x) * p;
+      const z = f.a.z + (f.b.z - f.a.z) * p;
+      const y = f.y0 + (f.y1 - f.y0) * p + Math.sin(p * Math.PI) * 6;
+      for (const a of this.adults) {
+        a.g.position.set(x + (a === this.adults[1] ? 3 : 0), y, z + (a === this.adults[1] ? 2 : 0));
+        a.g.rotation.y = Math.atan2(f.b.x - f.a.x, f.b.z - f.a.z);
+        const flap = Math.sin(t * 5.5 + a.ph) * 0.65;
+        for (const wg of a.wings) wg.w.rotation.z = wg.sx * flap;
+        a.state = 'fly';
+      }
+      if (!this.witnessed && p > 0.25 && p < 0.75 &&
+          Math.hypot(riderPos.x - x, riderPos.z - z) < 45) {
+        this.witnessed = true;
+        if (this.onWitness) this.onWitness(p);
+      }
+      if (p >= 1) { this.flying = null; this.cool = 80; for (const a of this.adults) a.state = 'ground'; }
+      return;
+    }
+    this.cool -= dt;
+    const dusk = active;  // caller passes the dawnDusk envelope as `active`
+    if (dusk > 0.25 && this.cool <= 0) {
+      this.flying = { p: 0, a: this.routeA, b: this.routeB, y0: terrainHeight(this.routeA.x, this.routeA.z) + 16, y1: terrainHeight(this.routeB.x, this.routeB.z) + 16 };
+      return;
+    }
+    // idle: on the pole in the warm seasons, working the meadow grass otherwise
+    for (const a of this.adults) {
+      if (warm) {
+        a.g.position.set(this.nest.x + 0.62 + (a === this.adults[1] ? 0.28 : 0), this.nestY + 6.48, this.nest.z + (a === this.adults[1] ? -0.4 : 0.3));
+        a.g.rotation.y = Math.sin(t * 0.3 + a.ph) * 0.6;
+        for (const wg of a.wings) wg.w.rotation.z = 0;
+        a.state = 'pole';
+      } else {
+        const gx = this.fx + 24 + (a === this.adults[1] ? 3 : 0);
+        const gz = this.fz + 14 + (a === this.adults[1] ? 2 : 0);
+        a.g.position.set(gx, terrainHeight(gx, gz), gz);
+        a.g.rotation.y = Math.sin(t * 0.22 + a.ph) * 1.2;
+        for (const wg of a.wings) wg.w.rotation.z = 0;
+        a.state = 'ground';
+      }
+    }
+    for (const c of this.chicks) {
+      if (!c.g.visible) continue;
+      c.g.position.y = this.nestY + 6.72 + Math.sin(t * 2 + c.ph) * 0.03;
+      c.g.rotation.y = Math.sin(t * 0.8 + c.ph) * 0.8;
+    }
+  }
+}
+
 // ---------- Foxes: shy wild foxes that appear at dawn and dusk ----------
 class Foxes {
   constructor(scene, spawns) {
