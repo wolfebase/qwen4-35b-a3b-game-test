@@ -2314,6 +2314,76 @@
     showToast('You scatter grain in the yard. Three hens arrive like they were summoned — pecking, jostling, entirely present.', 4800, true);
   }
 
+  // ----- snow rollers: the wind's own snowballs, drummed across open ground -----
+  const rollers = (() => {
+    const list = [];
+    // axis pre-rotated to X so a YXZ euler (spin, heading, 0) spins the drum
+    // around its own axle while heading points it across the field
+    const geo = new THREE.CylinderGeometry(1, 1, 1, 9, 1, false);
+    geo.rotateZ(Math.PI / 2);
+    const mat = new THREE.MeshLambertMaterial({ color: 0xf2f7fc });
+    let spawnT = 5;
+    function slope(x, z) {
+      const h = terrainHeight(x, z);
+      return Math.hypot(terrainHeight(x + 2, z) - h, terrainHeight(x, z + 2) - h) / 2;
+    }
+    function spawn() {
+      // a flat patch 35-90 m out, biased into wherever the rider is looking
+      for (let tries = 0; tries < 12; tries++) {
+        const a = rider.heading + (Math.random() - 0.5) * 2.0;
+        const d = 35 + Math.random() * 55;
+        const x = rider.pos.x + Math.sin(a) * d, z = rider.pos.z + Math.cos(a) * d;
+        if (slope(x, z) > 0.16) continue;
+        const h = terrainHeight(x, z);
+        if (h < WORLD.WATER_LEVEL + 0.8) continue;
+        const m = new THREE.Mesh(geo, mat);
+        scene.add(m);
+        list.push({
+          m,
+          r: 0.1 + Math.random() * 0.06,
+          x, z, dir: Math.random() * Math.PI * 2,
+          v: 1.6 + Math.random() * 1.4,
+          max: 0.55 + Math.random() * 0.3,
+          life: 26 + Math.random() * 14,
+          spin: 0,
+        });
+        return true;
+      }
+      return false;
+    }
+    return {
+      list, spawn,
+      update(dt, gated) {
+        spawnT -= dt;
+        if (gated && spawnT <= 0 && list.length < 3) {
+          spawnT = 7 + Math.random() * 9;
+          spawn();
+        }
+        if (!gated) spawnT = 4;
+        for (let i = list.length - 1; i >= 0; i--) {
+          const o = list[i];
+          o.life -= dt;
+          // gated: grow slow, like a real roller. Out of season: melt back into
+          // the field instead of waiting out the season change
+          if (gated) o.r = Math.min(o.max, o.r + dt * 0.05);
+          else o.r -= dt * 0.3;
+          o.x += Math.sin(o.dir) * o.v * dt;
+          o.z += Math.cos(o.dir) * o.v * dt;
+          o.dir += (Math.random() - 0.5) * dt * 0.25;   // the wind wanders
+          o.spin += (o.v / Math.max(0.12, o.r)) * dt;
+          o.m.position.set(o.x, terrainHeight(o.x, o.z) + o.r * 0.82, o.z);
+          o.m.rotation.order = 'YXZ';
+          o.m.rotation.set(o.spin, o.dir, 0);
+          o.m.scale.set(o.r, o.r * 2.4, o.r);
+          const fade = o.life < 3 ? Math.max(0, o.life / 3) : 1;
+          if (fade < 1) o.m.scale.multiplyScalar(fade);
+          if (o.life <= 0 || o.r <= 0.04) { scene.remove(o.m); list.splice(i, 1); }
+        }
+      },
+    };
+  })();
+  let rollerSeen = false;
+
   // ----- moths circle the rider's lantern on dark nights -----
   const moths = (() => {
     const mat = new THREE.MeshBasicMaterial({
@@ -7566,6 +7636,21 @@
     }
     seasonSnowMix += ((season === 'winter' ? 1 : 0) - seasonSnowMix) * Math.min(1, dt * 0.35);
     if (season !== 'winter' && seasonSnowMix < 0.005) seasonSnowMix = 0;
+    // snow rollers need deep winter and a wind: falling snow or a blizzard's gust
+    const rollersGated = season === 'winter' && seasonSnowMix > 0.5 &&
+      (weather.type === 'snow' || blizzard.active > 0);
+    rollers.update(dt, rollersGated);
+    // the wind's drums: first roller grown big enough to read, seen up close
+    if (!rollerSeen && rollersGated && state.mode !== 'title') {
+      for (const o of rollers.list) {
+        if (o.r > 0.42 && Math.hypot(o.x - rider.pos.x, o.z - rider.pos.z) < 45) {
+          rollerSeen = true;
+          unlockAch('snowroller');
+          showToast('The wind is rolling the fresh snow into drums — they grow as they go, heavy and round, and the field wears a seam of them.', 5200, true);
+          break;
+        }
+      }
+    }
     // the valley keeps a diary: one postcard a day, filed by the dusk itself —
     // the view you were riding through, stamped with the day number, no button
     if (state.mode !== 'title' && !photoMode && !wolfMode &&
@@ -8266,7 +8351,7 @@ aurorawater: () => +auroraWater.op.toFixed(2), forceShower: () => { showerCell.f
     buried: () => (buried ? buried.def.id : null),
     dig: () => { digT = 2.4; return true; },
     stone: () => (skipStone ? skipStone.skips : -1),
-    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), grain: () => ({ t: +grainT.toFixed(1), cd: Math.round(grainCd), pts: grainPts.length, vis: grainMesh.visible }), squir: () => squirrels.map(s => ({ p: s.state, v: s.g.visible })), snails: () => snails.map(s => (s.alive ? 1 : 0)), vane: () => ({ y: Math.round(vane.head.rotation.y * 100) / 100 }), swans: () => swanList.map(s => [Math.round(s.g.position.x), Math.round(s.g.position.z), +s.dip.toFixed(2)]), pecker: () => ({ b: +pecker.burst.toFixed(2), v: pecker.g.visible }), kestrel: () => ({ s: kestrel.state, v: kestrel.g.visible, y: +kestrel.g.position.y.toFixed(1) }), gulls: () => gullList.filter(g => g.g.visible).length, hedgehog: () => ({ v: hedgehog.g.visible, s: hedgehog.state, c: +hedgehog.curl.toFixed(2) }), lambs: () => lambs.map(l => ({ v: l.g.visible, x: Math.round(l.g.position.x), z: Math.round(l.g.position.z) })), fawns: () => fawns.map(f => ({ s: f.state, v: f.g.visible })), berries: () => berryBushes.map(b => (b.ripe ? 1 : 0)), rare: () => ({ nc: +nocticul.op.toFixed(2), fb: +fogbow.op.toFixed(2), sd: +sundogs.op.toFixed(2), fbpos: [Math.round(fogbow.m.position.x), Math.round(fogbow.m.position.z)], light: +lastDayLight.toFixed(2) }), ibex: () => ibexHerd.list.map(b => ({ s: b.state, x: Math.round(b.g.position.x), z: Math.round(b.g.position.z), y: +b.g.position.y.toFixed(1) })), bear: () => ({ s: bearVisit.state, x: Math.round(bear.mom.g.position.x), z: Math.round(bear.mom.g.position.z), cd: Math.round(bearVisit.cd) }), mine: () => ({ s: mine.cart.state, x: Math.round(mine.cart.g.position.x), z: Math.round(mine.cart.g.position.z), bats: +batOp.toFixed(2), adit: [Math.round(mine.ax), Math.round(mine.az)] }), th: (x, z) => +terrainHeight(x, z).toFixed(1), meadow: () => ({ pop: meadowFlowers[0].stems.visible ? meadowFlowers[0].inst.length : 0, th: meadowFlowers[1].stems.visible ? meadowFlowers[1].inst.length : 0, down: +downDrift.mat.opacity.toFixed(2) }), optics: () => ({ sp: +spectreOp.toFixed(2), lent: +lentOp.toFixed(2), roll: rollActive ? Math.round(rollT * 100) : -1 }),
+    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), grain: () => ({ t: +grainT.toFixed(1), cd: Math.round(grainCd), pts: grainPts.length, vis: grainMesh.visible }), rollers: () => rollers.list.map(o => ({ r: +o.r.toFixed(2), d: Math.round(Math.hypot(o.x - rider.pos.x, o.z - rider.pos.z)), x: Math.round(o.x), z: Math.round(o.z) })), forceRoller: () => rollers.spawn(), squir: () => squirrels.map(s => ({ p: s.state, v: s.g.visible })), snails: () => snails.map(s => (s.alive ? 1 : 0)), vane: () => ({ y: Math.round(vane.head.rotation.y * 100) / 100 }), swans: () => swanList.map(s => [Math.round(s.g.position.x), Math.round(s.g.position.z), +s.dip.toFixed(2)]), pecker: () => ({ b: +pecker.burst.toFixed(2), v: pecker.g.visible }), kestrel: () => ({ s: kestrel.state, v: kestrel.g.visible, y: +kestrel.g.position.y.toFixed(1) }), gulls: () => gullList.filter(g => g.g.visible).length, hedgehog: () => ({ v: hedgehog.g.visible, s: hedgehog.state, c: +hedgehog.curl.toFixed(2) }), lambs: () => lambs.map(l => ({ v: l.g.visible, x: Math.round(l.g.position.x), z: Math.round(l.g.position.z) })), fawns: () => fawns.map(f => ({ s: f.state, v: f.g.visible })), berries: () => berryBushes.map(b => (b.ripe ? 1 : 0)), rare: () => ({ nc: +nocticul.op.toFixed(2), fb: +fogbow.op.toFixed(2), sd: +sundogs.op.toFixed(2), fbpos: [Math.round(fogbow.m.position.x), Math.round(fogbow.m.position.z)], light: +lastDayLight.toFixed(2) }), ibex: () => ibexHerd.list.map(b => ({ s: b.state, x: Math.round(b.g.position.x), z: Math.round(b.g.position.z), y: +b.g.position.y.toFixed(1) })), bear: () => ({ s: bearVisit.state, x: Math.round(bear.mom.g.position.x), z: Math.round(bear.mom.g.position.z), cd: Math.round(bearVisit.cd) }), mine: () => ({ s: mine.cart.state, x: Math.round(mine.cart.g.position.x), z: Math.round(mine.cart.g.position.z), bats: +batOp.toFixed(2), adit: [Math.round(mine.ax), Math.round(mine.az)] }), th: (x, z) => +terrainHeight(x, z).toFixed(1), meadow: () => ({ pop: meadowFlowers[0].stems.visible ? meadowFlowers[0].inst.length : 0, th: meadowFlowers[1].stems.visible ? meadowFlowers[1].inst.length : 0, down: +downDrift.mat.opacity.toFixed(2) }), optics: () => ({ sp: +spectreOp.toFixed(2), lent: +lentOp.toFixed(2), roll: rollActive ? Math.round(rollT * 100) : -1 }),
       pheas: () => pheas.birds.map(b => b.state + "@" + Math.round(b.g.position.x) + "," + Math.round(b.g.position.z)), badgers: () => badgers.list.map(b => b.state + "@" + Math.round(b.g.position.x) + "," + Math.round(b.g.position.z)), moose: () => moose.list.map(b => b.state + "@" + Math.round(b.g.position.x) + "," + Math.round(b.g.position.z)), henge: () => ({ glow: +henge.glow.toFixed(2), d: +Math.hypot(active().pos.x - henge.cx, active().pos.z - henge.cz).toFixed(1) }), swifts: () => ({ op: +swiftOp.toFixed(2), n: swiftList.length, alt: Math.round(swiftList[0].m.position.y) }), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2), nacreous: () => +nacreous.op.toFixed(2), alpenglow: () => +alpOp.toFixed(2), crepuscular: () => +crepuscular.op.toFixed(2), cumulus: () => +cumulus.master.toFixed(2), forceRays: () => { crepuscular.wait = 0.01; }, sat: () => ({ op: +satellite.op.toFixed(2), p: +(satellite.t / satellite.dur).toFixed(2), x: Math.round(satellite.head.position.x), y: Math.round(satellite.head.position.y), z: Math.round(satellite.head.position.z) }), forceSat: () => { satellite.wait = 0.01; }, cache: () => ({ open: cacheBundle.open, x: CACHE.x, z: CACHE.z, prints: +cacheBundle.printM.opacity.toFixed(2) }),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
