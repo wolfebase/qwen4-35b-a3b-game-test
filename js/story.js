@@ -327,7 +327,9 @@ const ACHIEVEMENTS = [
   { id: 'storks', name: 'Home by the Long Light', desc: 'Watch a pair of storks cross the valley at first or last light and settle on the farmstead pole.' },
   { id: 'bison', name: 'Thunder on the Grass', desc: 'Ride among the bison herd on the south meadow and let one of the old ones lift a great head and look back at you.' },
   { id: 'sunflowers', name: 'The Golden Acre', desc: 'Ride into the wild sunflower field beside the old south road and watch the whole patch turn with the wind.' },
-  { id: 'devil', name: "The Meadow's Little Storm", desc: 'Stand beside a dust devil as it wanders the south meadow on a high-summer afternoon and watch it lean into the wind.' }
+  { id: 'devil', name: "The Meadow's Little Storm", desc: 'Stand beside a dust devil as it wanders the south meadow on a high-summer afternoon and watch it lean into the wind.' },
+  { id: 'hotspring', name: "The Hill's Warm Breath", desc: 'Find the steaming pool at the foot of the Windward Cliffs and watch its steam rise straight up.' },
+  { id: 'shelf', name: 'The Shelf Rolls In', desc: 'Ride while a shelf cloud stacks itself on the western horizon ahead of a storm.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

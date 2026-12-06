@@ -2,6 +2,16 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (spring and storm pass)
+
+**Added:** two horizon-scale pieces. A hot spring at the flat ground east of the Windward Cliffs (20, -298): a teal pool sitting in a low mineral collar ringed with ten rocks, steam rising off it (the chimney-smoke system reused, thicker in winter), and a faint inner glow after dark; within 16 m unlocks achievement 156, "The Hill's Warm Breath". And a shelf cloud: while a storm is armed in the rain, a dark band with vertically faded top and bottom edges ramps in on the western horizon and rides ahead of the front, facing the rider wherever he goes; op over 0.3 unlocks achievement 157, "The Shelf Rolls In". New hooks `__game.hotspring()` and `__game.shelf()`.
+
+**Fixed mid-batch, three times:** (1) the first spring site sat on a slope and the pool became a well — the water disc, facing up, was culled from the downhill approach and the 3 m collar hid the interior; a scene probe (the pool mesh existed at the right coordinates, visible, opacity 0.95 — my first probe filter even missed it because THREE stores colors linear) plus an in-page terrain scan for flat ground found the site now used, and the collar shrank to a 90 cm lip. (2) the shelf arc's `rotation.y` was +90 degrees, putting the band on the wall BEHIND the rider — west looks showed empty sky; now -90. (3) the band read as a ribbon with cut edges; added a vertical alpha ramp and widened the theta span so the arc ends fall outside the view.
+
+**Verified headless:** syntax clean; both achievements fire from their witnesses; shelf ramps to 0.26-0.36 under rain and decays with the storm; screenshots judged by eye across four probe runs — the pool reads as teal water in a rock ring with steam, and the shelf as a soft dark wave stacked on the western peaks with the spring steaming beside it. Console clean across six sessions (0 errors; known three.js deprecation warning only).
+
+**Open (non-critical):** the shelf is a single band; a second, lower trailing band would make the front read deeper. The pool has no ripples or steam-wind shear — steam rises straight even in wind. The spring's glow is emissive only; a faint halo sprite would read from further off.
+
 ## 2026-12-06 (dust devil pass)
 
 **Added:** a dust devil walks the south meadow on high-summer afternoons — a 130-point soft-sprite column (alpha-mapped like the rest of the particle systems) that spins tighter and quicker toward the ground, wanders at a walking pace leashed to 55 m of home ground, lives 38-52 s, then waits 90-170 s. Gated to summer, full daylight and clear-or-fog weather; standing within 26 m unlocks achievement 155, "The Meadow's Little Storm". New hooks `__game.devil()` and `__game.forceDevil()`.

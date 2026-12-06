@@ -3620,6 +3620,102 @@ class SunflowerField {
   }
 }
 
+// ---------- HotSpring: a steaming pool at the foot of the cliffs ----------
+class HotSpring {
+  constructor(scene, x, z) {
+    this.x = x; this.z = z;
+    // sit the pool on the highest point of the ring so a sloping hillside
+    // never leaves the water hanging over a dip
+    let maxH = -1e9;
+    for (let i = 0; i <= 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const r = i === 8 ? 0 : 3.6;
+      maxH = Math.max(maxH, terrainHeight(x + Math.cos(a) * r, z + Math.sin(a) * r));
+    }
+    const poolY = maxH + 0.05;
+    this.y = poolY;
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const poolM = new THREE.MeshLambertMaterial({
+      color: 0x3fae9f, transparent: true, opacity: 0.95, emissive: 0x000000
+    });
+    this.poolM = poolM;
+    // water sits above the collar lip so the rim never masks the pool
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(3.4, 20), poolM);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = poolY + 0.08;
+    g.add(pool);
+    // low mineral lip: the site is scanned for flat ground, so a 90 cm collar
+    // reads as a spring mound instead of a well the water hides inside
+    const collar = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.9, 4.3, 0.9, 18, 1, true),
+      new THREE.MeshLambertMaterial({ color: 0x6a5a44, side: THREE.DoubleSide }));
+    collar.position.y = poolY - 0.42;
+    g.add(collar);
+    const rockM = new THREE.MeshLambertMaterial({ color: 0x9a8f7a });
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + Math.random() * 0.3;
+      const r = 3.9 + Math.random() * 0.4;
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32 + Math.random() * 0.28, 0), rockM);
+      rock.position.set(Math.cos(a) * r, poolY + 0.08 + Math.random() * 0.12, Math.sin(a) * r);
+      rock.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+      g.add(rock);
+    }
+    scene.add(g);
+    this.group = g;
+    this.steam = new ChimneySmoke(scene, [{ x, y: poolY + 0.25, z }], 5);
+  }
+  update(dt, season, nightFactor) {
+    // cold air takes more steam; after dark the pool glows from within
+    this.steam.update(dt, season === 'winter' ? 1.4 : 1.0, 0.4);
+    const glow = 0.25 + nightFactor * 0.75;
+    this.poolM.emissive.setRGB(0.04 * glow, 0.16 * glow, 0.15 * glow);
+  }
+}
+
+// ---------- ShelfCloud: the storm's own rolling front on the western horizon ----------
+class ShelfCloud {
+  constructor(scene) {
+    this.op = 0;
+    // theta span wide enough that the arc's ends fall outside the rider's view
+    const geo = new THREE.CylinderGeometry(420, 420, 55, 28, 1, true, -1.3, 2.6);
+    // vertical alpha ramp so the band fades into the sky at top and bottom
+    // instead of reading as a ribbon with cut edges
+    const cv = document.createElement('canvas');
+    cv.width = 8; cv.height = 64;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 0, 64);
+    g.addColorStop(0, 'rgb(0,0,0)');
+    g.addColorStop(0.3, 'rgb(255,255,255)');
+    g.addColorStop(0.72, 'rgb(255,255,255)');
+    g.addColorStop(1, 'rgb(0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 8, 64);
+    this.mat = new THREE.MeshBasicMaterial({
+      color: 0x3e4856, transparent: true, opacity: 0, alphaMap: new THREE.CanvasTexture(cv),
+      side: THREE.BackSide, depthWrite: false, fog: false
+    });
+    this.m = new THREE.Mesh(geo, this.mat);
+    this.m.position.set(0, 120, 0);
+    this.m.visible = false;
+    scene.add(this.m);
+  }
+  update(dt, stormActive, rainIntensity, riderPos) {
+    const target = stormActive ? Math.min(0.62, rainIntensity * 0.68) : 0;
+    this.op += (target - this.op) * Math.min(1, dt * 0.25);
+    this.m.visible = this.op > 0.02;
+    if (!this.m.visible) { this.mat.opacity = 0; return; }
+    this.mat.opacity = this.op;
+    // ride the front in from the west: the arc must sit on the wall the rider
+    // looks west at, i.e. the far side of the cylinder axis from him
+    if (riderPos) {
+      this.m.position.x = riderPos.x - 260;
+      this.m.position.z = riderPos.z;
+    }
+    this.m.rotation.y = -Math.PI / 2;
+  }
+}
+
 // ---------- DustDevil: a walking column of dust on high-summer afternoons ----------
 class DustDevil {
   constructor(scene, cx, cz) {
