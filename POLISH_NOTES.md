@@ -2,6 +2,18 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: the frozen river breathes, and two ice bugs die)
+
+**Added — wisps off the ice.** Deep winter glazes the river; at winter twilight (`seasonSnowMix > 0.6`, sun between −0.3 and 0.22) the cold channel gives its heat back to the air: a 26-point additive cloud of soft wisps rises 2.8 m over the water, each on its own life cycle, sway and drift, re-seated along the channel around the rider each frame so the breath always reads in front of the saddle. One Points mesh, no lights, trivial frame cost. First pass read as discrete bubbles at size 2.6 and as nothing at 1.8; landed at 2.2 with a softer alpha falloff and tint 0.75/0.85/0.95 — screenshot-judged at the dawn channel. Hook: `riverSteam()`.
+
+**Fixed — two achievements shared one id.** `story.js` listed `skater` twice: "Mirror of Ice" (glide the river yourself) and "The River Runs Skates" (watch the NPC skater). The unlock guard is id-keyed, so whichever fired first kept the id forever and the other could never toast under its own name — the list could never complete. The watch one is now `skatewatch` (story + its unlock call), and both were verified live end to end: teleport onto the skater unlocks `skatewatch`; galloping the frozen channel unlocks `skater`. The skater's private copy of the channel formula was also folded into world.js's `riverCenterX` — one river, one definition.
+
+**Fixed — the wade cap made "Mirror of Ice" nearly unreachable.** horse.js clamps speed to 5.2 whenever the rider is under the waterline — right for a shallow crossing, wrong on the ice, because the channel bed sits below the waterline. A gallop on the frozen river was silently capped at trot-plus, so the glide (and its achievement at speed > 8) could only ever fire on the raised bank edge inside the ice window. The cap now skips when `ice < 1`, and the wade splash (rings, spray, plop, and its own `ford` achievement) got the same guard so the ice no longer throws water rings. Verified: gallop down the channel reaches 25.5 on ice 0.16 and unlocks `skater`; unfrozen wading is untouched (the guard only adds the ice condition).
+
+**Trap, recorded — the browser caches the file you forgot you touched.** Three verification rounds "failed" with the speed still capped at 5.2 because the page kept serving a stale `horse.js`: the `?v=` query busts index.html only, and python http.server's Last-Modified lets the browser heuristically cache a script whose last edit was long ago. Fresh-edited files revalidate (that is why the steam and sign edits showed up), an old one does not. When a probe contradicts the code on disk, close the browser before debugging the code.
+
+## 2026-12-06 (batch: winter settles on the things you pause on)
+
 ## 2026-12-06 (batch: winter settles on the things you pause on)
 
 **Added — snow settles on benches, signpost caps, and your hat.** Winter cover (season mix or a live snowfall, whichever is stronger) now fades in a pale slab on every bench seat, a soft cap on each wayfinding signpost's post, and — if you take a seat while it snows — a dusting on the sitter's hat and shoulders that builds over about eight seconds of sitting and melts back when you rise or the season turns. One shared cover value drives all of it, each material easing toward its target so the thaw is as soft as the settle. Verified headless: winter pinned at the Cliffs bench → `snow()` reports cover 0.83→1, one snowed bench, hat 0 while riding; after sitting, hat reaches 0.9 and the white cap reads clearly in a screenshot; console clean.

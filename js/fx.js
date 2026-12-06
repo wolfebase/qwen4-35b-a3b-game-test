@@ -1077,6 +1077,64 @@ class AuroraWater {
   }
 }
 
+// ---------- RiverSteam: breath rising off the frozen channel at winter twilight ----------
+// Deep winter glazes the river; when the sun sits low the cold water keeps giving
+// off heat the air shows as wisps. One Points cloud, re-seated along the channel
+// around the rider each frame, so the breath always reads in front of the saddle.
+class RiverSteam {
+  constructor(scene, n = 26) {
+    this.n = n;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const ctx = cv.getContext('2d');
+    const rg = ctx.createRadialGradient(32, 32, 2, 32, 32, 32);
+    rg.addColorStop(0, 'rgb(255,255,255)');
+    rg.addColorStop(0.35, 'rgb(150,150,150)');
+    rg.addColorStop(1, 'rgb(0,0,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, 64, 64);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    this.mat = new THREE.PointsMaterial({
+      size: 2.2, color: 0xffffff, vertexColors: true,
+      alphaMap: new THREE.CanvasTexture(cv), transparent: true, opacity: 0,
+      depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    this.pts = new THREE.Points(geo, this.mat);
+    this.pts.frustumCulled = false;
+    this.pts.visible = false;
+    scene.add(this.pts);
+    this.off = []; this.ph = []; this.spd = [];
+    for (let i = 0; i < n; i++) {
+      this.off.push((Math.random() - 0.5) * 7);
+      this.ph.push(Math.random());
+      this.spd.push(0.10 + Math.random() * 0.08);
+    }
+    this.op = 0;
+  }
+  // frozen: the season's snow mix is past the ice line. sunY: dayNight.sunY —
+  // twilight only, when wisps read against the low light instead of glare.
+  update(dt, t, frozen, sunY, riderPos) {
+    const gate = frozen && sunY < 0.22 && sunY > -0.3 &&
+      Math.abs(riderPos.x - riverCenterX(riderPos.z)) < 50;
+    this.op += ((gate ? 0.5 : 0) - this.op) * Math.min(1, dt * 0.8);
+    this.pts.visible = this.op > 0.02;
+    if (!this.pts.visible) { this.mat.opacity = 0; return; }
+    this.mat.opacity = this.op;
+    const pos = this.pts.geometry.attributes.position, col = this.pts.geometry.attributes.color;
+    for (let i = 0; i < this.n; i++) {
+      const life = (t * this.spd[i] + this.ph[i]) % 1;
+      const z = riderPos.z + (i - this.n / 2) * 3.6;
+      const x = riverCenterX(z) + this.off[i] + Math.sin(t * 0.5 + this.ph[i] * 6.28) * 0.8 + life * 1.4;
+      pos.setXYZ(i, x, WORLD.WATER_LEVEL + 0.25 + life * 2.8, z);
+      const a = Math.sin(Math.PI * life) * (0.55 + 0.45 * Math.sin(t * 1.2 + i * 1.7));
+      col.setXYZ(i, 0.75 * a, 0.85 * a, 0.95 * a);
+    }
+    pos.needsUpdate = true;
+    col.needsUpdate = true;
+  }
+}
+
 class Murmuration {
   constructor(scene, count = 240) {
     this.count = count;

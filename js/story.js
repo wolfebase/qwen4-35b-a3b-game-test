@@ -356,7 +356,7 @@ const ACHIEVEMENTS = [
   { id: 'grainscatter', name: 'Scatter and Gather', desc: 'Stop in the hen yard and scatter a handful of grain — three hens will forget everything else.' },
   { id: 'snowroller', name: 'Snow Rollers', desc: 'In deep winter with the wind up, catch the fresh snow drummed into growing rolls across an open field.' },
   { id: 'tumbleweed', name: 'The Rolling Country', desc: 'On a gust front in summer or autumn, watch a tumbleweed — a dead ball of grass — run the fields past you.' },
-  { id: 'skater', name: 'The River Runs Skates', desc: 'In deep winter, catch a skater running the frozen river’s whole length, leaning into every bend of the channel.' },
+  { id: 'skatewatch', name: 'The River Runs Skates', desc: 'In deep winter, catch a skater running the frozen river’s whole length, leaning into every bend of the channel.' },
   { id: 'oldfriends', name: 'Old Friends', desc: 'Pat Bramble mid-ride — a tap on his neck, no words needed.' },
   { id: 'moondogs', name: 'Hounds at the Moon', desc: 'See the pair of faint lights flanking a full moon on a halo night.' },
   { id: 'hail', name: 'Hail on the Hard Road', desc: 'Ride through a summer storm’s hail — beads of ice skipping off the road and the horse’s coat.' },
