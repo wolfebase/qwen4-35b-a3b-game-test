@@ -2350,7 +2350,7 @@ class Rainbow {
     camera.getWorldDirection(_bowFwd);
     const fl = Math.hypot(_bowFwd.x, _bowFwd.z) || 1;
     const fx = _bowFwd.x / fl, fz = _bowFwd.z / fl;
-    // 500 m out and sunk low, the bow rises horizon-to-horizon inside the frame
+    // 500 m out and sunk low, the bow rises horizon-to-horizon inside the frame.
     this.group.position.set(
       riderPos.x + fx * 500,
       terrainHeight(riderPos.x, riderPos.z) - 120,
