@@ -3824,75 +3824,6 @@ class Virga {
   }
 }
 
-// ---------- SunHalo: a 22-degree ice-crystal ring with two mock suns ----------
-class SunHalo {
-  constructor(scene) {
-    this.op = 0;
-    this.group = new THREE.Group();
-    // 22 degrees of arc at 800 m of view distance
-    const R = 800 * Math.tan(THREE.MathUtils.degToRad(22));
-    this.ringMat = new THREE.MeshBasicMaterial({
-      color: 0xffe9c4, transparent: true, opacity: 0,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-      side: THREE.DoubleSide, fog: false
-    });
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(R * 0.975, R * 1.025, 72), this.ringMat);
-    this.group.add(this.ring);
-    // sun dogs: warm radial glows at +-22 degrees azimuth, same altitude
-    const cv = document.createElement('canvas');
-    cv.width = 64; cv.height = 64;
-    const ctx = cv.getContext('2d');
-    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, 'rgba(255,240,210,1)');
-    g.addColorStop(0.25, 'rgba(255,214,150,0.55)');
-    g.addColorStop(1, 'rgba(255,190,120,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 64, 64);
-    const tex = new THREE.CanvasTexture(cv);
-    this.dogMats = [];
-    this.dogs = [];
-    for (let i = 0; i < 2; i++) {
-      const mat = new THREE.SpriteMaterial({
-        map: tex, transparent: true, opacity: 0,
-        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
-      });
-      const s = new THREE.Sprite(mat);
-      s.scale.set(70, 70, 1);
-      this.group.add(s);
-      this.dogs.push(s);
-      this.dogMats.push(mat);
-    }
-    scene.add(this.group);
-    this._dir = new THREE.Vector3();
-    this._dd = new THREE.Vector3();
-  }
-  update(dt, t, season, weatherType, dayNight, camera) {
-    const on = season === 'winter' && weatherType === 'none' &&
-      dayNight.sun.position.y / (dayNight.sun.position.length() || 1) > 0.15 &&
-      dayNight.nightFactor < 0.35;
-    const target = on ? 0.5 : 0;
-    this.op += (target - this.op) * Math.min(1, dt * 0.4);
-    this.group.visible = this.op > 0.02;
-    if (!this.group.visible) { this.ringMat.opacity = 0; this.dogMats.forEach(m => { m.opacity = 0; }); return; }
-    this._dir.copy(dayNight.sun.position).normalize();
-    const D = 800;
-    this.group.position.copy(camera.position).addScaledVector(this._dir, D);
-    this.ring.lookAt(camera.position);
-    // rotate the sun direction +-22 degrees about world Y: same altitude, dogs to either side
-    for (let i = 0; i < 2; i++) {
-      const a = (i === 0 ? 1 : -1) * THREE.MathUtils.degToRad(22);
-      this._dd.set(
-        this._dir.x * Math.cos(a) + this._dir.z * Math.sin(a),
-        this._dir.y,
-        -this._dir.x * Math.sin(a) + this._dir.z * Math.cos(a)
-      ).normalize();
-      this.dogs[i].position.set((this._dd.x - this._dir.x) * D, (this._dd.y - this._dir.y) * D, (this._dd.z - this._dir.z) * D);
-      this.dogMats[i].opacity = this.op * (0.8 + 0.2 * Math.sin(t * 1.7 + i * 2.1));
-    }
-    this.ringMat.opacity = this.op * (0.45 + 0.2 * Math.sin(t * 1.3));
-  }
-}
-
 // ---------- Mammatus: pouches sagging under the storm's cloud base ----------
 class Mammatus {
   constructor(scene) {
@@ -3954,6 +3885,76 @@ class Mammatus {
       this.m.setMatrixAt(i, this.d.matrix);
     }
     this.m.instanceMatrix.needsUpdate = true;
+  }
+}
+
+// ---------- DiamondDust: star-sleet glittering down on clear winter nights ----------
+class DiamondDust {
+  constructor(scene, count = 90) {
+    this.op = 0;
+    const cv = document.createElement('canvas');
+    cv.width = 32; cv.height = 32;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 15);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.35, 'rgba(210,235,255,0.6)');
+    g.addColorStop(1, 'rgba(190,220,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 32, 32);
+    const N = this.n = count;
+    this.mat = new THREE.PointsMaterial({
+      size: 0.17, map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, vertexColors: true
+    });
+    this.pos = new Float32Array(N * 3);
+    this.col = new Float32Array(N * 3);
+    for (let i = 0; i < N * 3; i++) this.pos[i] = -9999;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
+    this.geo = geo;
+    this.points = new THREE.Points(geo, this.mat);
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+    scene.add(this.points);
+    this.d = [];
+    for (let i = 0; i < N; i++) {
+      this.d.push({ x: 0, y: -9999, z: 0, sp: 0.25 + Math.random() * 0.5, ph: Math.random() * 6.28 });
+    }
+    this._seed = 0;
+  }
+  // (re)seed one crystal in the column of air around the rider
+  _respawn(i, riderPos) {
+    const d = this.d[i];
+    d.x = riderPos.x + (Math.random() - 0.5) * 36;
+    d.z = riderPos.z + (Math.random() - 0.5) * 36;
+    d.y = riderPos.y + 2 + Math.random() * 9;
+  }
+  update(dt, t, season, nightFactor, weatherType, riderPos) {
+    const on = season === 'winter' && nightFactor > 0.5 && weatherType === 'none';
+    this.op += ((on ? 0.8 : 0) - this.op) * Math.min(1, dt * 0.5);
+    this.points.visible = this.op > 0.02;
+    if (!this.points.visible) { this.mat.opacity = 0; return; }
+    this.mat.opacity = this.op;
+    for (let i = 0; i < this.n; i++) {
+      const d = this.d[i];
+      if (d.y < -100) this._respawn(i, riderPos);
+      d.y -= d.sp * dt;
+      d.x += Math.sin(t * 0.5 + d.ph) * 0.25 * dt;
+      // below the rider's feet it is ground sparkle's business, not the air's
+      if (d.y < riderPos.y - 1.5) this._respawn(i, riderPos);
+      this.pos[i * 3] = d.x;
+      this.pos[i * 3 + 1] = d.y;
+      this.pos[i * 3 + 2] = d.z;
+      // a crystal only flashes when it turns its facet to the eye
+      const f = Math.sin(t * 2.6 + d.ph * 7);
+      const c = f > 0.75 ? (f - 0.75) * 4 : 0;
+      this.col[i * 3] = 0.55 + c * 0.45;
+      this.col[i * 3 + 1] = 0.7 + c * 0.3;
+      this.col[i * 3 + 2] = 0.9 + c * 0.1;
+    }
+    this.geo.attributes.position.needsUpdate = true;
+    this.geo.attributes.color.needsUpdate = true;
   }
 }
 
