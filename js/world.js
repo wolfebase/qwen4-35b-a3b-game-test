@@ -2008,6 +2008,102 @@ function buildCliffPines(scene) {
   return group;
 }
 
+// ---------- Ibex on the Windward Cliffs: sure-footed shadows on the ledges ----------
+// Up where the pines lean and the cairns keep count, a small herd picks its way
+// along the rock: grazing, scanning the valley, and hopping ledge to ledge.
+function buildIbexHerd(scene) {
+  const spots = [];
+  for (let i = 0; i < 600 && spots.length < 4; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = 22 + Math.random() * 60;
+    const x = -40 + Math.cos(a) * r, z = -322 + Math.sin(a) * r;
+    const h = terrainHeight(x, z);
+    if (h < 19 || h > 46) continue;
+    if (Math.hypot(x + 40, z + 330) < 20) continue;              // keep the lighthouse clear
+    if (spots.some(s => Math.hypot(s.x - x, s.z - z) < 14)) continue;
+    spots.push({ x, z, h });
+  }
+  const coatMat = new THREE.MeshLambertMaterial({ color: 0x8f8271 });
+  const kidMat = new THREE.MeshLambertMaterial({ color: 0xab9c85 });
+  const hornMat = new THREE.MeshLambertMaterial({ color: 0x4a4136 });
+  const list = [];
+  spots.forEach((sp, i) => {
+    const kid = i === 3;
+    const mat = kid ? kidMat : coatMat;
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.6, 1.25), mat);
+    body.position.y = 0.95;
+    g.add(body);
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.62, 0.34), mat);
+    neck.position.set(0, 1.28, 0.62);
+    neck.rotation.x = 0.5;
+    g.add(neck);
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 1.5, 0.74);
+    g.add(headPivot);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.28, 0.5), mat);
+    head.position.set(0, 0, 0.2);
+    headPivot.add(head);
+    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.22, 5), mat);
+    beard.position.set(0, -0.2, 0.3);
+    beard.rotation.x = 0.25;
+    headPivot.add(beard);
+    for (const side of [-1, 1]) {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.05, kid ? 0.5 : 0.85, 6), hornMat);
+      horn.position.set(side * 0.11, 0.22, 0.05);
+      horn.rotation.set(-0.75, 0, side * 0.28);                  // swept back over the neck
+      headPivot.add(horn);
+    }
+    const legs = [];
+    for (const [lx, lz] of [[-0.2, 0.45], [0.2, 0.45], [-0.2, -0.45], [0.2, -0.45]]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(lx, 0.72, lz);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.72, 0.15), mat);
+      leg.position.y = -0.36;
+      pivot.add(leg);
+      g.add(pivot);
+      legs.push(pivot);
+    }
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.26, 5), mat);
+    tail.position.set(0, 1.1, -0.66);
+    tail.rotation.x = -0.9;
+    g.add(tail);
+    g.scale.setScalar(kid ? 0.55 : 0.9 + Math.random() * 0.25);
+    g.position.set(sp.x, sp.h, sp.z);
+    g.rotation.y = Math.random() * Math.PI * 2;
+    scene.add(g);
+    list.push({ g, headPivot, legs, home: sp, state: 'graze', t: 2 + Math.random() * 5, hopT: 0, from: null, target: null });
+  });
+  return { list };
+}
+
+// ---------- Cliff swifts: darting stitches of wing at first and last light ----------
+// A loose flock circles the cliff face on fast, jittery loops — all angles, no hesitation.
+function buildSwifts(scene) {
+  const mat = new THREE.MeshLambertMaterial({ color: 0x241f1a, transparent: true, opacity: 0 });
+  const group = new THREE.Group();
+  const list = [];
+  for (let i = 0; i < 9; i++) {
+    const m = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.5), mat);
+    m.add(body);
+    const wings = [];
+    for (const side of [-1, 1]) {
+      const wg = new THREE.Group();
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.02, 0.2), mat);
+      wing.position.x = side * 0.34;
+      wg.add(wing);
+      m.add(wg);
+      wings.push(wg);
+    }
+    group.add(m);
+    list.push({ m, wings, ph: Math.random() * Math.PI * 2, rate: 0.22 + Math.random() * 0.2,
+      rad: 24 + Math.random() * 22, alt: 26 + Math.random() * 12, bobF: 0.7 + Math.random() * 0.8 });
+  }
+  scene.add(group);
+  return { group, list, mat };
+}
+
 // ---------- Fences near the village ----------
 function buildFences(scene) {
   const mat = new THREE.MeshLambertMaterial({ color: 0x6a5138 });

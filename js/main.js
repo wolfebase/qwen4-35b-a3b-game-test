@@ -1003,6 +1003,10 @@
   }
   const tracks = new Tracks(scene, 70);
   buildCliffPines(scene);
+  const ibexHerd = buildIbexHerd(scene);
+  const swifts = buildSwifts(scene);
+  const swiftGroup = swifts.group, swiftMat = swifts.mat, swiftList = swifts.list;
+  let ibexSeen = false, swiftSeen = false, swiftOp = 0;
 
   // stable UI
   const coatListEl = document.getElementById('coat-list');
@@ -6300,6 +6304,83 @@
           showToast('Two bright siblings flank the sun — the sky’s own trio, low over the valley.', 5000, true);
         }
       }
+      // ----- cliff ecology: ibex pick their way along the ledges, swifts stitch the air -----
+      {
+        const rp = rider.pos;
+        let ibexNear = 1e9;
+        for (const b of ibexHerd.list) {
+          const dR = Math.hypot(rp.x - b.g.position.x, rp.z - b.g.position.z);
+          if (dR < ibexNear) ibexNear = dR;
+          b.t -= dt;
+          if (b.t <= 0 && b.state !== 'hop') {
+            if (dR < 9) { b.state = 'alert'; b.t = 2.5; }
+            else {
+              const r = Math.random();
+              if (r < 0.5) { b.state = 'graze'; b.t = 5 + Math.random() * 6; }
+              else if (r < 0.8) { b.state = 'scan'; b.t = 3 + Math.random() * 3; }
+              else {
+                b.state = 'hop'; b.hopT = 0; b.from = b.g.position.clone();
+                b.fromY = b.g.position.y;
+                const a = Math.random() * Math.PI * 2, rr = 2 + Math.random() * 4;
+                b.target = new THREE.Vector3(b.home.x + Math.cos(a) * rr, b.home.h, b.home.z + Math.sin(a) * rr);
+                b.toY = terrainHeight(b.target.x, b.target.z);
+                b.t = 0.9;
+              }
+            }
+          }
+          if (b.state === 'alert' && dR > 12) { b.state = 'scan'; b.t = 3; }
+          if (b.state === 'hop') {
+            b.hopT = Math.min(1, b.hopT + dt / 0.9);
+            const k = b.hopT;
+            b.g.position.x = b.from.x + (b.target.x - b.from.x) * k;
+            b.g.position.z = b.from.z + (b.target.z - b.from.z) * k;
+            b.g.position.y = b.fromY + (b.toY - b.fromY) * k + Math.sin(Math.PI * k) * 1.1;
+            for (let i = 0; i < 4; i++) b.legs[i].rotation.x = Math.sin(Math.PI * k) * 0.5 * (i < 2 ? 1 : -1);
+            if (b.hopT >= 1) {
+              b.state = 'graze'; b.t = 4 + Math.random() * 5;
+              b.g.position.y = b.toY;
+              for (const l of b.legs) l.rotation.x = 0;
+            }
+          } else {
+            const want = b.state === 'graze' ? 0.85 : b.state === 'scan' ? -0.15 : b.state === 'alert' ? 0.05 : 0.3;
+            b.headPivot.rotation.x += (want - b.headPivot.rotation.x) * Math.min(1, dt * 3);
+            if (b.state === 'scan') b.headPivot.rotation.y = Math.sin(performance.now() * 0.0007 + b.home.x) * 0.6;
+            else if (b.state === 'alert') {
+              const wantYaw = Math.atan2(rp.x - b.g.position.x, rp.z - b.g.position.z) - b.g.rotation.y;
+              b.headPivot.rotation.y += (wantYaw - b.headPivot.rotation.y) * Math.min(1, dt * 4);
+            } else b.headPivot.rotation.y += (0 - b.headPivot.rotation.y) * Math.min(1, dt * 2);
+            b.g.position.y += (terrainHeight(b.g.position.x, b.g.position.z) - b.g.position.y) * Math.min(1, dt * 6);
+          }
+        }
+        if (!ibexSeen && ibexNear < 28) {
+          ibexSeen = true;
+          unlockAch('ibexcliff');
+          showToast('Sure-footed shadows pick their way along the ledge — the ibex never look down.', 5000, true);
+        }
+        const swOn = lastDayLight > 0.06 && lastDayLight < 0.42 && weather.type !== 'rain';
+        swiftOp += ((swOn ? 0.9 : 0) - swiftOp) * Math.min(1, dt * 0.7);
+        swiftMat.opacity = swiftOp;
+        swiftGroup.visible = swiftOp > 0.02;
+        if (swiftOp > 0.02) {
+          const tt = performance.now() * 0.001;
+          for (let i = 0; i < swiftList.length; i++) {
+            const s = swiftList[i];
+            const a = tt * s.rate + s.ph;
+            const r = s.rad + Math.sin(tt * 0.9 + s.ph * 2) * 6;
+            s.m.position.set(-40 + Math.cos(a) * r, s.alt + Math.sin(tt * s.bobF + s.ph) * 4 + Math.sin(tt * 3.1 + i) * 0.8, -322 + Math.sin(a) * r);
+            s.m.rotation.y = -a;
+            s.m.rotation.z = Math.sin(tt * 9 + i) * 0.4;
+            const flap = Math.sin(tt * 14 + s.ph) * 0.55;
+            s.wings[0].rotation.z = -0.15 - flap;
+            s.wings[1].rotation.z = 0.15 + flap;
+          }
+        }
+        if (!swiftSeen && swiftOp > 0.5 && ibexNear < 90) {
+          swiftSeen = true;
+          unlockAch('swiftlight');
+          showToast('Swifts stitch the cliff face at last light — all angles and no hesitation.', 5000, true);
+        }
+      }
       // ----- migration: a V of geese crosses once per season, at first or last light -----
       {
         const migr = (season === 'spring' || season === 'autumn') && !migActive && !migDone[season] &&
@@ -7159,7 +7240,7 @@
     buried: () => (buried ? buried.def.id : null),
     dig: () => { digT = 2.4; return true; },
     stone: () => (skipStone ? skipStone.skips : -1),
-    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), squir: () => squirrels.map(s => ({ p: s.state, v: s.g.visible })), snails: () => snails.map(s => (s.alive ? 1 : 0)), vane: () => ({ y: Math.round(vane.head.rotation.y * 100) / 100 }), swans: () => swanList.map(s => [Math.round(s.g.position.x), Math.round(s.g.position.z), +s.dip.toFixed(2)]), pecker: () => ({ b: +pecker.burst.toFixed(2), v: pecker.g.visible }), kestrel: () => ({ s: kestrel.state, v: kestrel.g.visible, y: +kestrel.g.position.y.toFixed(1) }), gulls: () => gullList.filter(g => g.g.visible).length, hedgehog: () => ({ v: hedgehog.g.visible, s: hedgehog.state, c: +hedgehog.curl.toFixed(2) }), lambs: () => lambs.map(l => ({ v: l.g.visible, x: Math.round(l.g.position.x), z: Math.round(l.g.position.z) })), fawns: () => fawns.map(f => ({ s: f.state, v: f.g.visible })), berries: () => berryBushes.map(b => (b.ripe ? 1 : 0)), rare: () => ({ nc: +nocticul.op.toFixed(2), fb: +fogbow.op.toFixed(2), sd: +sundogs.op.toFixed(2), fbpos: [Math.round(fogbow.m.position.x), Math.round(fogbow.m.position.z)], light: +lastDayLight.toFixed(2) }), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
+    skip: () => { startSkip(); return true; }, puddles, canopyDrips, shafts, moonPath, springGlow, glow, fireflies, fishJumpDbg: () => ({ t: +fishJump.t.toFixed(2), vis: fishJumpMesh.visible }), reeds, snowTracks, frogChorus, saplings, dressing, mig: () => ({ active: migActive, z: migZ, n: migBirds.length, x: migBirds[0] ? Math.round(migBirds[0].position.x) : null }), migSet: (t) => { migT = t; }, willow: () => ({ x: WILL.x, z: WILL.z, strands: willow.strands.length, skiffY: +skiff.position.y.toFixed(3), light: +lastDayLight.toFixed(3), dw: +Math.hypot(rider.pos.x - WILL.x, rider.pos.z - WILL.z).toFixed(2), season }), balloon: () => ({ vis: balloon.g.visible, x: Math.round(balloon.g.position.x), z: Math.round(balloon.g.position.z), y: Math.round(balloon.g.position.y) }), bees: () => bees.filter(b => b.g.visible).length, orchard: () => ({ x: ORCHARD.x, z: ORCHARD.z, season, falling: orchard.apples.filter(a => a.state === 'fall').length }), hens: () => hens.map(h => ({ s: h.state, x: Math.round(h.g.position.x * 10) / 10, z: Math.round(h.g.position.z * 10) / 10 })), squir: () => squirrels.map(s => ({ p: s.state, v: s.g.visible })), snails: () => snails.map(s => (s.alive ? 1 : 0)), vane: () => ({ y: Math.round(vane.head.rotation.y * 100) / 100 }), swans: () => swanList.map(s => [Math.round(s.g.position.x), Math.round(s.g.position.z), +s.dip.toFixed(2)]), pecker: () => ({ b: +pecker.burst.toFixed(2), v: pecker.g.visible }), kestrel: () => ({ s: kestrel.state, v: kestrel.g.visible, y: +kestrel.g.position.y.toFixed(1) }), gulls: () => gullList.filter(g => g.g.visible).length, hedgehog: () => ({ v: hedgehog.g.visible, s: hedgehog.state, c: +hedgehog.curl.toFixed(2) }), lambs: () => lambs.map(l => ({ v: l.g.visible, x: Math.round(l.g.position.x), z: Math.round(l.g.position.z) })), fawns: () => fawns.map(f => ({ s: f.state, v: f.g.visible })), berries: () => berryBushes.map(b => (b.ripe ? 1 : 0)), rare: () => ({ nc: +nocticul.op.toFixed(2), fb: +fogbow.op.toFixed(2), sd: +sundogs.op.toFixed(2), fbpos: [Math.round(fogbow.m.position.x), Math.round(fogbow.m.position.z)], light: +lastDayLight.toFixed(2) }), ibex: () => ibexHerd.list.map(b => ({ s: b.state, x: Math.round(b.g.position.x), z: Math.round(b.g.position.z), y: +b.g.position.y.toFixed(1) })), swifts: () => ({ op: +swiftOp.toFixed(2), n: swiftList.length, alt: Math.round(swiftList[0].m.position.y) }), auroraGlow, aurora, well, lilies, morningStar, rooster, washline, kingfisher, herd, waterfall, jumpLogs, camMode: () => camMode, vistaDbg: () => ({ active: vistaActive ? vistaActive.name : null, dwell: +vistaDwell.toFixed(2), prev: vistaPrevMode }), lantern: { isOn: () => lanternOn, light: lanternLight, toggle: toggleLantern }, photoPose: () => photoPose,
     cloudSea: () => +cloudSea.op.toFixed(2),
     season: () => season, setSeason: (s) => setSeason(s), seasonSnowMix: () => +seasonSnowMix.toFixed(2), snowmen: () => snowmen.length, stargaze: () => stargaze, sgMix: () => +sgMix.toFixed(2), sgPitch: () => +sgPitch.toFixed(2), sgNamed: () => CONSTELLATIONS.filter(c => c.named).length, stars: () => CONSTELLATIONS.filter(c => c.named).map(c => c.name), ice: () => rider.ice, forceComet: () => comet.launch() };
 })();

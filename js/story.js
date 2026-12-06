@@ -307,7 +307,9 @@ const ACHIEVEMENTS = [
   { id: 'bramblebite', name: "The Bramble's Bounty", desc: 'Pick bramble berries from the hedge in late summer or autumn.' },
   { id: 'noctilucent', name: 'Night-Shining Clouds', desc: 'Ride at midnight under the electric ripples of the night-shining clouds.' },
   { id: 'fogbow', name: 'The White Rainbow', desc: 'Find the fog’s own bow at the grey hour, when the bank rolls in.' },
-  { id: 'sundogs', name: "The Sun's Two Siblings", desc: 'Spot the sun’s two bright siblings flanking it on a clear, low-sun day.' }
+  { id: 'sundogs', name: "The Sun's Two Siblings", desc: 'Spot the sun’s two bright siblings flanking it on a clear, low-sun day.' },
+  { id: 'ibexcliff', name: "The Cliff's Sure-Footed", desc: 'Meet the ibex herd picking their way along the ledges of the Windward Cliffs.' },
+  { id: 'swiftlight', name: 'Swifts over the Light', desc: 'Watch the swifts dart the cliff face at first or last light.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
