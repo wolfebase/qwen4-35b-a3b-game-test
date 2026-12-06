@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: the duck family notices you)
+
+**Added — duck scatter (achievement 188, "The River's Hurry").** The duck family was the one animal in the valley that ignored the rider: badgers flee, flocks startle, wisps dodge — and mother and her three ducklings looped their meander through everything. Now a rider inside 8 m of the mother sends the family into a hurry: the course speeds 1.4x and a lateral push carries them off the bow, with the ducklings inheriting all of it through the wake they ride (the pushed line goes into the same history the ducklings read). Two guards keep it honest: the push is clamped to a ±10 m water corridor so a scare can never beach the family on the bank, and feeding outranks fright — with crumbs out the family stays, because the toast already promised it. The startle eases in and out over about half a second, so it is a paddle and not a cut; the first scatter per profile unlocks achievement 188 with its toast. Hook `duckst()`.
+
+**Fixed — the dialogue box overlapped the bottom-left controls hint on wide screens (logged open item).** The dim forgave the overlap; the note said moving was cleaner, so at ≥700 px the box now sits 148 px up, above the hint's top edge. Measured with a dialogue open at 1280x800: box rows 416-572 against hint rows 608-702 — clear, no intersection.
+
+**Verification:** `node --check` clean on fx/main/story; fresh session: rider teleported 3 m off the mother → startleMix 0.97, achievement + toast, family holding the 8 m boundary; teleported 80 m away → mix decays to 0 and the line reforms in single file on the water (positions finite, no teleport artifact); scatter frame judged by eye (huddle reads at the bow, toast legible); dialogue rects measured clear at desktop width; console 0 errors. Probe note: the `ducks()` hook packs `[x, z, y]` — the first probe read index 2 as z and chased a phantom; the game was right.
+
 ## 2026-12-06 (batch: rain learns to fall)
 
 **Fixed — spring rain read as static dots, "fireflies at noon".** The logged open item was right and the code comment was lying: `Weather`'s rain material carried the round `makeShadowTexture()` alphaMap the comment claimed were "thin streaks", so at size 0.2 every drop drew as a soft round speck — against a pale noon sky, fireflies. Rain now gets its own canvas sprite: an opaque black field with one elongated soft dash (white→black on the green channel, the same rule `makeShadowTexture` documents, squashed to 30 % width and stretched the full height), and the point size moved 0.2 → 0.3 so the dash survives at phone distances. Snow and hail keep the round flake — snowfall should not streak. Two reads by eye: the first cut (dash at 16 % width, size 0.26) anti-aliased back into dots at ~8 px on screen; at 30 % the frame shows vertical dashes of varying length over sky and grass at 1280x800, and holds at 390x844.
@@ -523,7 +531,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Mid-batch catches:** first cut used a 12%-of-radius thick ring at full shimmer opacity — on screen it was a fat bright band, not a halo; narrowed to 5% of radius and halved the shimmer so it reads as light bending, not a pipe. Sun dogs shrunk 90 -> 70 m. Verified at 0.30 (sun ~20 degrees up, desktop 1280x800): ring, sun and both dogs in one frame with the dogs sitting on the ring exactly as physics puts them; winter ramp 0.23 -> 0.42+ within ~5 s, summer decays to 0.03 in 7 s, achievement fires; mobile 390x844 holds op 0.46 with no HUD change; console 0 errors.
 
-**Open (non-critical):** on a portrait phone the whole ring is bigger than the frame at mid-morning sun heights, so players may see only an arc or the dogs at the screen edges until the sun sits lower; that is true of the real phenomenon too (a 22-degree ring is huge), but if it ever reads as "random bright arcs", the fix is scaling the ring radius with the view frustum, not dimming it.
+**Struck 2026-12-06 as stale:** ~~on a portrait phone the whole ring is bigger than the frame at mid-morning sun heights, so players may see only an arc or the dogs at the screen edges until the sun sits lower; the fix would be scaling the ring radius with the view frustum, not dimming it~~ the `SunHalo` class this note describes was removed when the corona-scale MoonHalo landed — fx.js carries no SunHalo any more, and the portrait framing problem went with it.
 
 ## 2026-12-06 (mobile sky button and virga pass)
 
@@ -608,7 +616,7 @@ Headless play-through on a local server plus a live-site smoke: title, Chapter I
 - ~~Stargaze in daylight raises the camera but the constellations only fade in after dark~~ Fixed in the sky pass below: K in daylight now answers with a toast and leaves the camera alone.
 - ~~The toast line sits ~4 px under the 2x2 chip grid in portrait~~ Fixed in the sky pass below (top 147 -> 154).
 - ~~Touch button glyphs (O P X Y M) have no legend~~ Fixed in the sky pass below: the touch hint now lists every button.
-- Desktop: the dialogue box overlaps the controls hint at the bottom left; the dim helps, but on wide screens moving the hint or the box would be cleaner.
+- ~~Desktop: the dialogue box overlaps the controls hint at the bottom left; the dim helps, but on wide screens moving the hint or the box would be cleaner~~ Fixed 2026-12-06 (duck-scatter batch): at ≥700 px the box lifts 148 px clear of the hint; rects measured non-intersecting at 1280x800.
 - ~~The journal panel clips its last row at max-height 70vh with no scroll affordance~~ Fixed in the sky pass below: a gold scrollbar thumb and track now show there is more below.
 - Local is ahead of live until the 35-minute deploy cron runs: the live site has no henge/moose/badgers and none of today's three fixes. Expected, not a bug.
 

@@ -359,7 +359,8 @@ const ACHIEVEMENTS = [
   { id: 'hail', name: 'Hail on the Hard Road', desc: 'Ride through a summer storm’s hail — beads of ice skipping off the road and the horse’s coat.' },
   { id: 'windfall', name: 'Windfall', desc: 'Pick an apple out of the orchard grass and hold it out to Bramble from the saddle.' },
   { id: 'firstsnow', name: "The Year's First Snow", desc: 'Watch the season’s first snow settle over the valley — once per ride, it still counts.' },
-  { id: 'duckbread', name: 'Bread for the Line', desc: 'Scatter crumbs at the duck family and let the four of them settle around them.' }
+  { id: 'duckbread', name: 'Bread for the Line', desc: 'Scatter crumbs at the duck family and let the four of them settle around them.' },
+  { id: 'duckscatter', name: "The River's Hurry", desc: 'Cut inside eight metres and watch the family bolt: mother first, ducklings in her wake.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

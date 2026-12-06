@@ -7642,6 +7642,9 @@ class DuckFamily {
     this.diveT = 4 + Math.random() * 5;
     this.met = false;
     this.feedMix = 0;
+    this.startle = 0;            // seconds of hurry left once a rider cuts inside 8 m
+    this.startleMix = 0;         // eased 0..1, so the scatter is a paddle, not a jump cut
+    this.startledEvent = false;  // set once per scatter so main.js can witness it
 
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 20),
       new THREE.MeshBasicMaterial({ color: 0xcfe8f0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
@@ -7672,12 +7675,26 @@ class DuckFamily {
     }
   }
 
-  update(dt, snowMix, nightFactor, feed) {
+  update(dt, snowMix, nightFactor, feed, near) {
     const out = snowMix > 0.5 || nightFactor > 0.6;
     for (const m of this.members) m.g.visible = !out;
     if (out) { this.ring.visible = false; return; }
 
-    this.t += dt;
+    // the family notices you: a rider inside 8 m sends mother into a hurry along
+    // the meander and off the bow; the ducklings inherit it through the wake.
+    // Feeding outranks fright — crumbs win, and the toast already said so.
+    if (near) {
+      const m0 = this.members[0].g.position;
+      const nd = Math.hypot(near.x - m0.x, near.z - m0.z);
+      if (this.feedMix < 0.25 && nd < 8 && this.startle === 0) {
+        this.startle = 5;
+        this.startledEvent = true;
+      }
+    }
+    this.startle = Math.max(0, this.startle - dt);
+    this.startleMix += ((this.startle > 0 ? 1 : 0) - this.startleMix) * Math.min(1, dt * 2);
+    const sm = this.startleMix;
+    this.t += dt * (1 + sm * 1.4);
     // mother's course: a slow loop along the meander, staying on the water
     const z = 40 + Math.sin(this.t * 0.021) * 150;
     const x = riverCenterX(z) + Math.sin(this.t * 0.13) * 6;
@@ -7688,7 +7705,21 @@ class DuckFamily {
     const courseRot = [Math.atan2(x2 - x, z2 - z)];
     const course = [[x, z]];
 
-    this.hist.push([x, z]);
+    if (near && sm > 0.01) {
+      // off the bow: a lateral push away from the rider, clamped to the water
+      // corridor so a scare can never beach the family on the bank
+      const fdx = x - near.x, fdz = z - near.z;
+      const fl = Math.max(0.001, Math.hypot(fdx, fdz));
+      let fx = x + fdx / fl * 5 * sm, fz = z + fdz / fl * 5 * sm;
+      const cx = riverCenterX(fz);
+      const off = fx - cx;
+      if (Math.abs(off) > 10) fx = cx + (off > 0 ? 10 : -10);
+      course[0] = [fx, fz];
+      if (sm > 0.5) courseRot[0] = Math.atan2(fdx, fdz);
+      this.hist.push([fx, fz]);
+    } else {
+      this.hist.push([x, z]);
+    }
     if (this.hist.length > 240) this.hist.shift();
 
     // ducklings ride the wake a beat behind, in single file
