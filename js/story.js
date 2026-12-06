@@ -348,7 +348,8 @@ const ACHIEVEMENTS = [
   { id: 'alpenglow', name: 'Alpenglow', desc: 'Watch the snowlines catch the last rose light of a clear morning or evening while the valley waits below in shadow.' },
   { id: 'crepuscular', name: 'Shafts of the Gap', desc: 'Stand in a golden-hour window and watch crepuscular rays cut the air into golden shafts, converging on the sun.' },
   { id: 'cumulus', name: 'The Fair-Weather Sailors', desc: 'Ride a still summer afternoon and watch cumulus towers build over the ridge, hold, and dissolve.' },
-  { id: 'satellite', name: 'The Slow Star', desc: 'Catch a satellite crossing the night sky — steady and unhurried, no fire and no twinkle.' }
+  { id: 'satellite', name: 'The Slow Star', desc: 'Catch a satellite crossing the night sky — steady and unhurried, no fire and no twinkle.' },
+  { id: 'trapcache', name: "The Trapper's Cache", desc: 'Follow the paw-prints out of the wolfwood in fresh snow and open what the trapper left under the boulder.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------

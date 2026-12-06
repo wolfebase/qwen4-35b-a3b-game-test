@@ -2,6 +2,18 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (trapper's cache pass: paw-prints that lead somewhere)
+
+**Added:** the trapper's cache. A fixed narrative trail — 20 instanced paw prints curving from the wolfwood edge (-128, 26) to a boulder at (-98, 48), where a waxed bundle and strap wait on the approach side. The prints fade with `seasonSnowMix` (live only while the snow does); the boulder and bundle are year-round, so the nook can be found in any season but the prints tell the story only in winter. Within 2.4 m the prompt offers the cache; opening it drops the strap, unlocks achievement 177 "The Trapper's Cache" and tells the note's line. Hook `cache()`. Distinct from `SnowTracks`, which is the rider's own instanced prints that follow them — a different system with a different job.
+
+**The probe caught the same class of bug as the sapling block:** the unconditional winter "build a snowman" offer sits above every specific offer in the scan, so in winter the cache prompt could never fire — the probe's rider standing at the cache got "Press E to build a snowman". The cache block now sits above the snowman offer (with a comment saying why), verified both ways: at the cache the cache prompt fires, three metres away in winter the snowman offer still fires.
+
+**Two visual fixes from the screenshots:** the dodecahedron boulder's dark grey read as a hole punched in the snow (lightened to 0x9a938a), and the bundle first sat on the boulder's far side where the horse hides it from the approach direction (moved to the -z approach side, prints' side). Prints went 14→20 and 0.17→0.2 radius after the first trail frame showed them too sparse to follow on a phone.
+
+**Verification:** `node --check` on every touched file; fresh-session probe: winter prints fade in to 0.75-0.78 and decay to ~0.1 by summer, prompt correct at the cache and snowman correct away from it, KeyE opens (strap drops, achievement, toast, spent prompt), approach and opened frames judged by eye; 0 console errors.
+
+**Open (non-critical):** the trail's curve pushes some prints a couple of metres east of the straight line between wood and boulder, so a rider following too closely may step off it; the offset is deliberate (paws don't walk straight lines) but if it ever confuses more than it charms the move is to reduce the sine amplitude, not the print count.
+
 ## 2026-12-06 (satellite pass: one steady light crossing the night)
 
 **Added:** satellite passes. `class Satellite` (fx.js): a bright head sprite with six fading echo sprites behind it, anchored to the camera at sky radius 1500 so distance never changes, crawling the dome over ~82 s on a 300-600 s cycle — steady and unhurried, no fire streak and no twinkle, because that is what a satellite actually is. Gate: clear + nightFactor > 0.55 + not title. Witness over 0.5 unlocks achievement 176 "The Slow Star" with the make-a-wish toast. Hooks `sat()` (op, pass fraction, head position for projection) and `forceSat()`. Seven sprites, visible only during a pass — phones pay nothing otherwise.
