@@ -7622,6 +7622,7 @@ class DuckFamily {
     this.t = Math.random() * 100;
     this.diveT = 4 + Math.random() * 5;
     this.met = false;
+    this.feedMix = 0;
 
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 20),
       new THREE.MeshBasicMaterial({ color: 0xcfe8f0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
@@ -7652,7 +7653,7 @@ class DuckFamily {
     }
   }
 
-  update(dt, snowMix, nightFactor) {
+  update(dt, snowMix, nightFactor, feed) {
     const out = snowMix > 0.5 || nightFactor > 0.6;
     for (const m of this.members) m.g.visible = !out;
     if (out) { this.ring.visible = false; return; }
@@ -7663,23 +7664,53 @@ class DuckFamily {
     const x = riverCenterX(z) + Math.sin(this.t * 0.13) * 6;
     const y = WORLD.WATER_LEVEL - 0.1;
     const mother = this.members[0];
-    mother.g.position.set(x, y + Math.sin(this.t * 1.7 + mother.bob) * 0.03, z);
     const z2 = 40 + Math.sin((this.t + 0.5) * 0.021) * 150;
     const x2 = riverCenterX(z2) + Math.sin((this.t + 0.5) * 0.13) * 6;
-    mother.g.rotation.y = Math.atan2(x2 - x, z2 - z);
+    const courseRot = [Math.atan2(x2 - x, z2 - z)];
+    const course = [[x, z]];
 
     this.hist.push([x, z]);
     if (this.hist.length > 240) this.hist.shift();
 
     // ducklings ride the wake a beat behind, in single file
     for (let i = 1; i < this.members.length; i++) {
-      const d = this.members[i];
       const idx = this.hist.length - 1 - i * 26;
       const p = this.hist[Math.max(0, idx)];
-      if (!p) continue;
-      d.g.position.set(p[0], y + Math.sin(this.t * 1.9 + d.bob) * 0.03, p[1]);
       const q = this.hist[Math.max(0, idx - 4)];
-      if (q) d.g.rotation.y = Math.atan2(q[0] - p[0], q[1] - p[1]);
+      course.push(p ? [p[0], p[1]] : [x, z]);
+      courseRot.push(q && p ? Math.atan2(q[0] - p[0], q[1] - p[1]) : courseRot[0]);
+    }
+
+    // crumbs: when the rider scatters, the line is over for a while — the
+    // family paddles to a loose orbit and pecks; the blend keeps the resume
+    // a paddle back to the course instead of a teleport
+    this.feedMix += ((feed && feed.t > 0 ? 1 : 0) - this.feedMix) * Math.min(1, dt * 0.7);
+    const fm = this.feedMix;
+    for (let i = 0; i < this.members.length; i++) {
+      const m = this.members[i];
+      let px = m.g.position.x, pz = m.g.position.z, rot = courseRot[i];
+      if (feed && feed.t > 0) {
+        const ang = this.t * 0.35 + i * (Math.PI / 2);
+        const r = i === 0 ? 0 : 1.4 + i * 0.55;
+        const tx = feed.x + Math.cos(ang) * r, tz = feed.z + Math.sin(ang) * r;
+        const dx = tx - px, dz = tz - pz;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.12) {
+          const sp = Math.min(d, dt * 2.6);
+          px += dx / d * sp; pz += dz / d * sp;
+          rot = Math.atan2(dx, dz);
+        }
+        m.head.rotation.x = d < 3.5 ? Math.max(0, Math.sin(this.t * 6 + m.bob)) * 0.55 : 0;
+      } else {
+        m.head.rotation.x = 0;
+      }
+      const c = course[i];
+      const w = 1 - fm;
+      m.g.position.set(
+        (c ? c[0] : x) * w + px * fm,
+        y + Math.sin(this.t * 1.7 + m.bob) * 0.03,
+        (c ? c[1] : z) * w + pz * fm);
+      m.g.rotation.y = rot;
     }
 
     // now and then someone ducks under and leaves a ring on the surface

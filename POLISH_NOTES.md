@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: crumbs for the duck line)
+
+**Added — duck feeding (achievement 187, "Bread for the Line").** The mother and her three ducklings had one behaviour: the slow looping course along the meander, ducklings riding the wake in single file. Now the rider within 9 m of the line gets an offer — "Press E to scatter crumbs for the duck family" — and for 26 s the line is suspended: the family paddles to a loose orbit around the crumbs (mother first, ducklings a step behind), heads down pecking, and when the truce ends they blend back onto the course instead of teleporting. The mother settling inside 4 m for 4 s unlocks achievement 187 with the line about the river having a keeper. It reuses the DuckFamily and the yard's grain-scatter idea, but with its own state — the hens keep their grain, the ducks keep their river.
+
+**Fixed mid-batch, twice, both caught by probes:** `feedMix` was never initialised in the constructor, so the first frame wrote NaN into every duck position (and the probe then teleported the rider onto that NaN, which is what produced the waterfall-bed audio errors — the probe's fault, not the game's); and the feed object was passed without its `t` field, so the fx side saw `undefined > 0` and ignored the crumbs entirely while the toast claimed otherwise. After both: approach 17.8 m → 5.5 m → settled, achievement unlocked, cluster frame judged by eye.
+
+**Verification:** `node --check` clean; fresh-session probe: prompt at the river, E scatters, mother settles (d 5.5 at 9 s, seen true by 29 s), witness toast fires, console at 0 errors / 1 known warning.
+
 ## 2026-12-06 (batch: the year's first snow, and the green glow finally named)
 
 **Added — the year's first snow (achievement 186, "The Year's First Snow").** Once per profile, when the season's snow mix crosses half, the valley gets one line: "the valley goes quiet the way a room does when news arrives." The persist flag is what keeps it honest — a second crossing would be a season toggle's echo, not a first snow. Verified on a fresh session: winter switch → achievement + toast + flag set.
