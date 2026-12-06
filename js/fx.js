@@ -3683,6 +3683,23 @@ class HotSpring {
     halo.scale.set(8, 5.5, 1);
     halo.position.set(0, poolY + 1.2, 0);
     g.add(halo);
+    this.poolY = poolY;
+    // surface ripples: steam-driven rings expanding across the pool so the
+    // water reads alive instead of a still painted disc
+    this.ripples = [];
+    const rgeo = new THREE.RingGeometry(0.86, 1.0, 24);
+    rgeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 5; i++) {
+      const rm = new THREE.MeshBasicMaterial({
+        color: 0xbfeee2, transparent: true, opacity: 0, depthWrite: false,
+        side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+      });
+      const m = new THREE.Mesh(rgeo, rm);
+      const a0 = Math.random() * Math.PI * 2, r0 = Math.random() * 2.2;
+      m.position.set(Math.cos(a0) * r0, poolY + 0.06, Math.sin(a0) * r0);
+      g.add(m);
+      this.ripples.push({ m, rm, t: i * 0.4, wait: i * 0.5 });
+    }
     this._tt = 0;
   }
   update(dt, season, nightFactor, wind) {
@@ -3692,6 +3709,20 @@ class HotSpring {
     const glow = 0.25 + nightFactor * 0.75;
     this.poolM.emissive.setRGB(0.04 * glow, 0.16 * glow, 0.15 * glow);
     this.glowM.opacity = Math.max(0, nightFactor * (0.3 + 0.07 * Math.sin(this._tt * 1.6)));
+    for (const r of this.ripples) {
+      if (r.wait > 0) { r.wait -= dt; r.rm.opacity = 0; continue; }
+      r.t += dt * 0.55;
+      if (r.t >= 1) {
+        r.t = 0;
+        r.wait = 0.6 + Math.random() * 2.4;
+        const a = Math.random() * Math.PI * 2, rr = Math.random() * 2.2;
+        r.m.position.set(Math.cos(a) * rr, this.poolY + 0.06, Math.sin(a) * rr);
+        continue;
+      }
+      const s = 0.3 + r.t * 2.7;
+      r.m.scale.set(s, 1, s);
+      r.rm.opacity = (1 - r.t) * 0.28;
+    }
   }
 }
 
@@ -5805,8 +5836,10 @@ class Puddles {
     }
   }
 
-  update(dt, riderPos, weather) {
-    if (weather.type === 'rain' && weather.intensity > 0.25) this.wet = Math.min(1, this.wet + dt * 0.5);
+  update(dt, riderPos, weather, extraWet = 0) {
+    // extraWet lets a localized shower (ShowerCell) wet the ground under its
+    // own column without touching the global rain state
+    if ((weather.type === 'rain' && weather.intensity > 0.25) || extraWet > 0.25) this.wet = Math.min(1, this.wet + dt * 0.5);
     else this.wet = Math.max(0, this.wet - dt / 45);
     if (this.wet <= 0.02) {
       this.placed = false;

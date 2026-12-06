@@ -2,6 +2,18 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (wet ground + living spring + adaptive detail pass)
+
+**The passing shower now wets the ground** — the open item the shower pass owed. `Puddles.update` takes an `extraWet` input, and the driver feeds it `showerCell.active && dist < 90`: puddles grow under and around the cell's path while it is overhead, then dry on the usual 45 s taper once it moves on, without the global rain state ever learning about it. Verified: `puddle()` hook reads 0.34 while a forced cell was within 85 m, from a dry start under clear sky.
+
+**The hot spring breathes on its surface.** Five additive teal rings (old open item: "the spring still has no surface ripples") expand across the pool on staggered steam-driven cycles — scale 0.3→3.0 with a (1-t) fade, re-seeded at a random spot after each ring dies, so the water reads alive instead of a painted disc. Verified by screenshot at the pool: rings visible on the surface in daylight, and they will carry further at night over the emissive water.
+
+**Adaptive detail for weak GPUs.** The frame loop keeps an fps EMA; below 38 fps for four sustained seconds the renderer drops its pixel ratio to 1 once, with a toast ("Thin pixels, whole world…"). Fill rate is the biggest cost on phones and the world stays whole — no system is hidden, the pixels just thin. One-way ratchet by design (no oscillation), and the auto path shares its body with the `dropQuality()` hook. Headless Chrome runs at dpr 1, so the drop could only be verified by direct call (clean, no errors, ratio 1); the real drop happens on dpr-2/3 phones, which is where the frame cost lives. New hooks: `quality()`, `dropQuality()`, `puddle()`.
+
+**Verification:** `node --check` clean; headless probe: quality path clean, wet ground ramps under the passing cell, spring screenshot judged by eye; console 0 errors. Touch play untouched.
+
+**Open (non-critical):** daylight ripples are subtle (they shine at night — if they ever need more presence, the move is a second offset ring set, not brighter rings); the quality step has no auto-recovery (a ratchet), so a one-off stall can leave a phone at ratio 1 for the session — acceptable, and recoverable by reload.
+
 ## 2026-12-06 (passing shower pass: rain in the next field)
 
 **Added:** the passing shower. `class ShowerCell` (fx.js): the other kind of rain. The storm family is one global front; this is a single small cloud — four squashed spheres at y 95 — that spawns 750-1000 m off in fair weather (never winter, never mid-storm), sweeps across the valley at a walking 9 m/s for ~150 s, and drenches exactly the hundred metres it passes over. Under it: 140 instanced vertical streaks (0.35 x 5 m, billboarded yaw) plus six 10 x 95 m veils at 0.3 opacity — virga's clustered-curtain trick — so the curtain reads from a saddle-length off, not only up close. Dry here, raining there, then blue sky behind it. Witness is *being in it* (cell within 55 m while op > 0.25), so the achievement, 163 "The Passing Shower", fires when the rider is inside the column, not on spawn; new hooks `__game.shower()` ({op, d, x, z}) and `__game.forceShower()` for probes. 140 streaks + 6 veils + 4 spheres of matrix work per frame: negligible; touch play untouched.
@@ -10,7 +22,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Verification:** forced cell swept 620 m → inside at 51 m with the witness toast and achievement; far frame shows the dark base and the veil falling on the mountainside, inside frame shows cloud and curtain overhead; achievement 163; console 0 errors. Natural spawns use the same aim, so a real ride meets the same sweep.
 
-**Open (non-critical):** at the far distance the veil reads as a soft gray curtain rather than crisp streaks — correct for rain 300 m off, but if it ever reads as "smoke", the move is narrower veils (6 m) at higher opacity, not more of them. The cell does not wet the ground (no puddle response): it is a visual event, and wiring RainRings into it is the natural next step if it ever wants to feel wetter.
+**Open (non-critical):** at the far distance the veil reads as a soft gray curtain rather than crisp streaks — correct for rain 300 m off, but if it ever reads as "smoke", the move is narrower veils (6 m) at higher opacity, not more of them. ~~The cell does not wet the ground (no puddle response)~~ (closed 2026-12-06: `extraWet` wiring grows puddles under the cell's path).
 
 ## 2026-12-06 (moon halo pass: the silver hoop)
 
@@ -59,7 +71,7 @@ Running log of findings from polish-audit passes. Fixed items are struck through
 
 **Verification:** `node --check` clean; headless 1280x800: winter bison frame, night spring frame, storm west frame (shelf hook 0.48/0.24), forced summer devil close-up; console 0 errors. Touch play untouched — no HUD changes this tick.
 
-**Open (non-critical):** the spring still has no surface ripples; the devil still never walks onto the rider's road (leash by design); the bison have no shaggier winter silhouette and the calf never grows up; the shelf's trailing band is subtle in full dusk light and may need a second alpha ramp if it ever reads as a double horizon.
+**Open (non-critical):** ~~the spring still has no surface ripples~~ (closed 2026-12-06, ripple rings); the devil still never walks onto the rider's road (leash by design); the bison have no shaggier winter silhouette and the calf never grows up; the shelf's trailing band is subtle in full dusk light and may need a second alpha ramp if it ever reads as a double horizon.
 
 ## 2026-12-06 (winter halo pass)
 
