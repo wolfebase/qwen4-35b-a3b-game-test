@@ -2,6 +2,14 @@
 
 Running log of findings from polish-audit passes. Fixed items are struck through with the fix noted; open items stay listed.
 
+## 2026-12-06 (batch: the meadow keeps one clock)
+
+**Added — firefly synchrony (achievement 198, "The Meadow Flashes As One").** The fireflies blink on a pulse wave that rolls across the valley, and the class comment used to brag that the meadows "breathe in light instead of blinking in unison like one big lamp." This batch grants the one exception: once a night, with luck, in insect season (arm rate 0.0012/s while dark, then a 25–115 s delay), a 16–28 s window in which the rolling wave eases out and a single global pulse eases in — `syncK` 0→1 over 2.5 s and back over 3.5 s, with the per-bug secondary flicker damped to 30% so the whole meadow breathes together. Witness line and achievement on the first window seen; hooks `ffsync()` (live k) and `forcesync()` (open a window now). Nothing schedules while the bugs are hidden: the opacity early-return runs before the sync block, so winter never pays for it.
+
+**Verification:** `node --check` clean; summer night, village cluster: `ffsync()` 0 before, `forcesync()` → 0.99; after the window closed, k decayed 0.03 → 0 on its own; second window in the south meadow shot shows the bugs over the night grass. Console 0 errors.
+
+**Honest note — synchrony is timing, not brightness.** A still frame cannot show it: near bugs look brighter only because the point sprites attenuate with distance. The sync was verified by probe (`ffsync()` ≈ 1 during the window, 0 after), and by reading the blend, not by eye. The first screenshot of the batch was also the inside of a village cottage — the chase camera buried in a house wall after a teleport into the village centre; moving to the open meadow cluster fixed the frame, and that is a probe mistake, not a game bug.
+
 ## 2026-12-06 (batch: the river breathes)
 
 **Added — frost smoke on deep-winter nights (achievement 197, "The River Breathes").** Supercooled fog off open water: 26 soft sprites sharing one canvas radial gradient, spawned on the water within ±35 m of the rider on the river's analytic centerline (`riverX(z) = -10 + sin(z*0.01)*30`, world.js), each rising ~0.3 m/s, leaning downwind, growing to ~3× and dying on a sine opacity envelope. The window is winter plus `nightFactor > 0.25`, with a 0.5/s level lerp so it opens and closes gently; verified both directions (autumn → lv 0.13 mid-fade, winter noon → lv 0.01). Checked before building that the river never freezes here — `WF_ICE` is the waterfall's frozen sheet and hail is a summer storm — so open water all winter is true and the breath never has to stop.

@@ -828,6 +828,18 @@ class Fireflies {
     this.points.frustumCulled = false;
     scene.add(this.points);
     this.geo = geo;
+    // synchrony: once a night, with luck, the valley's bugs agree on one clock
+    // for a few seconds — the rolling wave collapses and the meadow flashes whole
+    this.syncK = 0;
+    this.armed = false;
+    this.syncAt = -1;
+    this.syncDur = 0;
+  }
+
+  force() {
+    this.armed = true;
+    this.syncAt = performance.now() * 0.001 - 1;
+    this.syncDur = 20;
   }
 
   update(dt, nightFactor, camPos, lanternPos) {
@@ -837,6 +849,22 @@ class Fireflies {
     if (this.mat.opacity <= 0.01) { this.points.visible = false; return; }
     this.points.visible = true;
     const t = performance.now() * 0.001;
+    if (nightFactor < 0.4) { this.armed = false; this.syncAt = -1; this.syncK = 0; }
+    else if (!this.armed && this.syncAt < 0 && Math.random() < dt * 0.0012) {
+      this.armed = true;
+      this.syncAt = t + 25 + Math.random() * 90;
+      this.syncDur = 16 + Math.random() * 12;
+    }
+    let k = 0;
+    if (this.armed) {
+      if (t >= this.syncAt && t <= this.syncAt + this.syncDur) {
+        k = Math.min(Math.min(1, (t - this.syncAt) / 2.5), Math.min(1, (this.syncAt + this.syncDur - t) / 3.5));
+      } else if (t > this.syncAt + this.syncDur) {
+        this.armed = false;
+        this.syncAt = -1;
+      }
+    }
+    this.syncK += (k - this.syncK) * Math.min(1, dt * 2);
     const pos = this.geo.attributes.position.array;
     const col = this.geo.attributes.color.array;
     for (let i = 0; i < this.count; i++) {
@@ -867,8 +895,13 @@ class Fireflies {
       // its own clock — the meadows breathe in light instead of blinking in
       // unison like one big lamp
       const wave = Math.sin(t * 0.85 - (s.x + s.z) * 0.055);
-      const w = Math.max(0, wave);
-      let b = 0.16 + 0.84 * w * w + 0.12 * Math.sin(t * s.speed * 3.1 + s.phase * 5);
+      let w = Math.max(0, wave);
+      if (this.syncK > 0.002) {
+        // one shared clock: the rolling wave eases out, a global pulse eases in
+        w = w * (1 - this.syncK) + Math.max(0, Math.sin(t * 1.15)) * this.syncK;
+      }
+      let b = 0.16 + 0.84 * w * w
+        + 0.12 * Math.sin(t * s.speed * 3.1 + s.phase * 5) * (1 - this.syncK * 0.7);
       // a point sprite at arm's length is a screen-filling blob: dim the ones
       // drifting right past the camera instead
       if (camPos) {

@@ -369,7 +369,8 @@ const ACHIEVEMENTS = [
   { id: 'leafkick', name: 'The Autumn Gives Way', desc: 'Take a leaf pile at speed and scatter it across the valley — it regrows by morning.' },
   { id: 'owlanswer', name: 'The Wood Answers Back', desc: 'Howl at night within earshot of the Wolfwood owls, and wait — hoot for hoot.' },
   { id: 'calfleaves', name: 'The Herd Carries On', desc: 'Let the calf you watched grow run with the bulls — the herd goes on without a calf behind it.' },
-  { id: 'frostsmoke', name: 'The River Breathes', desc: 'Watch frost smoke rise off the open river on a deep-winter night.' }
+  { id: 'frostsmoke', name: 'The River Breathes', desc: 'Watch frost smoke rise off the open river on a deep-winter night.' },
+  { id: 'firesync', name: 'The Meadow Flashes As One', desc: 'Be there when the fireflies keep one clock for a few seconds — no bug leading, no bug following.' }
 ];
 
 // ---------- Wishing stones: hidden carved stones; find and touch them ----------
